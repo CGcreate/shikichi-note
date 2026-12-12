@@ -847,7 +847,7 @@ kbd{font-family:inherit;color:var(--green);background:var(--subtle);padding:2px 
     scale = Math.max(0.001, n(scale, 1));
     const values = (shape.pts || []).map(p);
     const annotation = CAD.pathComment(shape, scale);
-    const comment = annotation ? CAD.render(annotation, scale) : '';
+    const comment = annotation ? '<g data-note="comment">'+CAD.render(annotation, scale)+'</g>' : '';
     switch (shape.type) {
       case 'line': {
         if (values.length < 2) return '';
@@ -1249,7 +1249,8 @@ const A={
  $('save').onclick=()=>A.save();
  $('print').onclick=()=>{A.preparePrint();window.print()};
  $('help').onclick=()=>A.modal('操作ガイド',
-  '<p>アイコンを選び、右の「文字を入力」に書いて Enter を押すか、「音声コメント」で話して「決定」を押します。文字を置きたい位置をクリックしてください。色と文字サイズを引き継ぎ、文字だけをドラッグできます。以前の注記や口径も、文字をつかんでドラッグすると切り離せます。</p>'+
+  '<p>アイコンや直線、二重線を選び、右の入力欄に書いて Enter を押すか、「音声コメント」で話して「決定」を押します。図面をクリックして文字を置きます。色と文字サイズを引き継ぎ、折れ線では一番長い区間の向きに合わせます。</p>'+
+  '<p>文字だけをドラッグして移動できます。文字を選び、回転矢印で角度、斜めの両矢印でサイズを調整します。右側で数値を指定することもできます。以前の注記や口径もドラッグで切り離せます。</p>'+
   '<p>「直径170、深さ680」は「170φ 深680」に整形されます。原文を使うときは「図面用に自動整形」を外します。</p>'+
   '<p>左の「敷地境界」「建物」「隣地」は頂点を順にクリックし、ダブルクリックで閉じます。「道路」は線を引いて右クリックで終了します。道路やCB塀の注記には幅員や高さを、メーターの口径には直径を mm で入力できます。</p>'+
   '<p>左の部品を選び、図面をクリックして配置します。続けて配置でき、<kbd>R</kbd> で90°回転、<kbd>Esc</kbd> で終了します。</p>'+
@@ -1657,15 +1658,12 @@ const A={
   if(target.type==='symbol'||(target===A.part&&A.tool==='symbol')){
    this.askSymbolText(target,title);return;
   }
-  const placed=A.sel.size===1,kind=CAD.noteKind(target);
-  const name=target.def?.name||target.partName||target.name||toolsList[target.type||A.tool]?.[0]||'部品';
-  let note=placed?'「'+name+'」と一緒に移動し、印刷にも入ります。':
-   A.part?'これから置く「'+name+'」に付けます。連続配置中も同じ注記が付きます。':'次に描く線に沿って表示します。';
-  A.askText(title,target.comment||'',value=>{
-   if(value===(target.comment||''))return;
-   const set=()=>{if(value)target.comment=value;else delete target.comment};
-   if(placed)A.edit(set);else{set();A.refresh()}
-  },!!target.comment,note,kind);
+  const placed=target.pts||this.lastLine;
+  const note=placed?'「決定」のあと、線と同じ向きの文字を好きな位置にクリックで置きます。':
+   this.tool==='band'?'線を描いて右クリックで確定したあと、文字の位置をクリックします。':
+   '直線を描いたあと、文字の位置をクリックします。';
+  this.askText(title,this.queuedText?.value||'',value=>this.placePathText(target,value),false,
+   note+' 文字だけで移動・回転・サイズ変更ができます。',CAD.noteKind(target));
  };
  $('voiceComment').onclick=()=>{
   const selected=A.sel.size===1?A.selected()[0]:null;
@@ -1719,6 +1717,23 @@ const A={
   },key==='label'?symbol.id:null);
  };
 
+ // Use the longest segment's readable angle, then let the user place the text.
+ // A line in continuous drawing mode may already have a finished segment.
+ A.placePathText=function(source,value){
+  if(!value)return;
+  const path=source.pts?source:this.lastLine;
+  if(!path){
+   this.queuedText={value,key:'comment'};
+   this.refresh();
+   $('drawing').focus({preventScroll:true});
+   this.toast(this.tool==='band'?'線を描いて右クリックで確定し、文字の位置をクリックしてください。':
+    '直線を描いたあと、文字を置く位置をクリックしてください。');
+   return;
+  }
+  const {color,angle,size}=CAD.pathComment({...path,comment:value,commentSize:CAD.commentSize(source)},this.paper().scale);
+  this.beginText(value,{color,angle,size});
+ };
+
  A.commitText=function(shape){
   const replace=this.replaceLabelOf;
   this.reset();
@@ -1745,25 +1760,33 @@ const A={
   if(source===this.part&&this.lastSymbol)$('notePreview').style.color=CAD.inkColor(this.lastSymbol);
  };
 
- // Legacy annotations stay attached until explicitly moved or edited. Reuse the
- // rendered anchor and alignment to avoid a jump, even on rotated symbols.
- A.detachNote=function(symbol,note,value=note.shape.text){
-  if(note.key==='label')symbol.label='';
-  else delete symbol.comment;
+ // Resolve the original attachment on demand so a drag starts at its exact printed position.
+ A.attachedNote=function(source,key){
+  const scale=this.paper().scale;
+  if(source.type==='symbol'){
+   const notes=CAD.symbolNotes(source,scale);
+   return key?notes.find(n=>n.key===key):notes.at(-1);
+  }
+  const shape=CAD.pathComment(source,scale);
+  return shape&&{key:'comment',shape};
+ };
+ A.detachNote=function(source,note,value=note.shape.text){
+  if(note.key==='label')source.label='';
+  else delete source.comment;
   const text=this.add({...note.shape,text:value});
   this.sel=new Set([text.id]);
   return text;
  };
- A.editSymbolNote=function(symbol,key){
-  const note=CAD.symbolNotes(symbol,this.paper().scale).find(n=>n.key===key);
+ A.editAttachedNote=function(source,key){
+  const note=this.attachedNote(source,key);
   if(!note)return;
   this.askText('文字を編集',note.shape.text,value=>{
    this.edit(()=>{
-    if(value)this.detachNote(symbol,note,value);
-    else if(key==='label')symbol.label='';
-    else delete symbol.comment;
+    if(value)this.detachNote(source,note,value);
+    else if(key==='label')source.label='';
+    else delete source.comment;
    });
-  },true,'決定すると、この位置で通常の文字になります。空欄で削除できます。',key==='label'?CAD.noteKind(symbol):'');
+  },true,'決定すると、この位置で通常の文字になります。空欄で削除できます。',key==='label'||source.type!=='symbol'?CAD.noteKind(source):'');
  };
 })();
 
@@ -1773,7 +1796,8 @@ const A={
 (()=>{
  const fields=$('fields');
  const isBand=s=>s.type==='band'||s.kind==='band';
- const current=()=>A.sel.size===1?A.selected()[0]:A.part;
+ const current=()=>A.sel.size===1?A.selected()[0]:A.tool==='text'?A.pen||A.style:A.part;
+ const isText=s=>s.type==='text'||(!s.type&&A.tool==='text');
  const standard=s=>CAD.standardSize(s.def||A.previewSymbol.def);
  const percent=s=>s.width/standard(s).width*100;
 
@@ -1827,7 +1851,17 @@ const A={
   if(active!==turn)turn.value=Math.round(angle);
   setField('angle',angle);
   if(s.type==='line')return;
-  const band=isBand(s),size=$('partScale'),amount=band?s.width:percent(s);
+  const size=$('partScale');
+  if(isText(s)){
+   const mm=s.size??2.5;
+   if(active!==size){
+    size.max=Math.min(200,Math.max(20,Math.ceil(mm/10)*10));
+    size.value=mm;
+   }
+   setField('size',mm);
+   return;
+  }
+  const band=isBand(s),amount=band?s.width:percent(s);
   if(active!==size){
    size.max=band?Math.max(2000,Math.ceil(amount/500)*500):Math.max(300,Math.ceil(amount/100)*100);
    size.value=amount;
@@ -1848,9 +1882,10 @@ const A={
   }
   const pivot=s.p||s.pts[0],delta=angle-rotationAngle(s);
   for(const shape of A.related())CAD.rotate(shape,delta,pivot);
-  if(s.type==='symbol')s.angle=degrees(angle);
+  if(s.type==='symbol'||s.type==='text')s.angle=degrees(angle);
  }
  function changeScale(s,value){
+  if(isText(s)){s.size=value;return}
   if(isBand(s)){s.width=value;return}
   const width=standard(s).width*value/100;
   s.height*=width/s.width;s.width=width;
@@ -1966,12 +2001,17 @@ const A={
    if(s.type==='symbol'&&(s.comment||s.label)){
     html+=btn('detach',s.comment?'注記を通常の文字にする':kind==='meter'?'口径を通常の文字にする':'ラベルを通常の文字にする','text');
    }
-  }else html+=str('comment',label,s.comment,hint);
+  }else{
+   const caption=s.pts||A.lastLine?'入力後に Enter を押し、文字の位置をクリックします。':
+    type==='band'?'線を右クリックで確定したあと、文字の位置をクリックします。':'直線を描いたあと、文字の位置をクリックします。';
+   html+=str('comment',label,A.queuedText?.value||'',hint)+
+    '<p class="muted">'+caption+'</p>'+number('commentSize','文字 (mm)',CAD.commentSize(s),0.1,200);
+   if(s.comment)html+=btn('detach','注記を通常の文字にする','text');
+  }
   if(s.comment||s.label){
    html+=symbol?select('noteSide','注記位置',{right:'右',left:'左',top:'上',bottom:'下'},CAD.noteSide(s)):
     select('noteSide','注記位置',{top:'線の上側',bottom:'線の下側'},s.noteSide||'top');
    html+=number('noteGap','追加間隔 (mm)',s.noteGap,0,1000);
-   if(!symbol&&s.comment)html+=number('commentSize','コメント (mm)',CAD.commentSize(s),0.1,200);
   }
   return html;
  }
@@ -2030,13 +2070,19 @@ const A={
   }
   if(placed&&['text','leader'].includes(type))html+=str('text','内容',s.text);
   if(type==='symbol')html+=number('size',CAD.noteKind(s)==='meter'?'口径文字 (mm)':'ラベル (mm)',s.size||2.4,0.1,100);
-  if(['dim','text','leader'].includes(type))html+=number('size','文字 (mm)',s.size||2.4,0.1,100);
+  if(type==='text'){
+   html+='<div class="part-adjustment">'+A.turnControls(number('angle','回転角度 (°)',rotationAngle(s)))+
+    '<div class="size-fields">'+number('size','文字サイズ (mm)',s.size||2.5,0.1,200)+
+    '<input id="partScale" type="range" min="0.1" step="0.1" aria-label="文字サイズを調整" title="用紙上の文字サイズを変更"></div></div>';
+   if(placed)html+='<p class="muted">文字をドラッグで移動、丸いつまみで回転・拡大縮小できます。Shift を押しながら回転すると15°刻みです。</p>';
+  }
+  if(['dim','leader'].includes(type))html+=number('size','文字 (mm)',s.size||2.4,0.1,100);
   if(placed&&type==='line'){
    html+=number('length','長さ (mm)',displayLength(s),0.01)+
     A.turnControls(number('angle','回転角度 (°)',rotationAngle(s)))+dragGuide();
   }
   if(placed&&s.rectangle)html+=number('rectW','幅 (mm)',distance(s.pts[0],s.pts[1]),0.01)+number('rectH','高さ (mm)',distance(s.pts[0],s.pts[3]),0.01);
-  if(!part&&((placed&&type!=='circle'&&type!=='line')||type==='text'))html+=number('angle','角度 (°)',rotationAngle(s));
+  if(!part&&placed&&!['circle','line','text'].includes(type))html+=number('angle','角度 (°)',rotationAngle(s));
   if(placed&&s.p)html+=number('x','位置 X',s.p.x)+number('y','位置 Y',s.p.y);
   return html;
  }
@@ -2094,6 +2140,12 @@ const A={
    const t=A.doc.trace,k=key.slice(6);A.edit(()=>{if(k==='w')t.h*=v/t.w;t[k]=k==='opacity'?v/100:v});return;
   }
   const s=A.selected()[0]||A.part||A.pen||A.style;
+  if(key==='comment'&&(s.type||A.tool)!=='symbol'){
+   const value=CAD.formatSurveyNote(v.trim(),CAD.noteKind(s));
+   if(value)A.placePathText(s,value);
+   else{A.queuedText=null;A.refresh()}
+   return;
+  }
   if((key==='label'||key==='comment')&&(s.type==='symbol'||A.tool==='symbol')){
    const value=CAD.formatSurveyNote(v.trim(),CAD.noteKind(s));
    if(value){
@@ -2121,7 +2173,6 @@ const A={
     const other=key==='width'?'height':'width';s[other]*=v/s[key];s[key]=v;
    }
    else if(key==='text'){s.text=v;delete s.scaleLabel}
-   else if(key==='comment')s.comment=CAD.formatSurveyNote(v.trim(),CAD.noteKind(s));
    else if(key==='x'||key==='y'){
     const delta=v-s.p[key];A.related().forEach(o=>CAD.move(o,key==='x'?delta:0,key==='y'?delta:0));
    }
@@ -2157,7 +2208,7 @@ const A={
    case 'duplicate':A.duplicate();break;
    case 'rotate':A.rotate(90);break;
    case 'detach':{
-    const note=CAD.symbolNotes(s,A.paper().scale).at(-1);
+    const note=A.attachedNote(s);
     if(note)A.edit(()=>A.detachNote(s,note));
     break;
    }
@@ -2232,6 +2283,7 @@ const A={
   switch(this.tool){
    case 'select':{
     const type=this.sel.size===1&&this.selected()[0]?.type;
+    if(type==='text')return '文字をドラッグで移動　丸いつまみで回転・拡大縮小　Shift で15°刻み';
     if(type==='symbol')return '丸いつまみで回転・拡大縮小　Shift を押しながら回転で15°刻み';
     if(type==='line'||type==='band')return '回転矢印で角度調整（Shift で15°刻み）　両端の丸で伸縮　中央で移動';
     return 'クリックで選択　Shift で追加　ドラッグで移動・範囲選択';
@@ -2241,13 +2293,15 @@ const A={
    case 'paper':return 'ドラッグで用紙枠を移動　Esc で終了';
    case 'symbol':return this.queuedText?'まずアイコンをクリックで配置　次に文字の位置を指定　Esc で中止':'クリックで連続配置　R で90°回転　Esc で終了';
    case 'dim':return ['寸法の始点をクリック','終点をクリック','引き出す位置をクリック'][this.draft.length];
-   case 'text':return this.pendingText?'文字を置く位置をクリック　配置後は文字だけドラッグできます　Esc で中止':'文字の中心位置をクリックして入力';
+   case 'text':return this.pendingText?'クリックで文字を配置　R で90°回転　右側で角度・サイズを調整　Esc で中止':'文字の中心位置をクリックして入力';
+   case 'band':if(this.queuedText)return '線を描いて右クリックで確定　次に文字の位置をクリック';break;
+   case 'line':if(this.queuedText)return '直線を描いてから文字の位置をクリック';break;
    case 'leader':return started?'注記を置く位置をクリック':'部品または引出し線の始点をクリック';
    case 'circle':return started?'円周をクリック、または半径を入力して Enter':'円の中心をクリック';
    case 'rect':return started?'対角の点をクリック、または幅,高さ → Enter':'四角の始点をクリック';
    case 'polygon':return '頂点をクリック　ダブルクリックまたは Enter で閉じる';
-   default:return started?'次の点、または長さ,角度 → Enter　右クリックで終了':'始点をクリック　Shift で45°刻み';
   }
+  return started?'次の点、または長さ,角度 → Enter　右クリックで終了':'始点をクリック　Shift で45°刻み';
  };
  // Handle positions are world coordinates; the minimum offsets and hit sizes are screen pixels.
  A.endpoints=function(){
@@ -2284,9 +2338,16 @@ const A={
  };
  A.symbolHandles=function(){
   if(this.tool!=='select'||this.sel.size!==1)return null;
-  const s=this.selected()[0];if(s?.type!=='symbol')return null;
+  const s=this.selected()[0];if(!['symbol','text'].includes(s?.type))return null;
   const k=this.view.k,p=s.p,a=(Number(s.angle)||0)*Math.PI/180;
   const rotate=(x,y)=>pt(p.x+x*Math.cos(a)-y*Math.sin(a),p.y+x*Math.sin(a)+y*Math.cos(a));
+  if(s.type==='text'){
+   // Use the unrotated bounds so the grips follow the glyphs, also for left/right aligned labels.
+   const frame=CAD.bounds({...s,angle:0},this.doc.paper.scale);
+   const sign=s.align==='end'?-1:1;
+   const x=sign*Math.max(20/k,s.align==='start'||s.align==='end'?frame.w:frame.w/2);
+   return {frame,rotate:rotate(0,frame.y-p.y-26/k),size:rotate(x+sign*13/k,frame.y+frame.h-p.y+14/k)};
+  }
   const halfW=Math.max(Number(s.width)*k/2,20)/k;
   const halfH=Math.max(Number(s.height)*k/2,20)/k;
   const b=CAD.bounds(s,this.doc.paper.scale),margin=14/k;
@@ -2310,7 +2371,7 @@ const A={
   let out='';
   const box=(b,color,pad=0,fill='none')=>'<rect x="'+(b.x-pad/k)+'" y="'+(b.y-pad/k)+'" width="'+(b.w+2*pad/k)+'" height="'+(b.h+2*pad/k)+'" fill="'+fill+'" stroke="'+color+'" stroke-width="'+1.4/k+'" stroke-dasharray="'+4/k+' '+2/k+'"/>';
   const turnIcon='M 4 -3 A 5 5 0 1 0 5 2 M 5 -2 L 5 2 L 1 2';
-  const ends=this.endpoints(),turn=this.lineTurnHandle(ends);
+  const ends=this.endpoints(),turn=this.lineTurnHandle(ends),handles=this.symbolHandles();
   if(ends){
    const pts=ends[0].s.pts;
    out+='<polyline points="'+pts.map(p=>p.x+','+p.y).join(' ')+'" fill="none" stroke="#078271" stroke-opacity=".20" stroke-width="'+8/k+'" stroke-linejoin="round"/>';
@@ -2334,20 +2395,25 @@ const A={
     const y=(clamp(py<44?py+17:py-39,4,stage.clientHeight-27)-this.view.y)/k;
     out+='<g transform="translate('+x+' '+y+') scale('+1/k+')"><rect width="'+w+'" height="23" rx="5" fill="#173b39"/><text x="'+w/2+'" y="16" text-anchor="middle" font-size="12" fill="white">'+label+'</text></g>';
    }
+  }else if(handles?.frame){
+   const {p,angle}=this.selected()[0];
+   out+='<g transform="rotate('+(angle||0)+' '+p.x+' '+p.y+')">'+box(handles.frame,'#078271',4,'#0d917509')+'</g>';
   }else if(this.sel.size){
    const selected=this.selected();
    if(selected.length)out+=box(this.bounds(selected),'#078271',4,'#0d917509');
   }
-  const handles=this.symbolHandles();
   if(handles){
    const s=this.selected()[0],p=s.p;
    const draw=(q,path)=>'<g transform="translate('+q.x+' '+q.y+') scale('+1/k+')"><circle r="9" fill="white" stroke="#078271" stroke-width="2"/><path d="'+path+'" fill="none" stroke="#078271" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></g>';
-   out+='<path d="M '+p.x+' '+p.y+' L '+handles.rotate.x+' '+handles.rotate.y+' M '+p.x+' '+p.y+' L '+handles.size.x+' '+handles.size.y+'" fill="none" stroke="#078271" stroke-width="'+1/k+'" stroke-dasharray="'+3/k+' '+3/k+'"/>';
+   if(handles.frame){
+    const top=polar(p,p.y-handles.frame.y+4/k,(s.angle||0)-90);
+    out+='<path d="M '+top.x+' '+top.y+' L '+handles.rotate.x+' '+handles.rotate.y+'" stroke="#078271" stroke-width="'+1/k+'"/>';
+   }else out+='<path d="M '+p.x+' '+p.y+' L '+handles.rotate.x+' '+handles.rotate.y+' M '+p.x+' '+p.y+' L '+handles.size.x+' '+handles.size.y+'" fill="none" stroke="#078271" stroke-width="'+1/k+'" stroke-dasharray="'+3/k+' '+3/k+'"/>';
    out+=draw(handles.rotate,turnIcon);
    out+=draw(handles.size,'M -4 4 L 4 -4 M -4 0 L -4 4 L 0 4 M 0 -4 L 4 -4 L 4 0');
    if(d?.kind==='rotate'||d?.kind==='sizeSymbol'){
     const active=handles[d.kind==='rotate'?'rotate':'size'];
-    const label=d.kind==='rotate'?round(degrees(s.angle),1)+'°':round(s.width,2)+' × '+round(s.height,2)+' mm';
+    const label=d.kind==='rotate'?round(degrees(s.angle),1)+'°':s.type==='text'?round(s.size,2)+' mm':round(s.width,2)+' × '+round(s.height,2)+' mm';
     out+='<g transform="translate('+active.x+' '+active.y+') scale('+1/k+')"><rect x="13" y="-29" rx="4" width="'+(label.length*7+12)+'" height="21" fill="#173b39"/><text x="19" y="-14" font-size="12" fill="white">'+label+'</text></g>';
    }
   }
@@ -2390,7 +2456,7 @@ const A={
   const direct=event?.target.closest?.('[data-shape]');
   const target=direct&&this.doc.shapes[direct.dataset.shape];
   // A visible text hit takes priority over a nearby icon's rectangular selection area.
-  if(target?.type==='text'||(target?.type==='symbol'&&event.target.closest('[data-note]')))return target;
+  if(target?.type==='text'||(target&&event.target.closest('[data-note]')))return target;
   const data=cache();
   // Pick the part itself at the origin of an attached leader.
   for(let i=data.length-1;i>=0;i--){
@@ -2980,7 +3046,7 @@ const A={
  const svg=$('drawing');
  A.reset=function(){
   this.pendingText='';this.pen=null;
-  this.queuedText=null;this.lastSymbol=null;this.replaceLabelOf=null;
+  this.queuedText=null;this.lastSymbol=null;this.lastLine=null;this.replaceLabelOf=null;
   this.draft=[];this.number='';this.marker=null;this.part=null;this.tool='select';this.anchor=null;this.drag=null;this.registration=null;this.previewSymbol=null;
  };
  A.choose=function(tool,part=null,surveyType=null){
@@ -3075,7 +3141,12 @@ const A={
  }
  function finish(complete=true){
   const pts=A.draft;
-  if(A.tool==='band'&&pts.length>=2)commit(create('band',pts));
+  if(A.tool==='band'&&pts.length>=2){
+   const path=create('band',pts),queued=A.queuedText;
+   A.queuedText=null;
+   commit(path);
+   if(complete&&queued){A.placePathText(path,queued.value);return}
+  }
   if(complete&&A.tool==='polygon'&&pts.length>=3){
    if(distance(pts[0],pts.at(-1))<0.001)pts.pop();
    if(pts.length>=3)commit(create('polygon',pts));
@@ -3084,10 +3155,10 @@ const A={
  }
  function editLabel(s,key){
   if(s.type==='symbol'){
-   if(key)A.editSymbolNote(s,key);else A.askSymbolText(s);
+   if(key)A.editAttachedNote(s,key);else A.askSymbolText(s);
    return;
   }
-  if(s.comment&&['line','band'].includes(s.type)){A.editComment(s,'注記を編集');return}
+  if(s.comment&&['line','band'].includes(s.type)){A.editAttachedNote(s,'comment');return}
   A.askText('文字を編集',s.text,val=>A.edit(()=>{s.text=val;delete s.scaleLabel}),s.type==='dim');
  }
  function pointClick(p,e){
@@ -3105,7 +3176,7 @@ const A={
   if(tool==='text'){
    const s=create('text',[p]);
    if(A.pendingText){A.commitText(s);return}
-   A.askText('文字を入力','',text=>{s.text=text;commit(s)});return;
+   A.askText('文字を入力','',text=>{s.text=text;A.commitText(s)});return;
   }
   if(!d.length){
    if(tool==='leader'){
@@ -3116,7 +3187,11 @@ const A={
   }
   if(distance(d.at(-1),p)<0.001)return;
   if(tool==='line'){
-   commit(create('line',[d[0],p]));A.draft=[p];
+   const queued=A.queuedText;
+   A.lastLine=create('line',[d[0],p]);A.queuedText=null;
+   commit(A.lastLine);
+   if(queued){A.placePathText(A.lastLine,queued.value);return}
+   A.draft=[p];
   }else if(tool==='polygon'||tool==='band'){
    if(tool==='polygon'&&d.length>=3&&distance(d[0],p)<0.001){finish();return}
    d.push(p);
@@ -3155,7 +3230,7 @@ const A={
   for(const {shape,original,art} of d.items){
    const rotated=d.changed?CAD.rotate({...original},delta,d.pivot):original;
    Object.assign(shape,rotated);
-   if(shape.type==='symbol'&&d.changed)shape.angle=degrees(shape.angle);
+   if((shape.type==='symbol'||shape.type==='text')&&d.changed)shape.angle=degrees(shape.angle);
    art.innerHTML=CAD.render(shape,A.doc.paper.scale);
   }
   A.cache=null;A.syncPartControls();
@@ -3211,7 +3286,7 @@ const A={
   if(handle){
    const s=A.selected()[0];
    if(handle==='rotate')startRotation(e,s,ends,turn);
-   else startDrag('sizeSymbol',e,{before:A.snapshot(),s,initialWidth:s.width,initialHeight:s.height,startRadius:distance(s.p,p)});
+   else startDrag('sizeSymbol',e,{before:A.snapshot(),s,initialWidth:s.width,initialHeight:s.height,initialSize:s.size??2.5,startRadius:distance(s.p,p)});
    A.overlay();return;
   }
   const hit=A.hit(p,e);
@@ -3219,8 +3294,8 @@ const A={
    if(e.shiftKey&&A.sel.has(hit.id)){A.sel.delete(hit.id);A.refresh();return}
    if(!e.shiftKey&&!A.sel.has(hit.id))A.sel.clear();
    A.sel.add(hit.id);
-   const key=hit.type==='symbol'&&!e.shiftKey&&A.sel.size===1&&e.target.closest('[data-note]')?.dataset.note;
-   const note=key&&CAD.symbolNotes(hit,A.paper().scale).find(n=>n.key===key);
+   const key=!e.shiftKey&&A.sel.size===1&&e.target.closest('[data-note]')?.dataset.note;
+   const note=key&&A.attachedNote(hit,key);
    startDrag('move',e,{before:A.snapshot(),items:A.related(),note,source:hit});
   }else{
    if(!e.shiftKey)A.sel.clear();
@@ -3249,11 +3324,15 @@ const A={
    moveRotation(d,A.world(now),e.shiftKey);
   }else if(d.kind==='sizeSymbol'){
    const s=d.s,ratio=distance(s.p,A.world(now))/d.startRadius;
-   const factor=clamp(ratio,Math.max(0.01/d.initialWidth,0.01/d.initialHeight),Math.min(1e9/d.initialWidth,1e9/d.initialHeight));
-   const width=d.initialWidth*factor,height=d.initialHeight*factor;
-   if(width!==s.width||height!==s.height){
-    s.width=width;s.height=height;d.changed=true;A.paintShapes();A.syncPartControls();
+   if(s.type==='text'){
+    s.size=clamp(round(d.initialSize*ratio,2),0.1,200);
+    d.changed=s.size!==d.initialSize;
+   }else{
+    const factor=clamp(ratio,Math.max(0.01/d.initialWidth,0.01/d.initialHeight),Math.min(1e9/d.initialWidth,1e9/d.initialHeight));
+    s.width=d.initialWidth*factor;s.height=d.initialHeight*factor;
+    d.changed=s.width!==d.initialWidth||s.height!==d.initialHeight;
    }
+   A.paintShapes();A.syncPartControls();
   }
   A.raw=A.cursor=A.world(now);A.overlay();
  };
@@ -3345,6 +3424,7 @@ const A={
   if(key==='r'){
    if(A.tool==='symbol'){A.part.angle=(A.part.angle+90)%360;A.refresh()}
    else if(A.tool==='band'&&A.part){A.part.fixedAngle=true;A.part.angle=((A.part.angle||0)+90)%360;A.refresh()}
+   else if(A.tool==='text'){const pen=A.pen||A.style;pen.angle=degrees(pen.angle+90);A.refresh()}
    else A.rotate(90);return;
   }
   const arrows={arrowup:[0,-1],arrowdown:[0,1],arrowleft:[-1,0],arrowright:[1,0]};

@@ -1023,7 +1023,7 @@ const A={
  function validShape(s,child=false){
   requireValid(s&&['line','band','circle','polygon','dim','text','leader','symbol'].includes(s.type));
   if(!child)requireValid(typeof s.id==='string'&&s.id.length>0);
-  for(const key of ['text','partName','label','parent','comment'])if(s[key]!=null)requireValid(typeof s[key]==='string');
+  for(const key of ['text','partName','label','parent','comment','nameTextId'])if(s[key]!=null)requireValid(typeof s[key]==='string');
   for(const key of ['weight','size','angle','joint'])if(s[key]!=null)requireValid(Number.isFinite(s[key]));
   if(s.commentSize!=null)requireValid(positive(s.commentSize));
   // Resolve the legacy shared size once, so editing the label never resizes the comment.
@@ -1249,7 +1249,8 @@ const A={
  $('save').onclick=()=>A.save();
  $('print').onclick=()=>{A.preparePrint();window.print()};
  $('help').onclick=()=>A.modal('操作ガイド',
-  '<p>アイコンや直線、二重線を選び、右の入力欄に書いて Enter を押すか、「音声コメント」で話して「決定」を押します。図面をクリックして文字を置きます。色と文字サイズを引き継ぎ、折れ線では一番長い区間の向きに合わせます。</p>'+
+  '<p>アイコンを置くと名前も一緒に入ります。名前は普通の文字なので、単独で移動・編集・削除できます。「音声コメント」では部品名のあとに寸法などを追記できます。</p>'+
+  '<p>アイコンや直線、二重線を選び、右の入力欄に書いて Enter を押すか、「音声コメント」で話して「決定」を押します。図面をクリックして文字を置きます。折れ線では一番長い区間の向きに合わせます。</p>'+
   '<p>文字だけをドラッグして移動できます。文字を選び、回転矢印で角度、斜めの両矢印でサイズを調整します。右側で数値を指定することもできます。以前の注記や口径もドラッグで切り離せます。</p>'+
   '<p>マイクで新しく入力する文字の標準サイズは、アイコンや線の注記で2.4mm、何も選ばずに入れる音声コメントで3mmです。個別に変更したサイズはそのまま使えます。</p>'+
   '<p>「直径170、深さ680」は「170φ 深680」に整形されます。原文を使うときは「図面用に自動整形」を外します。</p>'+
@@ -1640,7 +1641,7 @@ const A={
  }
  // Only a new, dictated annotation uses the smaller default. Respect custom sizes and edits.
  CAD.newTextSize=(size,standard,spoken)=>spoken&&size===standard?size/2:size;
- A.askText=function(title,val,cb,allowBlank=false,note='',kind='',spoken=false){
+ A.askText=function(title,val,cb,allowBlank=false,note='',kind='',spoken=false,partName=''){
   const example={cb:'高さ1490 → CB 高1490',road:'幅員4メートル → 道路 幅員4000',meter:'口径20ミリ → 20mm'}[kind]||'直径170、深さ680 → 170φ 深680';
   const body=(note?'<p class="voice-target">'+esc(note)+'</p>':'')+
    '<label class="stack">入力・聞き取り内容<input name="value" autofocus maxlength="300" value="'+esc(val)+'" '+(allowBlank?'':'required')+'></label>'+
@@ -1649,9 +1650,20 @@ const A={
    '<div class="speech-box"><button type="button" id="speechToggle" aria-pressed="false">'+icon('mic')+'音声入力を開始</button>'+
    '<p id="speechStatus" role="status">話した内容を入力欄の末尾に追加します。</p></div>'+
    '<div class="speech-note"><p>'+warning+'</p><p>'+fallback+'</p></div>';
-  const display=()=>auto.checked?CAD.formatSurveyNote(input.value.trim(),kind):input.value.trim();
+  const display=()=>{
+   const value=input.value.trim();
+   if(!auto.checked)return value;
+   // Format only the added measurement. Registered names can themselves contain numbers.
+   if(partName&&value.startsWith(partName)){
+    let detail=value.slice(partName.length).trim();
+    if(spoken&&detail.startsWith(partName))detail=detail.slice(partName.length).trim();
+    return detail?partName+'　'+CAD.formatSurveyNote(detail,kind):partName;
+   }
+   return CAD.formatSurveyNote(value,kind);
+  };
   this.modal(title,body,'決定',()=>cb(display(),auto.checked,spoken));
   const input=$('form').elements.value,auto=$('noteAuto'),preview=$('notePreview');
+  if(partName)input.setSelectionRange(input.value.length,input.value.length);
   const brush=A.selected()[0]||A.part||A.pen;
   if(brush)preview.style.color=CAD.inkColor(brush);
   const update=()=>{preview.textContent=display()||'（空欄）'};
@@ -1699,12 +1711,47 @@ const A={
 <script>
 'use strict';
 (()=>{
- // Only the temporary placement tool knows the source. The saved shape is ordinary text.
- A.beginText=function(value,style,replaceLabelOf=null){
+ // Name and icon are two ordinary, independently selectable shapes. The optional
+ // ID on the icon lets a later voice annotation reuse its own name, even after a move.
+ A.makeSymbolName=function(symbol){
+  const name=symbol.def.name.trim();
+  if(!name)return null;
+  const paper=this.paper(),scale=paper.scale;
+  const size=CAD.newTextSize(CAD.commentSize(symbol),CAD.defaultCommentSize,true);
+  const {p,angle}=symbol;
+  let left=-symbol.width/2,right=symbol.width/2,y=0;
+  if(symbol.def.kind==='custom'){
+   // The base point of a registered part can lie anywhere, even outside its bounds.
+   const b=CAD.bounds({...symbol,p:pt(0,0),angle:0},scale);
+   left=b.x;right=b.x+b.w;y=b.y+b.h/2;
+  }
+  const candidate=side=>{
+   const gap=.5*size*scale;
+   const x=side==='start'?right+gap:left-gap;
+   const shape={type:'text',p:pt(p.x+x,p.y+y),angle:0,align:side,
+    text:name,size,color:CAD.inkColor(symbol),weight:0};
+   return CAD.rotate(shape,angle,p);
+  };
+  const fits=shape=>{
+   const b=CAD.bounds(shape,scale);
+   return b.x>=paper.x&&b.y>=paper.y&&b.x+b.w<=paper.x+paper.w&&b.y+b.h<=paper.y+paper.h;
+  };
+  const primary=candidate('start');
+  if(fits(primary))return primary;
+  const alternate=candidate('end');
+  return fits(alternate)?alternate:primary;
+ };
+
+ A.symbolNameText=function(symbol){
+  if(!symbol?.nameTextId)return;
+  return this.doc.shapes.find(s=>s.id===symbol.nameTextId&&s.type==='text'&&s.text?.startsWith(symbol.def.name.trim()));
+ };
+
+ A.beginText=function(value,style,target=null){
   this.choose('text');
   this.pen={...this.style,...style};
   this.pendingText=value;
-  this.replaceLabelOf=replaceLabelOf;
+  this.textTarget=target;
   this.refresh();
   this.toast('文字を置く位置をクリックしてください。Esc で中止できます。');
  };
@@ -1722,11 +1769,16 @@ const A={
   // Continuous placement still shows the library item after the first click.
   const symbol=beforePlacement?this.lastSymbol:source;
   const label=key==='label';
+  const name=symbol.def.name.trim();
+  const named=!label&&name&&value.startsWith(name);
+  const previous=named&&this.symbolNameText(symbol);
+  if(previous&&previous.text===value)return;
   const size=label?source.size||2.4:CAD.commentSize(source);
+  const keepStyle=previous&&size===CAD.defaultCommentSize;
   this.beginText(value,{
-   color:CAD.inkColor(symbol),angle:symbol.angle||0,
-   size:CAD.newTextSize(size,label?2.4:CAD.defaultCommentSize,spoken)
-  },label?symbol.id:null);
+   color:previous?previous.color:CAD.inkColor(symbol),angle:(previous||symbol).angle||0,
+   size:keepStyle?previous.size:CAD.newTextSize(size,label?2.4:CAD.defaultCommentSize,spoken)
+  },label||named?{id:symbol.id,label}:null);
  };
 
  // Use the longest segment's readable angle, then let the user place the text.
@@ -1747,28 +1799,37 @@ const A={
  };
 
  A.commitText=function(shape){
-  const replace=this.replaceLabelOf;
+  const target=this.textTarget;
   this.reset();
   this.edit(()=>{
-   // Wait for a real click. Escape must leave the current diameter/label untouched.
-   if(replace){
-    const symbol=this.doc.shapes.find(s=>s.id===replace&&s.type==='symbol');
-    if(symbol)symbol.label='';
-   }
-   this.add(shape);this.sel=new Set([shape.id]);
+   // Wait for a real click. Escape retains the original name or diameter.
+   const symbol=target&&this.doc.shapes.find(s=>s.id===target.id&&s.type==='symbol');
+   if(symbol&&target.label)symbol.label='';
+   const previous=symbol&&!target.label&&this.symbolNameText(symbol);
+   if(previous){
+    shape.id=previous.id;
+    this.doc.shapes[this.doc.shapes.indexOf(previous)]=shape;
+   }else this.add(shape);
+   if(symbol&&!target.label)symbol.nameTextId=shape.id;
+   this.sel=new Set([shape.id]);
   });
  };
 
  A.askSymbolText=function(source,title='文字を入力'){
-  const first=source===this.part&&!this.lastSymbol;
+  const symbol=source===this.part?this.lastSymbol:source;
+  const first=!symbol,name=(source.def||source).name.trim();
+  const previous=this.symbolNameText(symbol);
+  const initial=(first&&this.queuedText?.value)||previous?.text||name;
   const kind=CAD.noteKind(source);
-  let hint=first?'「決定」のあと、アイコンの位置、文字の位置の順にクリックします。':
-   '「決定」のあと、文字を置く位置をクリックします。文字だけで移動や編集ができます。';
+  let hint='名前だけならアイコンを置くだけで完了します。'+(first?
+   '追記したらアイコン、文字の順に位置をクリックします。':'追記したら「決定」のあと、文字を置く位置をクリックします。');
   if(kind==='meter')hint+=' 口径だけを入力すると、配置時に元の口径を置き換えます。';
-  this.askText(title,first?this.queuedText?.value||'':'',(value,auto,spoken)=>{
-   const diameter=auto&&kind==='meter'&&/^\d+(?:\.\d+)?mm$/.test(value);
-   this.placeSymbolText(source,value,diameter?'label':'comment',spoken);
-  },false,hint,kind,first&&this.queuedText?.spoken);
+  this.askText(title,initial,(value,auto,spoken)=>{
+   if(first&&value===name){this.queuedText=null;this.refresh();return}
+   const detail=value.startsWith(name)?value.slice(name.length).trim():value;
+   const diameter=auto&&kind==='meter'&&/^\d+(?:\.\d+)?mm$/.test(detail);
+   this.placeSymbolText(source,diameter?detail:value,diameter?'label':'comment',spoken);
+  },false,hint,kind,first&&this.queuedText?.spoken,name);
   if(source===this.part&&this.lastSymbol)$('notePreview').style.color=CAD.inkColor(this.lastSymbol);
  };
 
@@ -2006,7 +2067,7 @@ const A={
   if(symbol){
    const queued=A.queuedText;
    const before=s===A.part&&!A.lastSymbol;
-   const caption=before?'アイコンを置いてから、文字の位置をクリックします。':'入力後に Enter を押し、文字の位置をクリックします。';
+   const caption=before?'名前はアイコンと一緒に配置します。追加の文字は、アイコンを置いたあとに位置をクリックします。':'入力後に Enter を押し、追加の文字を置く位置をクリックします。';
    html+=str('comment','文字を入力',queued?.key==='comment'?queued.value:'',hint)+
     '<p class="muted">'+caption+'</p>'+number('commentSize','文字 (mm)',CAD.commentSize(s),0.1,200);
    if(kind==='meter')html+=str('label','口径',queued?.key==='label'?queued.value:s.label,'例　13mm');
@@ -2303,7 +2364,7 @@ const A={
    case 'base':return '部品の基準点をクリック　Esc で中止';
    case 'pan':return 'ドラッグで画面を移動　Esc で選択に戻る';
    case 'paper':return 'ドラッグで用紙枠を移動　Esc で終了';
-   case 'symbol':return this.queuedText?'まずアイコンをクリックで配置　次に文字の位置を指定　Esc で中止':'クリックで連続配置　R で90°回転　Esc で終了';
+   case 'symbol':return this.queuedText?'まずアイコンをクリックで配置　次に文字の位置を指定　Esc で中止':'クリックでアイコンと名前を配置　R で90°回転　Esc で終了';
    case 'dim':return ['寸法の始点をクリック','終点をクリック','引き出す位置をクリック'][this.draft.length];
    case 'text':return this.pendingText?'クリックで文字を配置　R で90°回転　右側で角度・サイズを調整　Esc で中止':'文字の中心位置をクリックして入力';
    case 'band':if(this.queuedText)return '線を描いて右クリックで確定　次に文字の位置をクリック';break;
@@ -2434,7 +2495,10 @@ const A={
   }
   if(c&&(!d||d.kind==='endpoint')&&!$('dialog').open){
    const preview=!d&&this.preview(c);
-   if(preview)out+='<g opacity="0.7">'+CAD.render(preview,scale)+'</g>';
+   if(preview){
+    const name=preview.type==='symbol'?this.makeSymbolName(preview):null;
+    out+='<g opacity="0.7">'+CAD.render(preview,scale)+(name?CAD.render(name,scale):'')+'</g>';
+   }
    if(this.marker){
     const label={end:'端点',mid:'中点',intersection:'交点',base:'基準点',center:'中心',grid:'格子'}[this.marker];
     out+='<g transform="translate('+c.x+' '+c.y+') scale('+1/k+')"><rect x="-5" y="-5" width="10" height="10" fill="#ffffff90" stroke="#e07829" stroke-width="2"/><text x="9" y="'+(d?5:-10)+'" font-size="12" fill="#9c5214">'+label+'</text></g>';
@@ -3058,7 +3122,7 @@ const A={
  const svg=$('drawing');
  A.reset=function(){
   this.pendingText='';this.pen=null;
-  this.queuedText=null;this.lastSymbol=null;this.lastLine=null;this.replaceLabelOf=null;
+  this.queuedText=null;this.lastSymbol=null;this.lastLine=null;this.textTarget=null;
   this.draft=[];this.number='';this.marker=null;this.part=null;this.tool='select';this.anchor=null;this.drag=null;this.registration=null;this.previewSymbol=null;
  };
  A.choose=function(tool,part=null,surveyType=null){
@@ -3088,7 +3152,12 @@ const A={
  };
  A.remove=function(){
   if(!this.sel.size)return;
-  this.edit(()=>{const del=new Set(this.related());this.doc.shapes=this.doc.shapes.filter(s=>!del.has(s));this.sel.clear()});
+  this.edit(()=>{
+   const del=new Set(this.related());
+   this.doc.shapes=this.doc.shapes.filter(s=>!del.has(s));
+   for(const s of this.doc.shapes)if(s.nameTextId&&this.sel.has(s.nameTextId))delete s.nameTextId;
+   this.sel.clear();
+  });
  };
  A.rotate=function(degrees,pivot){
   if(!this.sel.size)return;
@@ -3109,6 +3178,10 @@ const A={
   this.edit(()=>{
    for(const item of src){
     item.id=ids.get(item.id);if(item.parent)item.parent=ids.get(item.parent);
+    if(item.nameTextId){
+     if(ids.has(item.nameTextId))item.nameTextId=ids.get(item.nameTextId);
+     else delete item.nameTextId;
+    }
     CAD.move(item,offset.x,offset.y);this.doc.shapes.push(item);
     if(!item.parent)this.sel.add(item.id);
    }
@@ -3149,7 +3222,13 @@ const A={
   A.draft=[];A.number='';A.anchor=null;
   if(s.type==='leader')A.pen=null;
   if(A.pen)delete A.pen.comment;
-  A.edit(()=>A.add(s));
+  A.edit(()=>{
+   A.add(s);
+   if(s.type==='symbol'){
+    const name=A.makeSymbolName(s);
+    if(name)s.nameTextId=A.add(name).id;
+   }
+  });
  }
  function finish(complete=true){
   const pts=A.draft;

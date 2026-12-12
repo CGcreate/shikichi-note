@@ -479,10 +479,11 @@ kbd{font-family:inherit;color:var(--green);background:var(--subtle);padding:2px 
       case 'uditch':
       case 'cb': result.push(Object.assign({ type: 'band', pts: [{ x: 0, y }, { x: 0, y: -y }], width: w, joint: num(def.joint) }, common)); break;
       case 'north': {
-        // The cross stays on the placement point as the four-shaped mark rotates.
-        const tip = { x: 0, y }, left = { x: -w * 0.36, y: 0 };
+        // Reserve space for N inside the existing height, keeping the cross at the base point.
+        const tip = { x: 0, y: -h * 0.30 }, left = { x: -w * 0.36, y: 0 };
         result.push(lineShape(tip, { x: 0, y: -y }),
-          lineShape(left, { x: -left.x, y: 0 }), lineShape(left, tip));
+          lineShape(left, { x: -left.x, y: 0 }), lineShape(left, tip),
+          textShape('N', Math.min(w * 0.24, h * 0.135), -h * 0.41));
         break;
       }
       default: result.push(rect(), textShape(def.name || '?', m * 0.35, 0));

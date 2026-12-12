@@ -1251,6 +1251,7 @@ const A={
  $('help').onclick=()=>A.modal('操作ガイド',
   '<p>アイコンや直線、二重線を選び、右の入力欄に書いて Enter を押すか、「音声コメント」で話して「決定」を押します。図面をクリックして文字を置きます。色と文字サイズを引き継ぎ、折れ線では一番長い区間の向きに合わせます。</p>'+
   '<p>文字だけをドラッグして移動できます。文字を選び、回転矢印で角度、斜めの両矢印でサイズを調整します。右側で数値を指定することもできます。以前の注記や口径もドラッグで切り離せます。</p>'+
+  '<p>マイクで新しく入力する文字の標準サイズは、アイコンや線の注記で2.4mm、何も選ばずに入れる音声コメントで3mmです。個別に変更したサイズはそのまま使えます。</p>'+
   '<p>「直径170、深さ680」は「170φ 深680」に整形されます。原文を使うときは「図面用に自動整形」を外します。</p>'+
   '<p>左の「敷地境界」「建物」「隣地」は頂点を順にクリックし、ダブルクリックで閉じます。「道路」は線を引いて右クリックで終了します。道路やCB塀の注記には幅員や高さを、メーターの口径には直径を mm で入力できます。</p>'+
   '<p>左の部品を選び、図面をクリックして配置します。続けて配置でき、<kbd>R</kbd> で90°回転、<kbd>Esc</kbd> で終了します。</p>'+
@@ -1543,7 +1544,7 @@ const A={
  const warning='音声認識のため、ブラウザが音声を外部サービスに送信する場合があります。図面には文字だけを保存します。';
 
  // Each dialog owns one listening session at a time. Never open a microphone on selection.
- function setupSpeech(update){
+ function setupSpeech(update,onRecognized){
   const input=$('form').elements.value,toggle=$('speechToggle'),status=$('speechStatus');
   const submit=$('actions').querySelector('.primary');
   const Speech=window.SpeechRecognition||window.webkitSpeechRecognition;
@@ -1599,7 +1600,9 @@ const A={
    function finish(error){
     if(!active())return;
     current=null;clearTimeout(timer);
-    input.value=combine(error?finalText:(draft||finalText));
+    const result=error?finalText:(draft||finalText);
+    input.value=combine(result);
+    if(result)onRecognized();
     update();idle();
     if(error)report(errors[error]||'音声入力を開始できません。下の方法をお試しください。',true);
     else if(clipped)report('300文字まで取り込みました。末尾を確認してください。',true);
@@ -1635,7 +1638,9 @@ const A={
    }
   };
  }
- A.askText=function(title,val,cb,allowBlank=false,note='',kind=''){
+ // Only a new, dictated annotation uses the smaller default. Respect custom sizes and edits.
+ CAD.newTextSize=(size,standard,spoken)=>spoken&&size===standard?size/2:size;
+ A.askText=function(title,val,cb,allowBlank=false,note='',kind='',spoken=false){
   const example={cb:'高さ1490 → CB 高1490',road:'幅員4メートル → 道路 幅員4000',meter:'口径20ミリ → 20mm'}[kind]||'直径170、深さ680 → 170φ 深680';
   const body=(note?'<p class="voice-target">'+esc(note)+'</p>':'')+
    '<label class="stack">入力・聞き取り内容<input name="value" autofocus maxlength="300" value="'+esc(val)+'" '+(allowBlank?'':'required')+'></label>'+
@@ -1645,13 +1650,18 @@ const A={
    '<p id="speechStatus" role="status">話した内容を入力欄の末尾に追加します。</p></div>'+
    '<div class="speech-note"><p>'+warning+'</p><p>'+fallback+'</p></div>';
   const display=()=>auto.checked?CAD.formatSurveyNote(input.value.trim(),kind):input.value.trim();
-  this.modal(title,body,'決定',()=>cb(display(),auto.checked));
+  this.modal(title,body,'決定',()=>cb(display(),auto.checked,spoken));
   const input=$('form').elements.value,auto=$('noteAuto'),preview=$('notePreview');
   const brush=A.selected()[0]||A.part||A.pen;
   if(brush)preview.style.color=CAD.inkColor(brush);
   const update=()=>{preview.textContent=display()||'（空欄）'};
-  input.addEventListener('input',update);auto.onchange=update;
-  update();setupSpeech(update);
+  input.addEventListener('input',event=>{
+   if(!input.value.trim())spoken=false;
+   else if(event.inputType==='insertFromDictation')spoken=true;
+   update();
+  });
+  auto.onchange=update;
+  update();setupSpeech(update,()=>{spoken=true});
  };
 
  A.editComment=function(target,title='音声コメント'){
@@ -1662,8 +1672,8 @@ const A={
   const note=placed?'「決定」のあと、線と同じ向きの文字を好きな位置にクリックで置きます。':
    this.tool==='band'?'線を描いて右クリックで確定したあと、文字の位置をクリックします。':
    '直線を描いたあと、文字の位置をクリックします。';
-  this.askText(title,this.queuedText?.value||'',value=>this.placePathText(target,value),false,
-   note+' 文字だけで移動・回転・サイズ変更ができます。',CAD.noteKind(target));
+  this.askText(title,this.queuedText?.value||'',(value,auto,spoken)=>this.placePathText(target,value,spoken),false,
+   note+' 文字だけで移動・回転・サイズ変更ができます。',CAD.noteKind(target),this.queuedText?.spoken);
  };
  $('voiceComment').onclick=()=>{
   const selected=A.sel.size===1?A.selected()[0]:null;
@@ -1677,10 +1687,10 @@ const A={
    return;
   }
   if(A.draft.length||A.tool==='base'){A.toast('今の作図を終えてからコメントを追加してください。');return}
-  A.askText('音声コメント',A.pendingText||'',value=>{
+  A.askText('音声コメント',A.pendingText||'',(value,auto,spoken)=>{
    if(!value)return;
    if(A.pendingText){A.pendingText=value;A.refresh();return}
-   A.beginText(value,{color:'#000000',size:6});
+   A.beginText(value,{color:'#000000',size:spoken?3:6});
   },false,'「決定」の後、図面をクリックしてコメントを置きます。');
  };
 })();
@@ -1699,11 +1709,11 @@ const A={
   this.toast('文字を置く位置をクリックしてください。Esc で中止できます。');
  };
 
- A.placeSymbolText=function(source,value,key='comment'){
+ A.placeSymbolText=function(source,value,key='comment',spoken=false){
   if(!value)return;
   const beforePlacement=source===this.part;
   if(beforePlacement&&!this.lastSymbol){
-   this.queuedText={value,key};
+   this.queuedText={value,key,spoken};
    this.refresh();
    $('drawing').focus({preventScroll:true});
    this.toast('先にアイコンを置き、次に文字を置く位置をクリックしてください。');
@@ -1711,19 +1721,21 @@ const A={
   }
   // Continuous placement still shows the library item after the first click.
   const symbol=beforePlacement?this.lastSymbol:source;
+  const label=key==='label';
+  const size=label?source.size||2.4:CAD.commentSize(source);
   this.beginText(value,{
    color:CAD.inkColor(symbol),angle:symbol.angle||0,
-   size:key==='label'?source.size||2.4:CAD.commentSize(source)
-  },key==='label'?symbol.id:null);
+   size:CAD.newTextSize(size,label?2.4:CAD.defaultCommentSize,spoken)
+  },label?symbol.id:null);
  };
 
  // Use the longest segment's readable angle, then let the user place the text.
  // A line in continuous drawing mode may already have a finished segment.
- A.placePathText=function(source,value){
+ A.placePathText=function(source,value,spoken=false){
   if(!value)return;
   const path=source.pts?source:this.lastLine;
   if(!path){
-   this.queuedText={value,key:'comment'};
+   this.queuedText={value,key:'comment',spoken};
    this.refresh();
    $('drawing').focus({preventScroll:true});
    this.toast(this.tool==='band'?'線を描いて右クリックで確定し、文字の位置をクリックしてください。':
@@ -1731,7 +1743,7 @@ const A={
    return;
   }
   const {color,angle,size}=CAD.pathComment({...path,comment:value,commentSize:CAD.commentSize(source)},this.paper().scale);
-  this.beginText(value,{color,angle,size});
+  this.beginText(value,{color,angle,size:CAD.newTextSize(size,CAD.defaultCommentSize,spoken)});
  };
 
  A.commitText=function(shape){
@@ -1753,10 +1765,10 @@ const A={
   let hint=first?'「決定」のあと、アイコンの位置、文字の位置の順にクリックします。':
    '「決定」のあと、文字を置く位置をクリックします。文字だけで移動や編集ができます。';
   if(kind==='meter')hint+=' 口径だけを入力すると、配置時に元の口径を置き換えます。';
-  this.askText(title,first?this.queuedText?.value||'':'',(value,auto)=>{
+  this.askText(title,first?this.queuedText?.value||'':'',(value,auto,spoken)=>{
    const diameter=auto&&kind==='meter'&&/^\d+(?:\.\d+)?mm$/.test(value);
-   this.placeSymbolText(source,value,diameter?'label':'comment');
-  },false,hint,kind);
+   this.placeSymbolText(source,value,diameter?'label':'comment',spoken);
+  },false,hint,kind,first&&this.queuedText?.spoken);
   if(source===this.part&&this.lastSymbol)$('notePreview').style.color=CAD.inkColor(this.lastSymbol);
  };
 
@@ -3145,7 +3157,7 @@ const A={
    const path=create('band',pts),queued=A.queuedText;
    A.queuedText=null;
    commit(path);
-   if(complete&&queued){A.placePathText(path,queued.value);return}
+   if(complete&&queued){A.placePathText(path,queued.value,queued.spoken);return}
   }
   if(complete&&A.tool==='polygon'&&pts.length>=3){
    if(distance(pts[0],pts.at(-1))<0.001)pts.pop();
@@ -3170,13 +3182,16 @@ const A={
    A.lastSymbol=create('symbol',[p]);
    A.queuedText=null;
    commit(A.lastSymbol);
-   if(queued)A.placeSymbolText(A.lastSymbol,queued.value,queued.key);
+   if(queued)A.placeSymbolText(A.lastSymbol,queued.value,queued.key,queued.spoken);
    return;
   }
   if(tool==='text'){
    const s=create('text',[p]);
    if(A.pendingText){A.commitText(s);return}
-   A.askText('文字を入力','',text=>{s.text=text;A.commitText(s)});return;
+   A.askText('文字を入力','',(text,auto,spoken)=>{
+    s.text=text;s.size=CAD.newTextSize(s.size,A.pen?CAD.defaultCommentSize:3,spoken);
+    A.commitText(s);
+   });return;
   }
   if(!d.length){
    if(tool==='leader'){
@@ -3190,7 +3205,7 @@ const A={
    const queued=A.queuedText;
    A.lastLine=create('line',[d[0],p]);A.queuedText=null;
    commit(A.lastLine);
-   if(queued){A.placePathText(A.lastLine,queued.value);return}
+   if(queued){A.placePathText(A.lastLine,queued.value,queued.spoken);return}
    A.draft=[p];
   }else if(tool==='polygon'||tool==='band'){
    if(tool==='polygon'&&d.length>=3&&distance(d[0],p)<0.001){finish();return}
@@ -3198,7 +3213,10 @@ const A={
   }else if(tool==='dim'&&d.length===1)d.push(p);
   else if(tool==='leader'){
    const s=create(tool,[...d,p]);
-   A.askText('引出し文字','',text=>{s.text=text;commit(s)});
+   A.askText('引出し文字','',(text,auto,spoken)=>{
+    s.text=text;s.size=CAD.newTextSize(s.size,A.anchor?6:3,spoken);
+    commit(s);
+   });
   }else{
    if(tool==='rect'&&(p.x===d[0].x||p.y===d[0].y))return;
    commit(create(tool,[...d,p]));

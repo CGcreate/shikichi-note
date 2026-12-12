@@ -1,0 +1,3371 @@
+<!doctype html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>敷地ノート｜現況調査図</title>
+<style>
+*{box-sizing:border-box}
+:root{--ink:#243338;--muted:#68797d;--subtle:#f5f8f8;--border:#dce4e5;--green:#08695e;--mint:#e1f3ed;--side:clamp(210px,16.9vw,262px);--right:clamp(237px,18.5vw,284px);font:13px/1.55 "Yu Gothic UI","Meiryo",sans-serif;color:var(--ink);background:white}
+body,h2,h3,p{margin:0}
+button,select,input,textarea{font:inherit;color:inherit;background:white;border:1px solid var(--border);border-radius:6px;min-width:0}
+button,select{cursor:pointer}
+button{display:inline-flex;align-items:center;justify-content:center;gap:6px;padding:6px 10px;white-space:nowrap;font-weight:600;min-height:32px;transition:background .12s,border-color .12s}
+button:hover:not(:disabled){background:#edf3f2;border-color:#c8d6d4;color:#074e47}
+button:disabled{color:#b4bec1;cursor:default}
+button.active,button[aria-pressed=true]{background:var(--mint);color:var(--green);border-color:transparent}
+button.primary{background:var(--green);border:1px solid var(--green);color:white;padding:8px 16px}
+button.primary:hover:not(:disabled){background:#00564d;color:white}
+button.danger{color:#bb4539}
+button.outline{border:1px solid #a9ccc5;color:var(--green)}
+button.wide{width:100%;min-height:36px}
+button.plain{border-color:transparent;background:transparent}
+input,select,textarea{padding:6px 8px;height:34px}
+input[type=number]{font-variant-numeric:tabular-nums}
+input[type=checkbox],input[type=radio],input[type=range]{accent-color:var(--green);margin:0;cursor:pointer;height:auto}
+input[type=checkbox]{width:15px;height:15px}
+input[type=color]{padding:3px;cursor:pointer}
+input:focus,select:focus,textarea:focus,button:focus-visible{outline:2px solid #2aa58e;outline-offset:1px}
+input::placeholder{color:#879598}
+svg.ico{width:18px;height:18px;flex:none;stroke:currentColor;stroke-width:1.75;fill:none;stroke-linecap:round;stroke-linejoin:round}
+[hidden]{display:none!important}
+#app{display:grid;grid-template-rows:62px 56px 1fr 32px;height:100dvh;min-width:950px;min-height:510px}
+header,.tools,nav,.project,.brand,.lineControls,#drawTools,.panelTitle,h2,.search,footer,#view,.modalHead,#actions,.row,.check,.inline{display:flex;align-items:center}
+header,.tools{border-bottom:1px solid var(--border);padding:0 17px;gap:4px}
+header{gap:16px}
+.brand{font-size:18px;font-weight:750;gap:10px;white-space:nowrap;letter-spacing:.03em}
+.project{gap:6px;border-left:1px solid var(--border);padding-left:14px;flex:1;min-width:0}
+#name{font-size:14px;font-weight:600;border-color:transparent;padding:4px;width:clamp(140px,16vw,245px)}
+#name:hover{border-color:var(--border)}
+#saved{display:flex;align-items:center;gap:5px;color:var(--muted);font-size:11px;white-space:nowrap}
+#saved svg{color:#218973;width:16px}
+nav,.lineControls,#drawTools{gap:4px}
+nav button,.tools button,.panelTitle button,#view button,#paperHandle,.modalHead button{border:1px solid transparent;background:transparent}
+i{display:block;background:var(--border);width:1px;height:23px;flex:none;margin:0 7px}
+nav #export{margin:0 4px 0 8px}
+nav #help{padding:6px;color:var(--muted)}
+.tools{overflow:auto;scrollbar-width:thin;white-space:nowrap;gap:3px;padding:0 13px}
+.tools button{padding:7px 9px;min-height:35px}
+.tools button[aria-pressed=true],#view button[aria-pressed=true]{background:var(--mint);color:var(--green)}
+#drawTools button[aria-pressed=true]{background:var(--green);color:white}
+.tools select{padding:4px 6px;height:32px;font-size:12px}
+.tools #color span{width:17px;height:17px;display:block;border-radius:4px;box-shadow:inset 0 0 0 1px #0001}
+#color b{display:none}
+#drawTools{flex:1;justify-content:space-evenly;max-width:820px}
+#drawTools button{flex:1}
+#drawTools .ico{width:19px;height:19px}
+#dash{width:76px}
+main{min-height:0;display:grid;grid-template-columns:var(--side) minmax(0,1fr) var(--right)}
+aside{display:flex;min-height:0;flex-direction:column}
+#library{border-right:1px solid var(--border)}
+#inspector{border-left:1px solid var(--border)}
+.panelTitle,.modalHead{padding:14px 16px;justify-content:space-between;min-height:53px}
+.panelTitle button,.modalHead button{min-height:28px;padding:3px;color:var(--muted)}
+h2{font-size:15px;font-weight:700;gap:8px}
+h2 .ico{color:#496065}
+.search{margin:0 14px 8px;padding:0 9px;gap:8px;background:var(--subtle);border-radius:6px;border:1px solid var(--border);color:#7a888d}
+.search input{width:100%;border:none;background:transparent;padding:0;font-size:12px}
+.search input:focus{outline:none}
+.search:focus-within{border-color:var(--green)}
+#parts,#fields,.management{overflow:auto;scrollbar-width:thin;scrollbar-color:#cbd7d8 transparent;flex:1;min-height:0}
+#parts{padding:0 13px 15px}
+summary{cursor:pointer;font-weight:650;display:flex;gap:6px;align-items:center;min-height:36px;color:#526367;font-size:12px;list-style:none}
+summary:before{content:"";border-bottom:1.5px solid currentColor;border-right:1.5px solid currentColor;transform:rotate(-45deg);width:5px;height:5px;margin:0 4px}
+details[open]>summary:before{transform:rotate(45deg) translateY(-2px)}
+summary small{font-weight:400;color:#889599;margin-left:auto}
+.tiles,.two,.checks,.files{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:6px}
+.tiles button{flex-direction:column;gap:3px;font-size:11.5px;font-weight:500;padding:7px 1px 5px;min-height:64px;max-width:100%;overflow:hidden;border-color:#e1e7e8;border-radius:7px}
+.tiles button.active{border-color:var(--green)}
+details[data-cat="境界"] .tiles:has(> :nth-child(5):last-child)>button:first-child{grid-column:1/-1}
+.tiles button[title="金属標・斜め矢印"] span{letter-spacing:-.035em}
+@media(max-width:1330px){.tiles button[title="金属標・斜め矢印"] span{font-size:10px}}
+.tiles button span{width:100%;overflow:hidden;text-overflow:ellipsis}
+.tiles svg{height:31px;width:100%;overflow:visible}
+.padded{padding:12px 14px;border-top:1px solid var(--border)}
+#stage{position:relative;overflow:hidden;background:#e9eeee;isolation:isolate}
+#drawing{display:block;width:100%;height:100%;touch-action:none;outline:none;user-select:none}
+#paper{filter:drop-shadow(0 2px 4px #14332f22);stroke:#ced9d9;stroke-width:1;vector-effect:non-scaling-stroke}
+#drawing text{user-select:none}
+#paperHandle{position:absolute;transform:translateY(-100%);color:#64777a;cursor:move;font:11px/1.4 "Segoe UI","Yu Gothic UI",sans-serif;gap:3px;min-height:24px;padding:3px;touch-action:none}
+#paperHandle svg{width:14px;height:15px}
+#view{position:absolute;bottom:14px;left:50%;transform:translateX(-50%);border-radius:9px;border:1px solid var(--border);padding:3px;background:#fff;box-shadow:0 2px 8px #14292815}
+#view button{padding:5px 7px;min-height:29px}
+#view i{height:17px;margin:0 3px}
+#zoom{min-width:55px;font:600 12px "Segoe UI",sans-serif}
+#toast{position:absolute;top:15px;left:50%;transform:translateX(-50%);background:#213939;color:white;padding:9px 16px;border-radius:7px;max-width:95%;width:max-content;box-shadow:0 2px 8px #14292817;pointer-events:none}
+#inspector .panelTitle{border-bottom:1px solid var(--border);gap:5px;padding-inline:12px;white-space:nowrap}
+#voiceComment{margin-left:auto;gap:4px;padding:5px 8px;border:1px solid #afd4cd;color:var(--green);background:#eff9f6;font-size:12px}
+#voiceComment:hover{background:#daf2eb}
+#voiceComment .ico{width:16px;height:16px}
+@media(max-width:1450px){#panelName .ico{display:none}#panelName{font-size:14px}}
+@media(max-width:1220px){#inspector .panelTitle{padding-inline:8px;gap:3px}#panelName{font-size:13px}#voiceComment{font-size:11px;padding:4px}}
+.block{padding:16px;border-bottom:1px solid var(--border);display:grid;gap:12px}
+h3{font-size:12px;font-weight:700;letter-spacing:.03em;color:#506368;display:flex;align-items:center;gap:7px}
+.row{justify-content:space-between;gap:8px;font-size:12px}
+.row>span{flex:none;color:#536467}
+.row>input,.row>select{width:58%}
+.row>.inline{width:58%}
+.inline{gap:6px}
+.inline>*{flex:1;min-width:0}
+.stack{display:grid;gap:5px;font-size:12px;color:#536467}
+.stack input,.stack select{width:100%;color:var(--ink);font-size:13px}
+.part-adjustment,.turn-fields,.size-fields{display:grid;gap:7px;min-width:0}
+.part-adjustment{gap:11px}
+.part-mini{display:grid;place-items:center;border:1px solid #dce7e4;border-radius:8px;background-color:#f7faf9;background-image:radial-gradient(#d5e4e1 .8px,transparent .85px);background-size:12px 12px}
+.part-mini svg{width:100%;height:76px;margin:4px 0;display:block}
+.turn-fields input[type=range],.size-fields input[type=range]{width:100%;padding:0;height:16px;cursor:ew-resize}
+.turn-fields .row>input{width:45%}
+.angle-marks,.part-size-row{display:flex;align-items:center;justify-content:space-between}
+.angle-marks{margin:-6px -3px 0}
+.angle-marks button,.part-size-row button{min-height:23px;padding:1px 3px;border:1px solid transparent;background:transparent;color:#52686a;font:12px "Segoe UI","Yu Gothic UI",sans-serif}
+.angle-marks button:hover{color:var(--green)}
+.part-size-row{font-size:12px;color:#536467;justify-content:flex-start;gap:8px}
+.part-size-row output{font:600 13px "Segoe UI",sans-serif;color:var(--green);font-variant-numeric:tabular-nums}
+.part-size-row button{margin-left:auto;color:var(--green);font-size:11px}
+.part-dimensions .row{display:grid;grid-template-columns:minmax(0,1fr);gap:3px}
+.part-dimensions .row input{width:100%}
+@media(max-height:790px){.part-mini svg{height:57px}.part-adjustment{gap:7px}.block:has(.part-adjustment){gap:8px;padding-top:11px}}
+.check{gap:7px;font-size:12px;cursor:pointer}
+.checks{gap:11px}
+.muted{color:var(--muted);font-size:12px;line-height:1.7}
+.segment{display:flex;gap:2px;padding:3px;background:#eff3f3;border-radius:7px}
+.segment button{flex:1;border:none;background:transparent;min-height:28px;font-size:12px;padding:4px}
+.segment button.active{background:white;box-shadow:0 1px 4px #2544421f;color:var(--green)}
+.segment .ico{width:16px;height:16px}
+.line-options{display:grid;gap:6px}
+.drag-guide{display:grid;gap:5px;padding:10px;background:#f3f8f7;border-radius:7px;color:#405655;font-size:12px;line-height:1.45}
+.drag-guide strong{display:flex;align-items:center;gap:6px;color:var(--green)}
+.drag-guide small{margin-left:auto;color:#56706b;font-size:11px;font-weight:500}
+.drag-guide strong:not(:first-child){border-top:1px solid #dce9e6;margin-top:3px;padding-top:7px}
+.drag-guide i{width:11px;height:11px;margin:0 2px;border:2px solid #078271;background:white;border-radius:50%}
+.drag-guide .ico{width:15px;height:15px;border-radius:50%;color:white;background:#078271;padding:2px;stroke-width:2.7}
+.drag-key{display:grid;grid-template-columns:75px 14px 1fr;gap:4px;align-items:center}
+.drag-key span:first-child{display:flex;align-items:center;white-space:nowrap;font-size:11px}
+.drag-key span:nth-child(2){color:var(--muted)}
+.drag-key kbd{background:white;padding:1px 4px;line-height:1.3}
+@media(max-height:800px){.block:has(.drag-guide){gap:8px;padding-block:12px}.drag-guide{gap:4px;padding:8px}}
+@media(max-height:745px){.block:has(#calibrate){padding-block:8px;gap:5px}.block:has(.drag-guide){gap:6px}}
+@media(max-width:1150px){.drag-guide{font-size:11px;padding:7px}.drag-key{grid-template-columns:68px 12px 1fr;gap:2px}.drag-key kbd{padding-inline:3px}}
+.survey-options{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:5px}
+.survey-options button{flex-direction:column;gap:4px;font-size:12px;padding:7px 2px}
+.survey-options button[aria-pressed=true]{color:var(--green);border-color:#219c8b;background:#eaf8f5;font-weight:700}
+.survey-options i{display:block;width:30px;height:12px;background:linear-gradient(currentColor,currentColor) center/100% 2px no-repeat}
+.survey-options :is([data-survey=building],[data-draw=building]) i{border:1px solid;background:repeating-linear-gradient(135deg,transparent 0 3px,#9aa9ae 3px 4px)}
+.survey-options [data-survey=adjacent] i{background:repeating-linear-gradient(90deg,currentColor 0 5px,transparent 5px 8px) center/100% 2px no-repeat}
+#parts .survey-options{grid-template-columns:repeat(2,minmax(0,1fr));gap:6px}
+#parts .survey-options button{flex-direction:row;padding:7px 2px;min-height:36px}
+#parts .survey-options i{width:18px}
+#parts [data-draw=boundary] i{background:transparent;border:1.5px solid}
+#parts [data-draw=adjacent] i{background:transparent;border:1px dashed}
+.arrow-options button{flex-direction:column;gap:2px;padding:5px 1px;font-size:11px}
+.arrow-options svg{width:26px;height:12px;fill:currentColor}
+.switch{display:flex;gap:10px;align-items:center;font-size:13px;justify-content:space-between;cursor:pointer}
+.switch input{appearance:none;position:relative;width:31px;height:18px;border-radius:12px;background:#c7d2d3;border:none;padding:0;flex:none}
+.switch input:checked{background:var(--green)}
+.switch input:after{content:"";position:absolute;left:3px;top:3px;height:12px;width:12px;background:white;border-radius:50%}
+.switch input:checked:after{left:16px}
+footer{border-top:1px solid var(--border);padding:0 15px;gap:14px;font-size:12px;color:var(--muted);white-space:nowrap}
+#activeTool{color:var(--green)}
+#hint{flex:1;overflow:hidden;text-overflow:ellipsis}
+#xy,#measure{font:12px Consolas,"Yu Gothic UI",monospace;letter-spacing:.01em}
+#xy{min-width:160px;text-align:right}
+#measure{color:var(--green);font-weight:600}
+#palette,dialog{border:1px solid var(--border);border-radius:12px;color:inherit;box-shadow:0 12px 48px #18302926;background:#fff}
+#palette{position:fixed;z-index:3;display:flex;gap:5px;padding:10px;align-items:center}
+#palette button{width:26px;min-height:26px;border:1px solid #0001}
+#palette input{width:37px;height:29px}
+dialog{width:min(468px,95vw);padding:0}
+dialog::backdrop{background:#0d202744}
+.modalHead{border-bottom:1px solid var(--border);padding:16px 21px}
+#content{padding:20px;display:grid;gap:14px}
+#actions{justify-content:flex-end;gap:9px;padding:0 20px 20px}
+#actions:empty{display:none}
+#content .choice{justify-content:flex-start;text-align:left;gap:12px;padding:14px;white-space:normal}
+.voice-target{font-size:13px;color:#405955}
+#content:has(.speech-box) input[name=value]{height:40px;font-size:15px}
+.note-review{display:grid;gap:8px;border:1px solid #d9e5e3;border-radius:8px;padding:11px 13px}
+.note-review .check{font-size:13px;color:var(--ink);font-weight:600}
+.note-review>div{display:flex;gap:12px;align-items:baseline}
+.note-review span,.note-review small{font-size:12px;color:#546a68;flex:none}
+#notePreview{font-weight:700;color:#000;font-size:20px;overflow-wrap:anywhere;white-space:pre-wrap}
+.speech-box{display:flex;align-items:center;gap:12px;padding:12px;border-radius:8px;background:#f1f7f6}
+.speech-box:has([aria-pressed=true]){background:#fff3ed}
+#speechToggle{flex:none;border:none;padding:10px 12px;background:var(--green);color:white}
+#speechToggle:hover{background:#00544b}
+#speechToggle[aria-pressed=true]{background:#b74035}
+#speechToggle[aria-pressed=true] .ico{fill:currentColor;stroke:none}
+#speechToggle:disabled{opacity:.65}
+#speechStatus,.speech-note{font-size:12px;line-height:1.6;color:#506566}
+#speechStatus.speech-error{color:#a4382d}
+.speech-note{display:grid;gap:6px}
+.choice>.ico{width:23px;height:23px;color:var(--green)}
+.choice small{display:block;font-weight:400;color:var(--muted);font-size:12px}
+.management{max-height:45vh}
+.management .inline{padding:5px 0}
+.management button{flex:none;padding:4px 8px}
+kbd{font-family:inherit;color:var(--green);background:var(--subtle);padding:2px 5px;border:1px solid var(--border);border-radius:4px;font-weight:600}
+#printHost{display:none}
+@media(max-width:1450px){.tools button{padding:6px}.tools i{margin:0 4px}#drawTools{gap:1px}}
+@media(max-width:1320px){#drawTools button{flex-direction:column;gap:1px;font-size:11px;line-height:1.25;padding:4px 7px}#saved{font-size:0}#app{grid-template-rows:57px 55px 1fr 30px}nav button{padding:6px}}
+@media(max-width:1150px){:root{--side:190px;--right:210px}.tools{gap:1px;padding:0 6px}#drawTools button{padding:4px 5px}.tools i{margin:0 2px}.tools button{font-size:11px;gap:3px;padding:4px}.block{padding:13px}.tiles button{font-size:10.5px}#parts{padding:0 8px 10px}.tools select{font-size:11px;padding:3px}header{gap:8px}.project{padding-left:6px}}
+@media print{#app,dialog,#palette{display:none!important}#printHost{display:block}#printHost svg{display:block}html,body{margin:0;padding:0;print-color-adjust:exact;-webkit-print-color-adjust:exact}}
+
+#extractSketch{border:1px solid #a8cec4;color:#06675c;background:#f0f9f6}
+#extractSketch:hover{background:var(--mint)}
+#dialog:has(#scan){width:min(1120px,96vw);max-height:96vh}
+#dialog:has(#scan) #content{padding:0}
+#dialog:has(#scan) #actions{padding:12px 20px;border-top:1px solid var(--border)}
+#dialog:has(#scan) .modalHead{padding:12px 19px}
+#scan{display:grid;grid-template-columns:minmax(0,1fr) 272px;height:min(735px,calc(95vh - 130px));min-height:380px}
+#scan .s-main{display:grid;grid-template-rows:auto 1fr auto;gap:10px;padding:12px 16px;min-height:0;background:#e9efef}
+#scanView{display:block;touch-action:none;user-select:none;width:100%;height:100%;min-height:0;cursor:crosshair}
+#scan .s-canvas{background:white;border:1px solid #d4e0e0;min-height:0;position:relative;overflow:hidden}
+#scan .s-tools{display:flex;gap:5px;align-items:center;flex-wrap:wrap}
+#scan .s-tools button{font-size:12px;padding:5px 10px}
+#scan .s-tools button.active{background:var(--green);color:white}
+#scan .s-tools button:last-child{margin-left:auto}
+#scan .s-panel{overflow:auto;min-height:0;border-left:1px solid var(--border)}
+#scan .s-panel .block{gap:10px;padding:15px}
+#scan .s-panel label{font-size:12px}
+#scanCount{font-size:17px;font-weight:700;color:var(--green)}
+#scanInfo{font-size:12px;color:#43595d}
+#scan .s-summary{display:flex;align-items:center;gap:10px}
+#scan .s-line{display:inline-block;width:16px;height:3px;border-radius:2px;background:#00836d}
+#scan .s-legend{display:flex;align-items:center;font-size:11px;gap:5px;color:var(--muted)}
+#scan .s-off{background:#b46242}
+#scan .row input[type=range]{width:50%}
+#scan .s-panel p{font-size:12px}
+#scan .s-reset{font-size:12px;min-height:28px}
+#scan .s-panel .check{line-height:1.6}
+#scan .s-tools button[disabled]{opacity:.65}
+#scan .s-status{font-size:12px;color:#844e1f;background:#fff8eb;padding:8px;border-radius:5px}
+#scan .s-panel select{width:100%}
+#scanBusy{position:absolute;top:8px;left:8px;color:#fff;background:var(--green);border-radius:4px;padding:5px 10px;font-size:12px}
+#scan .s-title{font-size:13px;color:var(--ink)}
+#scan .s-panel h3{justify-content:space-between}
+#scanSample{display:flex;flex-direction:column;align-items:stretch;text-align:left;color:var(--green);background:#f3faf8}
+#scanSample small{font-weight:400;color:var(--muted)}
+#calibrate{white-space:normal}
+@media(max-width:1170px){#name{width:135px}nav{gap:0}header{padding:0 10px}.brand{font-size:16px}}
+@media(max-height:790px){#scan .s-panel .block{gap:8px;padding:11px 15px}#scan .s-tools button{padding:3px 8px;min-height:28px}}
+
+</style>
+<style id="paperStyle"></style>
+</head>
+<body>
+<div id="app">
+  <header>
+    <div class="brand">
+      <svg width="34" height="34" viewBox="0 0 36 36" aria-hidden="true"><rect width="36" height="36" rx="9" fill="#08695e"/><path d="M7 23l11 6 11-6M7 18l11 6 11-6M7 13l11-6 11 6-11 6z" stroke="white" stroke-linejoin="round" stroke-linecap="round" stroke-width="1.8" fill="none"/><path d="M18 8v10" stroke="#85e2c8" stroke-width="1.5"/></svg>
+      敷地ノート
+    </div>
+    <div class="project"><input id="name" aria-label="図面名" title="図面名を編集" maxlength="60"><span id="saved" role="status"></span></div>
+    <nav>
+      <button id="new" data-i="new">新規</button>
+      <button id="open" data-i="open">開く</button>
+      <button id="save" data-i="save" title="編集用の図面を保存 (Ctrl+S)">保存</button>
+      <i></i><button id="print" data-i="print" title="印刷・PDFに保存 (Ctrl+P)">印刷</button>
+      <button id="export" class="primary" data-i="download" aria-haspopup="dialog">ダウンロード</button>
+      <button id="help" data-i="help" title="操作ガイド (?)"></button>
+    </nav>
+  </header>
+  <div class="tools">
+    <button id="undo" data-i="undo" title="元に戻す (Ctrl+Z)"></button>
+    <button id="redo" data-i="redo" title="やり直し (Ctrl+Y)"></button>
+    <i></i>
+    <div id="drawTools"></div>
+    <i></i>
+    <div class="lineControls">
+      <button id="color" title="線の色"><span></span><b>色</b></button>
+      <select id="weight" aria-label="線の太さ（用紙上のmm）" title="線の太さ（用紙上のmm）"></select>
+      <select id="dash" aria-label="線種" title="線種"><option value="solid">実線</option><option value="dash">破線</option><option value="chain">一点鎖線</option></select>
+    </div>
+    <i></i>
+    <button id="snap" data-i="magnet" title="スナップ切替 (S)">スナップ</button>
+    <button id="ortho" data-i="ortho" title="直交切替 (O)">直交</button>
+    <button id="fit" data-i="fit" title="図面全体を表示 (F)">全体</button>
+  </div>
+  <main>
+    <aside id="library">
+      <div class="panelTitle"><h2 data-i="parts">部品</h2><button id="manage" data-i="more" title="部品の管理・読み込み・書き出し"></button></div>
+      <label class="search" data-i="search"><input type="search" placeholder="部品を検索" id="query" aria-label="部品を検索"></label>
+      <div id="parts"></div>
+      <div class="padded"><button id="register" class="wide outline" data-i="plus">部品登録</button></div>
+    </aside>
+    <section id="stage">
+      <svg id="drawing" tabindex="0" xmlns="http://www.w3.org/2000/svg" aria-label="作図キャンバス">
+        <defs id="defs"></defs>
+        <g id="world">
+          <rect id="paper" fill="white"/>
+          <image id="trace" preserveAspectRatio="none"/>
+          <rect id="grid" fill="url(#dots)"/>
+          <g id="art"></g>
+          <g id="overlay" pointer-events="none"></g>
+        </g>
+      </svg>
+      <button id="paperHandle" title="ドラッグで用紙枠を移動" data-i="grip"><span></span></button>
+      <div id="view"><button id="pan" data-i="hand" title="画面移動 (Space＋ドラッグ)"></button><i></i><button id="minus" data-i="minus" title="縮小"></button><button id="zoom" title="用紙に合わせる"></button><button id="plus" data-i="plus" title="拡大"></button><i></i><button id="fitPage" data-i="fit" title="用紙に合わせる"></button></div>
+      <div id="toast" role="status" hidden></div>
+    </section>
+    <aside id="inspector">
+      <div class="panelTitle"><h2 id="panelName"></h2><button id="voiceComment" data-i="mic" title="音声または文字でコメントを入力">音声コメント</button><button id="settings" data-i="settings" title="図面設定に戻る"></button></div>
+      <div id="fields"></div>
+    </aside>
+  </main>
+  <footer><strong id="activeTool"></strong><span id="hint"></span><output id="measure"></output><span id="xy">X 0　Y 0 mm</span></footer>
+</div>
+<div id="palette" hidden></div>
+<dialog id="dialog"><form id="form"><div class="modalHead"><h2 id="modalTitle"></h2><button type="button" id="close" title="閉じる" data-i="close"></button></div><div id="content"></div><div id="actions"></div></form></dialog>
+<input id="jsonFile" type="file" accept="application/json,.json" hidden>
+<input id="partsFile" type="file" accept="application/json,.json" hidden>
+<input id="imageFile" type="file" accept="image/jpeg,image/png,image/webp" hidden>
+<div id="printHost"></div>
+<script>
+(function () {
+  'use strict';
+  const CAD = window.CAD = window.CAD || {};
+  const num = (v, fallback) => Number.isFinite(Number(v)) ? Number(v) : (fallback || 0);
+  CAD.defaultInk = '#263747';
+  CAD.defaultCommentSize = 4.8;
+  // Older drawings shared one paper size between the label and comment.
+  CAD.commentSize = s => s.commentSize ?? (s.comment && s.size > 0 ? s.size * 2 : CAD.defaultCommentSize);
+  const point = (p) => ({ x: num(p && p.x), y: num(p && p.y) });
+  const add = (a, b) => ({ x: a.x + b.x, y: a.y + b.y });
+  const sub = (a, b) => ({ x: a.x - b.x, y: a.y - b.y });
+  const mid = (a, b) => ({ x: (a.x + b.x) / 2, y: (a.y + b.y) / 2 });
+  const dist = (a, b) => Math.hypot(a.x - b.x, a.y - b.y);
+  const rotatePoint = (p, degrees, origin) => {
+    const a = num(degrees) * Math.PI / 180, c = Math.cos(a), s = Math.sin(a);
+    const x = p.x - origin.x, y = p.y - origin.y;
+    return { x: origin.x + x * c - y * s, y: origin.y + x * s + y * c };
+  };
+  const rectFromPoints = (pts, pad) => {
+    const valid = pts.filter(p => p && Number.isFinite(p.x) && Number.isFinite(p.y));
+    if (!valid.length) return { x: 0, y: 0, w: 0, h: 0 };
+    const xs = valid.map(p => p.x), ys = valid.map(p => p.y), d = num(pad);
+    const x = Math.min(...xs) - d, y = Math.min(...ys) - d;
+    return { x, y, w: Math.max(...xs) - x + d, h: Math.max(...ys) - y + d };
+  };
+  const normalized = (b) => ({ x: Math.min(b.x, b.x + b.w), y: Math.min(b.y, b.y + b.h), w: Math.abs(b.w), h: Math.abs(b.h) });
+  const corners = (b) => [{ x: b.x, y: b.y }, { x: b.x + b.w, y: b.y }, { x: b.x + b.w, y: b.y + b.h }, { x: b.x, y: b.y + b.h }];
+  const isInside = (p, b) => p.x >= b.x && p.x <= b.x + b.w && p.y >= b.y && p.y <= b.y + b.h;
+  const segmentsOf = (pts, closed) => {
+    const out = [];
+    for (let i = 1; i < pts.length; i++) out.push([pts[i - 1], pts[i]]);
+    if (closed && pts.length > 2) out.push([pts[pts.length - 1], pts[0]]);
+    return out;
+  };
+  const cross = (a, b) => a.x * b.y - a.y * b.x;
+  const segmentsCross = (a, b, c, d) => {
+    const ab = sub(b, a), cd = sub(d, c), den = cross(ab, cd);
+    if (Math.abs(den) < 1e-9) return false;
+    const t = cross(sub(c, a), cd) / den, u = cross(sub(c, a), ab) / den;
+    return t >= -1e-9 && t <= 1 + 1e-9 && u >= -1e-9 && u <= 1 + 1e-9;
+  };
+  const segmentHitsBox = (a, b, box) => isInside(a, box) || isInside(b, box) || segmentsOf(corners(box), true).some(edge => segmentsCross(a, b, edge[0], edge[1]));
+  const inPolygon = (p, poly) => {
+    let yes = false;
+    for (let i = 0, j = poly.length - 1; i < poly.length; j = i++) {
+      const a = poly[i], b = poly[j];
+      if ((a.y > p.y) !== (b.y > p.y) && p.x < (b.x - a.x) * (p.y - a.y) / (b.y - a.y) + a.x) yes = !yes;
+    }
+    return yes;
+  };
+  function dimensionPoints(values) {
+    if (values.length < 2) return [];
+    const a = values[0], b = values[1], o = values[2] || mid(a, b);
+    const dx = b.x - a.x, dy = b.y - a.y, length = Math.hypot(dx, dy);
+    if (length < 1e-9) return [a, b];
+    const nx = -dy / length, ny = dx / length;
+    const offset = (o.x - a.x) * nx + (o.y - a.y) * ny;
+    return [a, b, { x: a.x + nx * offset, y: a.y + ny * offset }, { x: b.x + nx * offset, y: b.y + ny * offset }];
+  }
+  function bandEdges(pts, width) {
+    if (pts.length < 2) return [[], []];
+    const half = Math.max(0, num(width)) / 2;
+    const normals = [];
+    for (let i = 1; i < pts.length; i++) {
+      const dx = pts[i].x - pts[i - 1].x, dy = pts[i].y - pts[i - 1].y;
+      const len = Math.hypot(dx, dy) || 1;
+      normals.push({ x: -dy / len, y: dx / len });
+    }
+    const left = [], right = [];
+    for (let i = 0; i < pts.length; i++) {
+      let n;
+      if (i === 0) n = normals[0];
+      else if (i === pts.length - 1) n = normals[normals.length - 1];
+      else {
+        const sum = add(normals[i - 1], normals[i]);
+        const divisor = 1 + normals[i - 1].x * normals[i].x + normals[i - 1].y * normals[i].y;
+        n = divisor > 0.2 ? { x: sum.x / divisor, y: sum.y / divisor } : normals[i];
+        const mag = Math.hypot(n.x, n.y);
+        if (mag > 3) n = { x: n.x * 3 / mag, y: n.y * 3 / mag };
+      }
+      left.push({ x: pts[i].x + n.x * half, y: pts[i].y + n.y * half });
+      right.push({ x: pts[i].x - n.x * half, y: pts[i].y - n.y * half });
+    }
+    return [left, right];
+  }
+  CAD.bandEdges = bandEdges;
+  CAD.move = function (shape, dx, dy) {
+    dx = num(dx); dy = num(dy);
+    if (Array.isArray(shape.pts)) shape.pts = shape.pts.map(p => ({ x: num(p.x) + dx, y: num(p.y) + dy }));
+    if (shape.p) shape.p = { x: num(shape.p.x) + dx, y: num(shape.p.y) + dy };
+    return shape;
+  };
+  CAD.rotate = function (shape, degrees, pivot) {
+    pivot = point(pivot || { x: 0, y: 0 });
+    if (Array.isArray(shape.pts)) shape.pts = shape.pts.map(p => rotatePoint(point(p), degrees, pivot));
+    if (shape.p) shape.p = rotatePoint(point(shape.p), degrees, pivot);
+    if (shape.type === 'text' || shape.type === 'symbol') shape.angle = (num(shape.angle) + num(degrees)) % 360;
+    return shape;
+  };
+  function symbolTransform(p, symbol, def) {
+    const sx = num(symbol.width, num(def.width, 1)) / (num(def.width, 1) || 1);
+    const sy = num(symbol.height, num(def.height, 1)) / (num(def.height, 1) || 1);
+    const q = rotatePoint({ x: p.x * sx, y: p.y * sy }, num(symbol.angle), { x: 0, y: 0 });
+    return add(q, point(symbol.p));
+  }
+  // Read the current ink every time, including for older drawings without a stored color.
+  CAD.inkColor = function (shape) {
+    const def = shape.def || shape;
+    if (shape.color || def.color) return shape.color || def.color;
+    if (CAD.isBoundary(def)) return CAD.boundaryRed;
+    if (def.kind === 'meter') return CAD.meterBlue;
+    if (def.kind === 'hydrant') return '#c44949';
+    if (def.kind === 'water') return '#347ab0';
+    if (def.kind === 'custom') return def.shapes?.find(s => s.color)?.color || CAD.defaultInk;
+    return CAD.defaultInk;
+  };
+  function builtinPrimitives(symbol, scale) {
+    const def = symbol.def || {}, kind = def.id || def.kind;
+    const w = Math.max(0.01, num(def.width, 1)), h = Math.max(0.01, num(def.height, 1));
+    const x = -w / 2, y = -h / 2, m = Math.min(w, h), c = CAD.inkColor(symbol);
+    const common = { color: c, weight: num(symbol.weight, 0.18), dash: symbol.dash || 'solid' };
+    const lineShape = (...pts) => Object.assign({ type: 'line', pts }, common);
+    const polyShape = (pts, fillValue, hatch) => Object.assign({ type: 'polygon', pts, fill: fillValue || 'none', hatch: hatch || 'none' }, common);
+    const circleShape = (radius, fillValue) => Object.assign({ type: 'circle', p: { x: 0, y: 0 }, radius, fill: fillValue || 'none' }, common);
+    const textShape = (value, sizeActual, yActual) => ({ type: 'text', p: { x: 0, y: yActual || 0 }, text: value, size: Math.max(0.001, sizeActual / Math.max(0.001, scale)), angle: 0, color: c, weight: 0 });
+    const rect = (fillValue, hatch) => polyShape([{ x, y }, { x: -x, y }, { x: -x, y: -y }, { x, y: -y }], fillValue, hatch);
+    const result = [];
+    switch (kind) {
+      case 'road': result.push(circleShape(m * 0.43), circleShape(m * 0.13, c)); break;
+      case 'metalDiagonal': {
+        // The arrow points up and right inside an upright frame.
+        const tip = { x: w * 0.29, y: -h * 0.29 };
+        result.push(rect(), lineShape({ x: -tip.x, y: -tip.y }, tip),
+          lineShape({ x: -w * 0.04, y: tip.y }, tip),
+          lineShape({ x: tip.x, y: h * 0.04 }, tip));
+        break;
+      }
+      case 'metal': {
+        const tip = { x: w * 0.33, y: 0 };
+        result.push(rect(), lineShape({ x: -w * 0.33, y: 0 }, tip),
+          lineShape({ x: w * 0.10, y: -h * 0.21 }, tip),
+          lineShape({ x: w * 0.10, y: h * 0.21 }, tip));
+        break;
+      }
+      case 'pin': result.push(rect(), circleShape(m * 0.13, c)); break;
+      case 'stake': result.push(rect(), lineShape({ x: x + w * 0.2, y: 0 }, { x: x + w * 0.8, y: 0 }), lineShape({ x: 0, y: y + h * 0.2 }, { x: 0, y: y + h * 0.8 })); break;
+      case 'sewage': result.push(circleShape(m * 0.48), textShape('汚', m * 0.6, 0)); break;
+      case 'hydrant': result.push(circleShape(m * 0.48), textShape('消', m * 0.6, 0)); break;
+      case 'box': result.push(rect(), textShape('?', m * 0.67, 0)); break;
+      case 'unknown': result.push(circleShape(m * 0.48), textShape('?', m * 0.67, 0)); break;
+      case 'meter': result.push(rect(), textShape('M', h * 0.68, 0)); break;
+      case 'valve': result.push(circleShape(m * 0.48), lineShape({ x: -w * 0.25, y: -h * 0.25 }, { x: w * 0.25, y: h * 0.25 }), lineShape({ x: w * 0.25, y: -h * 0.25 }, { x: -w * 0.25, y: h * 0.25 })); break;
+      case 'water': result.push(rect(), textShape('水', m * 0.63, 0)); break;
+      case 'grate': result.push(rect('none', 'cross')); break;
+      case 'lditch':
+      case 'uditch':
+      case 'cb': result.push(Object.assign({ type: 'band', pts: [{ x: 0, y }, { x: 0, y: -y }], width: w, joint: num(def.joint) }, common)); break;
+      case 'north': result.push(polyShape([{ x: 0, y }, { x: -w * 0.35, y: y + h * 0.72 }, { x: 0, y: y + h * 0.55 }], c), polyShape([{ x: 0, y }, { x: w * 0.35, y: y + h * 0.72 }, { x: 0, y: y + h * 0.55 }]), textShape('N', Math.min(w * 0.45, h * 0.25), y + h * 0.85)); break;
+      default: result.push(rect(), textShape(def.name || '?', m * 0.35, 0));
+    }
+    return result;
+  }
+  CAD.explode = function (symbol, scale, includeNotes = true) {
+    if (!symbol || symbol.type !== 'symbol' || !symbol.def) return [];
+    const def = symbol.def, result = [];
+    scale = Math.max(0.001, num(scale, 1));
+    const sx = num(symbol.width, num(def.width, 1)) / (num(def.width, 1) || 1);
+    const sy = num(symbol.height, num(def.height, 1)) / (num(def.height, 1) || 1);
+    const sourceShapes = def.kind === 'custom' ? (Array.isArray(def.shapes) ? def.shapes : []) : builtinPrimitives(symbol, scale);
+    const sourceInk = def.kind === 'custom' && symbol.color ? CAD.inkColor(def) : null;
+    for (const source of sourceShapes.slice(0, 1000)) {
+      if (!source || source.type === 'symbol') continue;
+      const s = JSON.parse(JSON.stringify(source));
+      delete s.id;
+      // On a multicolor registered icon, change only the primary ink and keep accents.
+      if (sourceInk) {
+        if ((s.color || CAD.defaultInk) === sourceInk) s.color = symbol.color;
+        if (s.fill === sourceInk) s.fill = symbol.color;
+      }
+      if (Array.isArray(s.pts)) s.pts = s.pts.map(p => symbolTransform(point(p), symbol, def));
+      if (s.p) s.p = symbolTransform(point(s.p), symbol, def);
+      if (s.type === 'circle') s.radius = Math.max(0, num(s.radius) * Math.sqrt(Math.abs(sx * sy)));
+      if (s.type === 'band') {
+        s.width = Math.max(0, num(s.width) * Math.sqrt(Math.abs(sx * sy)));
+        s.joint = num(s.joint) * Math.sqrt(Math.abs(sx * sy));
+      }
+      // Text sizes follow the symbol size. Pen weights remain paper mm.
+      const paperFactor = def.kind === 'custom' ? num(def.scale, scale) / scale : 1;
+      const resizeFactor = Math.sqrt(Math.abs(sx * sy));
+      if (s.comment) s.commentSize = CAD.commentSize(s) * paperFactor * resizeFactor;
+      if (Number.isFinite(Number(s.size))) s.size = num(s.size) * paperFactor * resizeFactor;
+      if (s.type === 'text') s.angle = (num(s.angle) + num(symbol.angle)) % 360;
+      result.push(s);
+    }
+    if (includeNotes) result.push(...CAD.symbolNotes(symbol, scale).map(note => note.shape));
+    return result;
+  };
+  // Return only labels outside the icon. A text shape can then be detached
+  // without taking any built-in or registered drawing primitives with it.
+  CAD.symbolNotes = function (symbol, scale) {
+    if (!symbol || symbol.type !== 'symbol' || !symbol.def) return [];
+    const def = symbol.def, result = [];
+    scale = Math.max(0.001, num(scale, 1));
+    // An explicit empty label clears a built-in default label.
+    const label = Object.prototype.hasOwnProperty.call(symbol, 'label') ? symbol.label : def.label;
+    const notes = [];
+    if (label) notes.push({key:'label', text:String(label), size:Math.max(0.01, num(symbol.size, 2.4))});
+    if (symbol.comment) notes.push({key:'comment', text:symbol.comment, size:CAD.commentSize(symbol)});
+    if (!notes.length) return result;
+    const color = CAD.inkColor(symbol);
+    const side = CAD.noteSide(symbol), lateral = side === 'right' || side === 'left';
+    const height = Math.max(0, num(symbol.height, num(def.height)));
+    const width = Math.max(0, num(symbol.width, num(def.width)));
+    const gap = num(symbol.noteGap) * scale;
+    const inset = 0.45 * notes[0].size * scale;
+    // Stack separate line boxes so a large comment never covers a smaller label.
+    let cursor = lateral ? -0.7 * notes.reduce((sum,n) => sum + n.size, 0) * scale : 0;
+    for (const note of notes) {
+      const em = note.size * scale;
+      const offset = lateral
+        ? { x: (width / 2 + gap + inset) * (side === 'left' ? -1 : 1), y: cursor + 0.7 * em }
+        : { x: 0, y: (height / 2 + gap + cursor + 0.8 * em) * (side === 'top' ? -1 : 1) };
+      const at = add(rotatePoint(offset, num(symbol.angle), { x: 0, y: 0 }), point(symbol.p));
+      const align = lateral ? (side === 'left' ? 'end' : 'start') : 'middle';
+      const {key,...textProperties}=note;
+      result.push({key,shape:{ type: 'text', p: at, ...textProperties, color, align, angle: num(symbol.angle), weight: 0 }});
+      cursor += 1.4 * em;
+    }
+    return result;
+  };
+  // Place a path comment beside its longest segment, upright in reading direction.
+  CAD.pathComment = function (shape, scale) {
+    if (!shape.comment || !['line', 'band'].includes(shape.type) || shape.pts.length < 2) return null;
+    let a = shape.pts[0], b = shape.pts[1];
+    for (let i = 2; i < shape.pts.length; i++) {
+      if (dist(shape.pts[i-1], shape.pts[i]) > dist(a, b)) [a, b] = [shape.pts[i-1], shape.pts[i]];
+    }
+    let angle = Math.atan2(b.y - a.y, b.x - a.x) * 180 / Math.PI;
+    if (Math.abs(angle) > 90) angle += 180;
+    const size = CAD.commentSize(shape), gap = (shape.type === 'band' ? shape.width / 2 : 0) + (size + num(shape.noteGap)) * scale;
+    const p = add(mid(a, b), rotatePoint({ x: 0, y: shape.noteSide === 'bottom' ? gap : -gap }, angle, { x: 0, y: 0 }));
+    return {type:'text', text:shape.comment, size, p, angle, color:CAD.inkColor(shape), weight:0};
+  };
+  function textBounds(shape, scale) {
+    const p = point(shape.p), size = Math.max(0.001, num(shape.size, 2.5) * num(scale, 1));
+    const letters = Array.from(String(shape.text || ''));
+    const width = Math.max(size * 0.6, letters.reduce((n, ch) => n + (ch.charCodeAt(0) < 128 ? 0.56 : 1), 0) * size);
+    const box = { x: shape.align === 'start' ? 0 : shape.align === 'end' ? -width : -width / 2, y: -size * 0.65, w: width, h: size * 1.2 };
+    return rectFromPoints(corners(box).map(c => add(rotatePoint(c, num(shape.angle), { x: 0, y: 0 }), p)), 0);
+  }
+  function builtinBounds(shape) {
+    const w = Math.abs(num(shape.width, num(shape.def && shape.def.width))), h = Math.abs(num(shape.height, num(shape.def && shape.def.height)));
+    const p = point(shape.p), label = shape.label || (shape.def && shape.def.label), hasBelowLabel = !!label;
+    const labelSize = Math.max(0.5, num(shape.size, 2.1)) * 100;
+    const bottom = hasBelowLabel ? (shape.def && shape.def.id === 'meter' ? Math.max(h / 2, h * 0.78 + Math.min(labelSize, h * 0.32) * 0.65) : h / 2 + labelSize * 1.4) : h / 2;
+    const base = { x: -Math.max(w / 2, String(label || '').length * labelSize * 0.4), y: -h / 2, w: Math.max(w, String(label || '').length * labelSize * 0.8), h: bottom + h / 2 };
+    return rectFromPoints(corners(base).map(c => add(rotatePoint(c, num(shape.angle), { x: 0, y: 0 }), p)), 0);
+  }
+  CAD.hasArrow = (shape, side) => shape.arrow === side || shape.arrow === 'both';
+  // Arrow tips remain at the measured endpoints. Only the visible stroke is shortened.
+  CAD.lineArrows = function (shape, scale) {
+    const pts = shape.pts, heads = [];
+    if (!shape.arrow || shape.arrow === 'none' || pts.length < 2) return heads;
+    const addHead = (index, neighbour) => {
+      const tip = pts[index], next = pts[neighbour], span = dist(tip, next);
+      if (span < .001) return;
+      const u = (next.x - tip.x) / span, v = (next.y - tip.y) / span;
+      const length = Math.min((3.1 + 1.5 * num(shape.weight, .18)) * scale, span * .42);
+      const wing = length * .34;
+      const along = (f, side = 0) => ({x: tip.x + u * length * f - v * side, y: tip.y + v * length * f + u * side});
+      heads.push({index, join: along(.8), triangle: [tip, along(1, wing), along(1, -wing)]});
+    };
+    if (CAD.hasArrow(shape, 'start')) addHead(0, 1);
+    if (CAD.hasArrow(shape, 'end')) addHead(pts.length - 1, pts.length - 2);
+    return heads;
+  };
+  CAD.bounds = function (shape, scale) {
+    if (!shape) return { x: 0, y: 0, w: 0, h: 0 };
+    scale = Math.max(0.001, num(scale, 1));
+    const comment = CAD.pathComment(shape, scale);
+    if (comment) return rectFromPoints(corners(CAD.bounds({...shape, comment:''}, scale)).concat(corners(textBounds(comment, scale))), 0);
+    const pts = Array.isArray(shape.pts) ? shape.pts.map(point) : [];
+    const pad = Math.max(0, num(shape.weight, 0.18) * scale / 2);
+    if (shape.type === 'line' && shape.arrow && shape.arrow !== 'none') {
+      const wings = CAD.lineArrows(shape, scale).flatMap(head => head.triangle);
+      return rectFromPoints(pts.concat(wings), pad);
+    }
+    if (shape.type === 'symbol') {
+      const children = CAD.explode(shape, scale);
+      if (!children.length) return builtinBounds(shape);
+      const boxes = children.map(s => CAD.bounds(s, scale));
+      return rectFromPoints(boxes.flatMap(corners), 0);
+    }
+    if (shape.type === 'text') return textBounds(shape, scale);
+    if (shape.type === 'circle') {
+      const p = point(shape.p), r = Math.max(0, num(shape.radius)) + pad;
+      return { x: p.x - r, y: p.y - r, w: r * 2, h: r * 2 };
+    }
+    if (shape.type === 'band') {
+      const edges = bandEdges(pts, shape.width);
+      return rectFromPoints(edges[0].concat(edges[1]), pad);
+    }
+    if (shape.type === 'dim' && pts.length >= 2) {
+      const dim = dimensionPoints(pts);
+      const label = { type: 'text', p: mid(dim[2], dim[3]), text: shape.text || String(Math.round(dist(pts[0], pts[1]))) + ' mm', size: shape.size || 2.5, angle: Math.atan2(pts[1].y - pts[0].y, pts[1].x - pts[0].x) * 180 / Math.PI };
+      const b = textBounds(label, scale);
+      return rectFromPoints(dim.concat(corners(b)), pad + 1.5 * scale);
+    }
+    if (shape.type === 'leader' && pts.length) {
+      const end = pts.at(-1), size = shape.size || 2.5;
+      const label = textBounds({type:'text',p:end,text:shape.text,size,angle:0},scale);
+      label.x=end.x+(end.x>=pts[0].x?size*scale:-size*scale-label.w);
+      label.y=end.y-size*scale*1.55;
+      return rectFromPoints(pts.concat(corners(label)), pad);
+    }
+    return rectFromPoints(pts, pad);
+  };
+  CAD.snapData = function (shape, scale) {
+    const points = [], segments = [], pts = Array.isArray(shape && shape.pts) ? shape.pts.map(point) : [];
+    const addPoint = (p, kind) => points.push({ x: p.x, y: p.y, kind });
+    if (!shape) return { points, segments };
+    if (shape.type === 'symbol') {
+      addPoint(point(shape.p), 'base');
+      CAD.explode(shape, scale).forEach(child => {
+        const data = CAD.snapData(child, scale); points.push(...data.points); segments.push(...data.segments);
+      });
+      return { points, segments };
+    }
+    if (shape.type === 'circle') {
+      const p = point(shape.p), r = Math.max(0, num(shape.radius));
+      addPoint(p, 'center');
+      [{ x: p.x + r, y: p.y }, { x: p.x - r, y: p.y }, { x: p.x, y: p.y + r }, { x: p.x, y: p.y - r }].forEach(q => addPoint(q, 'end'));
+      return { points, segments };
+    }
+    if (shape.type === 'text') { addPoint(point(shape.p), 'base'); return { points, segments }; }
+    pts.forEach(p => addPoint(p, 'end'));
+    const closed = shape.type === 'polygon';
+    const ownSegments = shape.type === 'dim' && pts.length >= 2 ? [[pts[0], dimensionPoints(pts)[2]], [pts[1], dimensionPoints(pts)[3]], [dimensionPoints(pts)[2], dimensionPoints(pts)[3]]] : segmentsOf(pts, closed);
+    for (const segment of ownSegments) { segments.push(segment); addPoint(mid(segment[0], segment[1]), 'mid'); }
+    if (shape.type === 'band') {
+      const edges = bandEdges(pts, shape.width);
+      edges.forEach(edge => {
+        edge.forEach(p => addPoint(p, 'end'));
+        for (const segment of segmentsOf(edge, false)) { segments.push(segment); addPoint(mid(segment[0], segment[1]), 'mid'); }
+      });
+    }
+    return { points, segments };
+  };
+  CAD.intersects = function (shape, box, scale) {
+    if (!shape || !box) return false;
+    box = normalized(box);
+    const b = CAD.bounds(shape, scale);
+    if (b.x > box.x + box.w || b.x + b.w < box.x || b.y > box.y + box.h || b.y + b.h < box.y) return false;
+    const comment = CAD.pathComment(shape, scale);
+    if (comment && CAD.intersects(comment, box, scale)) return true;
+    if (shape.type === 'text' || shape.type === 'symbol') {
+      if (shape.type === 'symbol') return CAD.explode(shape, scale).some(child => CAD.intersects(child, box, scale));
+      return true;
+    }
+    if (shape.type === 'circle') {
+      const p = point(shape.p), nearest = { x: Math.max(box.x, Math.min(p.x, box.x + box.w)), y: Math.max(box.y, Math.min(p.y, box.y + box.h)) };
+      const radius = Math.max(0, num(shape.radius)), tolerance = num(shape.weight, 0.18) * num(scale, 1) / 2;
+      if (dist(p, nearest) > radius + tolerance) return false;
+      if (shape.fill && shape.fill !== 'none' || shape.hatch && shape.hatch !== 'none') return true;
+      return Math.max(...corners(box).map(c => dist(p, c))) >= radius - tolerance;
+    }
+    if (shape.type === 'polygon' && (shape.fill && shape.fill !== 'none' || shape.hatch && shape.hatch !== 'none') && corners(box).some(p => inPolygon(p, shape.pts.map(point)))) return true;
+    if (shape.type === 'line' && CAD.lineArrows(shape, scale).some(({triangle}) =>
+      corners(box).some(p => inPolygon(p, triangle)) ||
+      segmentsOf(triangle, true).some(([a, b]) => segmentHitsBox(a, b, box)))) return true;
+    const data = CAD.snapData(shape, scale);
+    return data.points.some(p => isInside(p, box)) || data.segments.some(seg => segmentHitsBox(seg[0], seg[1], box));
+  };
+  CAD.geometry = { point, add, sub, mid, dist, rotatePoint, rectFromPoints, corners, segmentsOf, segmentsCross };
+})();
+
+</script>
+<script>
+(function () {
+  'use strict';
+  const CAD = window.CAD = window.CAD || {};
+  CAD.boundaryRed = '#c04c45';
+  CAD.meterBlue = '#236caa';
+  CAD.isBasin = def => ['sewage','box','unknown'].includes(def?.kind);
+  CAD.noteSide = symbol => symbol.noteSide || (CAD.isBasin(symbol.def || symbol) ? 'right' : 'bottom');
+  // Scale new icons once from the unmodified library definition. Bands use real construction widths.
+  CAD.standardSize = function (def) {
+    const factor = def.kind === 'band' ? 1 : 1.3;
+    return { width: def.width * factor, height: def.height * factor };
+  };
+  // Nominal dimensions are actual drawing millimetres at a typical 1:100 plan.
+  const PARTS = [
+    ['road', '道路境界', '境界', 400, 400],
+    ['metalDiagonal', '金属標・斜め矢印', '境界', 300, 300],
+    ['metal', '金属標・横矢印', '境界', 300, 300],
+    ['pin', '金属標・点', '境界', 300, 300],
+    ['stake', 'コンクリート杭', '境界', 300, 300],
+    ['sewage', '汚水桝', '設備', 600, 600],
+    ['hydrant', '消火栓', '設備', 600, 600],
+    ['box', '不明桝', '設備', 600, 600],
+    ['unknown', '不明・丸', '設備', 600, 600],
+    ['meter', '水道メーター', '設備', 450, 300],
+    ['valve', '止水栓', '設備', 600, 600],
+    ['water', '水', '設備', 600, 600],
+    ['grate', 'グレーチング', '外構', 500, 400],
+    ['lditch', 'L型側溝', '外構', 400, 600],
+    ['uditch', 'U字溝', '外構', 340, 600],
+    ['cb', 'CB塀', '外構', 120, 600],
+    ['north', '方位記号', '外構', 1400, 2000]
+  ];
+  const boundaryIds = new Set(PARTS.filter(row => row[2] === '境界').map(row => row[0]));
+  CAD.isBoundary = def => def?.kind !== 'custom' && boundaryIds.has(def?.id || def?.kind);
+  CAD.builtins = function () {
+    return PARTS.map(function (row) {
+      const def = { id: row[0], kind: row[0], name: row[1], category: row[2], width: row[3], height: row[4] };
+      if (CAD.isBoundary(def)) def.color = CAD.boundaryRed;
+      if (def.id === 'uditch') { def.kind = 'band'; def.joint = 600; def.color = '#2f70b7'; }
+      if (def.id === 'lditch') { def.kind = 'band'; def.joint = 600; def.color = '#667a87'; }
+      if (def.id === 'cb') { def.kind = 'band'; def.joint = 0; def.color = '#9e6262'; def.surveyType = 'cb'; }
+      if (def.kind === 'meter') { def.label = '13mm'; def.color = CAD.meterBlue; }
+      return def;
+    });
+  };
+})();
+
+</script>
+<script>
+(function () {
+  'use strict';
+  const CAD = window.CAD = window.CAD || {};
+  const n = (value, fallback) => Number.isFinite(Number(value)) ? Number(value) : (fallback || 0);
+  const fmt = value => String(Math.round(n(value) * 1000) / 1000);
+  const esc = value => String(value == null ? '' : value).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+  const p = value => ({ x: n(value && value.x), y: n(value && value.y) });
+  const pt = value => fmt(value.x) + ',' + fmt(value.y);
+  const pts = values => (Array.isArray(values) ? values : []).map(v => pt(p(v))).join(' ');
+  const color = value => /^#[0-9a-fA-F]{3,8}$/.test(String(value)) ? value : CAD.defaultInk;
+  const fill = value => value === 'none' || /^#[0-9a-fA-F]{3,8}$/.test(String(value)) ? value : 'none';
+  const stroke = (shape, scale, overrideColor) => {
+    const w = Math.max(0.01, n(shape.weight, 0.18) * scale);
+    const dash = shape.dash === 'dash' ? ` stroke-dasharray="${fmt(2 * scale)} ${fmt(1 * scale)}"` : shape.dash === 'chain' ? ` stroke-dasharray="${fmt(5 * scale)} ${fmt(1.5 * scale)} ${fmt(0.6 * scale)} ${fmt(1.5 * scale)}"` : '';
+    return `stroke="${color(overrideColor || shape.color)}" stroke-width="${fmt(w)}" stroke-linecap="round" stroke-linejoin="round"${dash}`;
+  };
+  const hatchId = shape => ['diagonal','fine','cross'].includes(shape.hatch) ? 'cad-' + shape.hatch : '';
+  const line = (a, b, attrs) => `<line x1="${fmt(a.x)}" y1="${fmt(a.y)}" x2="${fmt(b.x)}" y2="${fmt(b.y)}" ${attrs}/>`;
+  const polyline = (values, attrs) => `<polyline points="${pts(values)}" ${attrs}/>`;
+  const polygon = (values, attrs) => `<polygon points="${pts(values)}" ${attrs}/>`;
+  const text = (at, value, size, angle, attrs, align) => `<text x="${fmt(at.x)}" y="${fmt(at.y)}" transform="rotate(${fmt(angle)} ${fmt(at.x)} ${fmt(at.y)})" font-size="${fmt(size)}" text-anchor="${align === 'start' || align === 'end' ? align : 'middle'}" dominant-baseline="middle" font-family="'Yu Gothic','Hiragino Kaku Gothic ProN',Meiryo,sans-serif" ${attrs}>${esc(value)}</text>`;
+  CAD.patterns = function (scale) {
+    scale = Math.max(0.001, n(scale, 1));
+    const side = 2.5 * scale, cross = 1.1 * scale, width = 0.14 * scale;
+    return `<pattern id="cad-diagonal" patternUnits="userSpaceOnUse" width="${fmt(side)}" height="${fmt(side)}" patternTransform="rotate(45)"><path d="M ${fmt(side/2)} 0 V ${fmt(side)}" fill="none" stroke="#86959b" stroke-width="${fmt(width)}"/></pattern>` +
+      `<pattern id="cad-fine" patternUnits="userSpaceOnUse" width="${fmt(cross)}" height="${fmt(cross)}" patternTransform="rotate(45)"><path d="M ${fmt(cross/2)} 0 V ${fmt(cross)}" fill="none" stroke="#859197" stroke-width="${fmt(0.11 * scale)}"/></pattern>` +
+      `<pattern id="cad-cross" patternUnits="userSpaceOnUse" width="${fmt(cross)}" height="${fmt(cross)}" patternTransform="rotate(45)"><path d="M ${fmt(cross/2)} 0 V ${fmt(cross)} M 0 ${fmt(cross/2)} H ${fmt(cross)}" fill="none" stroke="#75858b" stroke-width="${fmt(width)}"/></pattern>`;
+  };
+  // Use the same edges and joints for rendering and for editable line segments.
+  CAD.bandLines = function (shape) {
+    const center = (shape.pts || []).map(p);
+    if (center.length < 2) return [];
+    const edges = CAD.bandEdges(center, Math.max(0, n(shape.width)));
+    const paths = [...edges, [edges[0][0], edges[1][0]], [edges[0].at(-1), edges[1].at(-1)]];
+    // Regular transverse joints, measured from the start of the whole path.
+    const spacing = n(shape.joint), width = Math.max(0, n(shape.width));
+    if (spacing > 0 && width > 0) {
+      let travelled = 0, count = 0, next = spacing;
+      for (let i = 1; i < center.length && count < 5000; i++) {
+        const a = center[i - 1], b = center[i], len = Math.hypot(b.x - a.x, b.y - a.y);
+        if (len < 0.001) continue;
+        while (next < travelled + len - 0.001 && count < 5000) {
+          const t = (next - travelled) / len, dx = (b.x - a.x) / len, dy = (b.y - a.y) / len;
+          const q = { x: a.x + (b.x - a.x) * t, y: a.y + (b.y - a.y) * t };
+          paths.push([{ x: q.x - dy * width / 2, y: q.y + dx * width / 2 }, { x: q.x + dy * width / 2, y: q.y - dx * width / 2 }]);
+          next += spacing; count++;
+        }
+        travelled += len;
+      }
+    }
+    return paths;
+  };
+  function band(shape, scale) {
+    const attr = `${stroke(shape, scale)} fill="none"`;
+    return CAD.bandLines(shape).map(path => polyline(path, attr)).join('');
+  }
+  function dimension(shape, scale) {
+    const values = (shape.pts || []).map(p);
+    if (values.length < 2) return '';
+    const a = values[0], b = values[1], o = values[2] || { x: (a.x + b.x) / 2, y: (a.y + b.y) / 2 };
+    const dx = b.x - a.x, dy = b.y - a.y, len = Math.hypot(dx, dy);
+    if (len < 0.001) return '';
+    const ux = dx / len, uy = dy / len, nx = -uy, ny = ux;
+    const offset = (o.x - a.x) * nx + (o.y - a.y) * ny;
+    const c = { x: a.x + nx * offset, y: a.y + ny * offset }, d = { x: b.x + nx * offset, y: b.y + ny * offset };
+    const ext = (offset<0?-1:1) * 1.5 * scale, arrow = Math.min(2.2 * scale, len / 4), wing = 0.55 * scale;
+    const attr = `${stroke(shape, scale)} fill="none"`;
+    let out = line(a, { x: c.x + nx * ext, y: c.y + ny * ext }, attr) + line(b, { x: d.x + nx * ext, y: d.y + ny * ext }, attr) + line(c, d, attr);
+    out += polygon([c, { x: c.x + ux * arrow + nx * wing, y: c.y + uy * arrow + ny * wing }, { x: c.x + ux * arrow - nx * wing, y: c.y + uy * arrow - ny * wing }], `${stroke(shape, scale)} fill="${color(shape.color)}"`);
+    out += polygon([d, { x: d.x - ux * arrow + nx * wing, y: d.y - uy * arrow + ny * wing }, { x: d.x - ux * arrow - nx * wing, y: d.y - uy * arrow - ny * wing }], `${stroke(shape, scale)} fill="${color(shape.color)}"`);
+    const label = shape.text ? String(shape.text) : shape.unit === 'm' ? (len / 1000).toFixed(3) + ' m' : len.toLocaleString('ja-JP',{maximumFractionDigits:2}) + ' mm';
+    let angle = Math.atan2(dy, dx) * 180 / Math.PI;
+    if (angle > 90 || angle < -90) angle += 180;
+    const gap = (n(shape.size,2.5) * 0.6 + 0.45) * scale;
+    const q = { x: (c.x + d.x) / 2 - nx * gap, y: (c.y + d.y) / 2 - ny * gap };
+    out += text(q, label, Math.max(0.01, n(shape.size, 2.5)) * scale, angle, `fill="${color(shape.color)}" stroke="none" paint-order="stroke"`);
+    return out;
+  }
+  function leader(shape, scale) {
+    const values = (shape.pts || []).map(p);
+    if (values.length < 2) return '';
+    const a = values[0], b = values[values.length - 1];
+    const attr = `${stroke(shape, scale)} fill="none"`;
+    let out = polyline(values, attr);
+    const dx = b.x - a.x, dy = b.y - a.y, len = Math.hypot(dx, dy) || 1, ux = dx / len, uy = dy / len;
+    const arrow = Math.min(2.5 * scale, len / 3), wing = 0.65 * scale;
+    out += polygon([a, { x: a.x + ux * arrow - uy * wing, y: a.y + uy * arrow + ux * wing }, { x: a.x + ux * arrow + uy * wing, y: a.y + uy * arrow - ux * wing }], `${stroke(shape, scale)} fill="${color(shape.color)}"`);
+    if (shape.text) {
+      const size = Math.max(0.01, n(shape.size, 2.5)) * scale;
+      const labelX = b.x + (dx >= 0 ? 1 : -1) * size;
+      out += `<text x="${fmt(labelX)}" y="${fmt(b.y - 0.55 * size)}" font-size="${fmt(size)}" text-anchor="${dx >= 0 ? 'start' : 'end'}" font-family="'Yu Gothic',Meiryo,sans-serif" fill="${color(shape.color)}">${esc(shape.text)}</text>`;
+    }
+    return out;
+  }
+  CAD.render = function (shape, scale) {
+    if (!shape || typeof shape !== 'object') return '';
+    scale = Math.max(0.001, n(scale, 1));
+    const values = (shape.pts || []).map(p);
+    const annotation = CAD.pathComment(shape, scale);
+    const comment = annotation ? CAD.render(annotation, scale) : '';
+    switch (shape.type) {
+      case 'line': {
+        if (values.length < 2) return '';
+        const heads = CAD.lineArrows(shape, scale);
+        for (const head of heads) values[head.index] = head.join;
+        return polyline(values, `${stroke(shape, scale)} fill="none"`) +
+          heads.map(head => polygon(head.triangle, `fill="${color(shape.color)}" stroke="none"`)).join('') + comment;
+      }
+      case 'polygon': {
+        if (values.length < 3) return '';
+        const base = polygon(values, `${stroke(shape, scale)} fill="${fill(shape.fill)}"`);
+        return hatchId(shape) ? base + polygon(values, `stroke="none" fill="url(#${hatchId(shape)})"`) : base;
+      }
+      case 'band': return band(shape, scale) + comment;
+      case 'circle': {
+        const geo = `cx="${fmt(p(shape.p).x)}" cy="${fmt(p(shape.p).y)}" r="${fmt(Math.max(0, n(shape.radius)))}"`;
+        const base = `<circle ${geo} ${stroke(shape, scale)} fill="${fill(shape.fill)}"/>`;
+        return hatchId(shape) ? base + `<circle ${geo} stroke="none" fill="url(#${hatchId(shape)})"/>` : base;
+      }
+      case 'dim': return dimension(shape, scale);
+      case 'leader': return leader(shape, scale);
+      case 'text': return text(p(shape.p), shape.text, Math.max(0.001, n(shape.size, 2.5)) * scale, n(shape.angle), `fill="${color(shape.color)}" stroke="none"`, shape.align);
+      case 'symbol': {
+        const icon = CAD.explode(shape, scale, false).map(s => CAD.render(s, scale)).join('');
+        return icon + CAD.symbolNotes(shape,scale).map(({key,shape:note}) =>
+          '<g data-note="'+key+'">'+CAD.render(note,scale)+'</g>').join('');
+      }
+      default: return '';
+    }
+  };
+  CAD.escape = esc;
+})();
+
+</script>
+<script>
+'use strict';
+const $ = id => document.getElementById(id);
+const esc = s => String(s??'').replace(/[&<>"']/g, ch=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[ch]));
+const clone = x => structuredClone(x);
+const uid = () => crypto.randomUUID ? crypto.randomUUID() : Date.now().toString(36)+Math.random().toString(36).slice(2);
+const clamp = (v,lo,hi) => Math.max(lo,Math.min(hi,v));
+const round = (v,n=2) => Number(v.toFixed(n));
+const pt = (x,y)=>({x,y});
+const distance = (a,b)=>Math.hypot(a.x-b.x,a.y-b.y);
+const angleOf = (a,b)=>Math.atan2(b.y-a.y,b.x-a.x)*180/Math.PI;
+const degrees = value=>((value%360)+360)%360;
+const rotationAngle = s=>s.pts?.length>=2?angleOf(s.pts[0],s.pts[1]):s.angle||0;
+const polar = (a,len,deg)=>pt(a.x+len*Math.cos(deg*Math.PI/180),a.y+len*Math.sin(deg*Math.PI/180));
+const center = b=>pt(b.x+b.w/2,b.y+b.h/2);
+const boxOf = (a,b)=>({x:Math.min(a.x,b.x),y:Math.min(a.y,b.y),w:Math.abs(b.x-a.x),h:Math.abs(b.y-a.y)});
+const union = boxes=>{
+  const x=Math.min(...boxes.map(b=>b.x)),y=Math.min(...boxes.map(b=>b.y));
+  return {x,y,w:Math.max(...boxes.map(b=>b.x+b.w))-x,h:Math.max(...boxes.map(b=>b.y+b.h))-y};
+};
+const icons={
+ new:'M5 3h10l4 4v14H5zM14 3v5h5M12 11v7M8.5 14.5h7',
+ open:'M3 18V5h7l2 3h9v3M3 19h16l3-8H6z',
+ save:'M4 3h13l4 4v14H3V3zM7 3v6h9V3M7 21v-8h10v8',
+ print:'M6 8V3h12v5M6 17H3V8h18v9h-3M6 14h12v7H6zM17 11h1',
+ download:'M12 3v12m-5-5 5 5 5-5M4 15v5h16v-5',
+ help:'M22 12a10 10 0 1 1-20 0 10 10 0 1 1 20 0M9 9a3 3 0 1 1 5 2c-1.4 1-2 1-2 3M12 17v.2',
+ undo:'M9 5 3 11l6 6M3 11h11q7 0 7 8',redo:'M15 5l6 6-6 6M21 11H10q-7 0-7 8',
+ select:'M4 3l16 10-7 1 4 6-3 1.5-4-6-4 5z',
+ line:'M7 17 17 7M3 17h4v4H3zM17 3h4v4h-4z',band:'M3 16 16 3M8 21 21 8',
+ rect:'M3 5h18v14H3z',polygon:'M12 2 2 10l4 11h12l4-11z',
+ circle:'M21 12a9 9 0 1 1-18 0 9 9 0 1 1 18 0M12 12h.2',
+ dim:'M3 5v14M21 5v14M3 12h18M7 8l-4 4 4 4M17 8l4 4-4 4',
+ text:'M5 7V4h14v3M12 4v16M8 20h8',
+ leader:'M3 19 13 9h8M3 13v6h6M14 5h7',
+ mic:'M9 5a3 3 0 0 1 6 0v6a3 3 0 0 1-6 0zM5 10v1a7 7 0 0 0 14 0v-1M12 18v4M8 22h8',
+ stop:'M5 5h14v14H5z',
+ magnet:'M4 4h5v9a3 3 0 0 0 6 0V4h5v9a8 8 0 0 1-16 0zM4 9h5M15 9h5',
+ ortho:'M4 3v17h17M4 13h7v7',fit:'M4 9V4h5M15 4h5v5M20 15v5h-5M9 20H4v-5',
+ parts:'M3 4h7v7H3zM14 4h7v7h-7zM3 15h7v6H3zM14 18a3.5 3.5 0 1 0 7 0 3.5 3.5 0 1 0-7 0',
+ more:'M5 12h.5m6.25 0h.5m6.25 0h.5',search:'M17 10a7 7 0 1 1-14 0 7 7 0 1 1 14 0M15 15l6 6',
+ plus:'M5 12h14M12 5v14',minus:'M5 12h14',close:'M6 6l12 12M18 6 6 18',
+ settings:'M4 6h5m4 0h7M4 12h9m4 0h3M4 18h3m4 0h9M9 4v4h4V4zM13 10v4h4v-4zM7 16v4h4v-4z',
+ grip:'M9 5h.1M15 5h.1M9 12h.1M15 12h.1M9 19h.1M15 19h.1',
+ hand:'M7 12V5a1.5 1.5 0 0 1 3 0v5-7a1.5 1.5 0 0 1 3 0v7-6a1.5 1.5 0 0 1 3 0v7-4a1.5 1.5 0 0 1 3 0v8a7 7 0 0 1-13 4l-4-6q0-3 3-1l2 2z',
+ done:'M20 12a8 8 0 1 1-16 0 8 8 0 1 1 16 0M8 12l3 3 5-6',
+ page:'M5 2h14v20H5zM9 7h6M9 11h6M9 15h3',portrait:'M5 3h14v18H5z',landscape:'M3 5h18v14H3z',
+ image:'M3 4h18v16H3zM3 17l6-6 5 5 3-3 4 4M15 8h1v1h-1z',
+ rotate:'M20 7V2m0 5h-5M20 7a9 9 0 1 0 1 7',
+ trash:'M4 6h16M9 6V3h6v3M6 6l1 15h10l1-15M10 10v7m4-7v7',
+ copy:'M8 8h12v13H8zM4 16V3h12',
+ layers:'M2 7l10-5 10 5-10 5zM2 12l10 5 10-5M2 17l10 5 10-5',
+ grid:'M4 4h16v16H4zM4 12h16M12 4v16'
+};
+function icon(name){
+ return '<svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="'+icons[name]+'" '+(['grip','more'].includes(name)?'stroke-width="3"':'')+'/></svg>';
+}
+const toolsList={select:['選択','V'],line:['直線','L'],band:['二重線','W'],rect:['四角','B'],polygon:['多角形','P'],circle:['円','C'],dim:['寸法','D'],text:['文字','T'],leader:['引出し','A']};
+const scaleList=[50,100,200,250,300,500], weights=[0.13,0.18,0.25,0.35,0.5,0.7];
+const colors={'黒':'#202b30','赤':CAD.boundaryRed,'青':'#236caa','茶':'#80503e','灰':'#77858b'};
+const surveyStyles={
+ boundary:{title:'敷地境界',color:colors.赤,weight:0.35,dash:'solid'},
+ building:{title:'建物',color:'#46585d',weight:0.25,dash:'solid',hatch:'fine'},
+ adjacent:{title:'隣地',color:'#a5b5ba',weight:0.13,dash:'dash'},
+ road:{title:'道路',color:'#647a80',weight:0.18,dash:'solid'}
+};
+function setSurveyStyle(s,type,surveyType){
+ const {color,weight,dash,hatch='none'}=surveyStyles[surveyType];
+ Object.assign(s,{surveyType,color,weight,dash});
+ if(type!=='line')Object.assign(s,{hatch,fill:'none'});
+}
+const blank = ()=>({version:1,name:'無題の現況調査図',paper:{size:'A4',orientation:'landscape',scale:100,x:0,y:0},shapes:[],trace:null});
+const A={
+ doc:blank(),lib:CAD.builtins(),sel:new Set(),undo:[],redo:[],clipboard:[],tool:'select',part:null,
+ style:{color:colors.黒,weight:0.18,dash:'solid',arrow:'none',size:3,width:400,joint:0,hatch:'none',fill:'none',unit:'mm',angle:0},
+ snap:true,ortho:false,grid:true,step:500,targets:{end:true,mid:true,intersection:true,center:true,base:true,grid:false},
+ view:{x:0,y:0,k:1},draft:[],cursor:null,raw:null,marker:null,number:'',drag:null,
+ selected(){return this.doc.shapes.filter(s=>this.sel.has(s.id))},
+ bounds(shapes){return union(shapes.map(s=>CAD.bounds(s,this.doc.paper.scale)))},
+ paper(){
+  const {size,orientation,scale,x,y}=this.doc.paper;
+  const [a,b]=size==='A4'?[210,297]:[297,420],hor=orientation==='landscape';
+  const width=hor?b:a,height=hor?a:b;
+  return {x,y,w:width*scale,h:height*scale,width,height,scale};
+ },
+ toast(message,time=2700){
+  clearTimeout(this.timer);$('toast').hidden=false;$('toast').textContent=message;
+  this.timer=setTimeout(()=>$('toast').hidden=true,time);
+ },
+ snapshot(){
+  // Keep large, immutable image data URLs shared across undo states.
+  const {trace,...drawing}=this.doc;
+  return {...clone(drawing),trace:trace?{...trace}:null};
+ },
+ changed(before,repaint=true){
+  if(before){this.undo.push(before);if(this.undo.length>70)this.undo.shift();this.redo=[]}
+  this.autosave();
+  if(repaint)this.refresh();else this.toolbar();
+ },
+ edit(fn){const before=this.snapshot();fn();this.changed(before)},
+ history(back){
+  const from=back?this.undo:this.redo,to=back?this.redo:this.undo;
+  if(!from.length)return;
+  this.reset();to.push(this.snapshot());this.doc=from.pop();this.sel.clear();this.changed();
+ },
+ add(shape){shape.id=uid();this.doc.shapes.push(shape);return shape},
+ related(){
+  return this.doc.shapes.filter(s=>this.sel.has(s.id)||this.sel.has(s.parent));
+ },
+ symbol(def,p,{width,height}=CAD.standardSize(def)){
+  return {type:'symbol',p,angle:0,def:clone(def),width,height,label:def.label||'',size:2.4,weight:0.18,dash:'solid'};
+ }
+};
+
+</script>
+
+<script>
+'use strict';
+(()=>{
+ const docKey='site-note.web.drawing.v1',libKey='site-note.web.parts.v1';
+ const point=p=>p&&Number.isFinite(p.x)&&Number.isFinite(p.y)&&Math.abs(p.x)<1e10&&Math.abs(p.y)<1e10;
+ const positive=n=>Number.isFinite(n)&&n>0&&n<1e10;
+ const validColor=c=>typeof c==='string'&&/^#[a-f0-9]{6}$/i.test(c);
+ const requireValid=b=>{if(!b)throw new Error('ファイルの種類やデータの内容を確認してください。')};
+ const builtins=CAD.builtins();
+ function validDef(d){
+  requireValid(d&&typeof d.id==='string'&&typeof d.name==='string'&&typeof d.category==='string'&&positive(d.width)&&positive(d.height));
+  requireValid(!d.color||validColor(d.color));
+  if(!d.color&&CAD.isBoundary(d))d.color=CAD.boundaryRed;
+  if(!d.color&&d.kind==='meter')d.color=CAD.meterBlue;
+  if(d.id==='cb'&&d.kind==='band')d.surveyType='cb';
+  if(d.kind==='metal'&&d.id==='metal'&&['金属標・斜線','金属標・矢印'].includes(d.name))d.name=builtins.find(b=>b.id===d.id).name;
+  if(d.kind==='custom'){
+   requireValid(scaleList.includes(d.scale)&&Array.isArray(d.shapes)&&d.shapes.length>0&&d.shapes.length<=1000);
+   d.shapes.forEach(s=>validShape(s,true));
+  }else requireValid(builtins.some(b=>b.kind===d.kind&&b.id===d.id));
+  if(d.kind==='band')requireValid(Number.isFinite(d.joint)&&d.joint>=0);
+ }
+ function validShape(s,child=false){
+  requireValid(s&&['line','band','circle','polygon','dim','text','leader','symbol'].includes(s.type));
+  if(!child)requireValid(typeof s.id==='string'&&s.id.length>0);
+  for(const key of ['text','partName','label','parent','comment'])if(s[key]!=null)requireValid(typeof s[key]==='string');
+  for(const key of ['weight','size','angle','joint'])if(s[key]!=null)requireValid(Number.isFinite(s[key]));
+  if(s.commentSize!=null)requireValid(positive(s.commentSize));
+  // Resolve the legacy shared size once, so editing the label never resizes the comment.
+  if(['symbol','line','band'].includes(s.type))s.commentSize=CAD.commentSize(s);
+  if(s.color!=null)requireValid(validColor(s.color));
+  if(s.noteSide!=null)requireValid(['left','right','top','bottom'].includes(s.noteSide));
+  if(s.noteGap!=null)requireValid(Number.isFinite(s.noteGap)&&s.noteGap>=0&&s.noteGap<=1000);
+  if(s.arrow!=null)requireValid(s.type==='line'&&['none','start','end','both'].includes(s.arrow));
+  if(s.fill!=null)requireValid(s.fill==='none'||validColor(s.fill));
+  if(s.pts!=null)requireValid(Array.isArray(s.pts)&&s.pts.length<30000&&s.pts.every(point));
+  if(['circle','symbol','text'].includes(s.type))requireValid(point(s.p));
+  else requireValid(s.pts?.length>=({polygon:3,dim:3}[s.type]||2));
+  if(s.type==='symbol'){requireValid(!child&&positive(s.width)&&positive(s.height));validDef(s.def)}
+  if(s.rectangle)requireValid(s.type==='polygon'&&s.pts.length===4);
+  if(s.parent)requireValid(s.type==='leader');
+  if(s.type==='circle')requireValid(positive(s.radius));
+  if(s.type==='band')requireValid(positive(s.width));
+ }
+ function validateDoc(d){
+  const p=d?.paper;
+  requireValid(d?.version===1&&typeof d.name==='string'&&point(p)&&['A4','A3'].includes(p.size)&&['landscape','portrait'].includes(p.orientation)&&scaleList.includes(p.scale));
+  requireValid(Array.isArray(d.shapes)&&d.shapes.length<=30000);
+  d.shapes.forEach(s=>validShape(s));
+  requireValid(new Set(d.shapes.map(s=>s.id)).size===d.shapes.length);
+  const t=d.trace;
+  if(t)requireValid(point(t)&&positive(t.w)&&positive(t.h)&&Number.isFinite(t.opacity)&&typeof t.url==='string'&&/^data:image\/(jpeg|png|webp);base64,[a-zA-Z0-9+/=]+$/.test(t.url));
+  return d;
+ }
+ const libraryData=parts=>({version:1,builtinVersion:2,parts});
+ function validateLib(data){
+  const {parts,version,builtinVersion=1}=data;
+  requireValid(version===1&&Array.isArray(parts)&&parts.length<3000);
+  parts.forEach(validDef);requireValid(new Set(parts.map(d=>d.id)).size===parts.length);
+  // Add the new option to older libraries, but respect later deletions.
+  if(builtinVersion===1&&!parts.some(d=>d.id==='metalDiagonal')&&parts.length<2999){
+   const i=parts.findIndex(d=>d.kind==='metal');
+   if(i>=0)parts.splice(i,0,clone(builtins.find(d=>d.id==='metalDiagonal')));
+  }
+  return parts;
+ }
+ A.load=function(){
+  try{
+   const l=localStorage.getItem(libKey);
+   if(l){
+    const saved=JSON.parse(l);
+    this.lib=validateLib(Array.isArray(saved)?{version:1,parts:saved}:saved);
+   }
+  }catch{this.toast('部品の復元に失敗しました。初期部品を使います。')}
+  try{
+   const d=localStorage.getItem(docKey);
+   this.doc=d?validateDoc(JSON.parse(d)):this.example?.()??blank();
+   this.savedStatus(d?'自動保存済み':this.example?'サンプル':'新規図面');
+  }catch{
+   this.doc=this.example?.()??blank();this.savedStatus('復元できません');
+   this.toast('保存データを復元できません。保存した図面があれば「開く」から読み込んでください。',6000);
+  }
+ };
+ A.savedStatus=function(msg){$('saved').innerHTML=icon('done')+esc(msg)};
+ A.autosave=function(){
+  try{localStorage.setItem(docKey,JSON.stringify(this.doc));this.savedStatus('自動保存済み')}
+  catch{this.savedStatus('未保存');this.toast('自動保存できません。上の「保存」でJSONを保存してください。',6000)}
+ };
+ A.saveLib=function(){
+  try{localStorage.setItem(libKey,JSON.stringify(libraryData(this.lib)))}
+  catch{this.toast('部品を自動保存できません。部品一覧の「…」から書き出してください。',5000)}
+  this.library();
+ };
+ function download(blob,name){
+  const a=document.createElement('a');a.href=URL.createObjectURL(blob);
+  a.download=name.replace(/[\\/:*?"<>|]/g,'_');document.body.append(a);a.click();a.remove();
+  setTimeout(()=>URL.revokeObjectURL(a.href),60000);
+ }
+ A.save=function(lib=false){
+  const data=lib?libraryData(this.lib):this.doc;
+  download(new Blob([JSON.stringify(data,null,2)],{type:'application/json'}),lib?'敷地ノート_部品.json':this.doc.name+'.json');
+ };
+ A.replace=function(doc){
+  this.reset();this.sel.clear();this.edit(()=>this.doc=doc);this.fit(true);
+ };
+ function readInput(id,handler){
+  $(id).onchange=async e=>{
+   const file=e.target.files[0];e.target.value='';if(!file)return;
+   try{await handler(file)}catch(err){A.toast(err instanceof SyntaxError?'JSONファイルを読み取れません。':err.message,4500)}
+  };
+ }
+ readInput('jsonFile',async file=>{
+  const d=validateDoc(JSON.parse(await file.text()));
+  A.replace(d);A.toast('図面を開きました。元に戻す操作で前の図面に戻れます。');
+ });
+ readInput('partsFile',async file=>{
+  const parts=validateLib(JSON.parse(await file.text()));
+  A.confirm('部品を読み込み',parts.length+' 件の部品でライブラリを置き換えます。図面上の部品はそのままです。',()=>{
+   A.reset();A.lib=parts;A.saveLib();A.refresh();
+  });
+ });
+ readInput('imageFile',async file=>{
+  requireValid(['image/png','image/jpeg','image/webp'].includes(file.type));
+  const img=await createImageBitmap(file),paper=A.paper();
+  const ratio=Math.min(1,2600/Math.max(img.width,img.height)),canvas=document.createElement('canvas');
+  canvas.width=Math.max(1,Math.round(img.width*ratio));canvas.height=Math.max(1,Math.round(img.height*ratio));
+  const ctx=canvas.getContext('2d');ctx.fillStyle='#fff';ctx.fillRect(0,0,canvas.width,canvas.height);
+  ctx.drawImage(img,0,0,canvas.width,canvas.height);img.close();
+  const k=Math.min(paper.w/canvas.width,paper.h/canvas.height),w=canvas.width*k,h=canvas.height*k;
+  const url=canvas.toDataURL('image/jpeg',0.88);
+  A.edit(()=>A.doc.trace={url,x:paper.x+(paper.w-w)/2,y:paper.y+(paper.h-h)/2,w,h,opacity:0.4,visible:true,output:false});
+ });
+ // Both downloads and printing use the same uncluttered, clipped paper viewport.
+ function pageSVG(p,pixels){
+  const t=A.doc.trace;
+  const image=t?.output&&t.visible?'<image href="'+t.url+'" x="'+t.x+'" y="'+t.y+'" width="'+t.w+'" height="'+t.h+'" opacity="'+t.opacity+'"/>':'';
+  const w=pixels?pixels.w:p.width+'mm',h=pixels?pixels.h:p.height+'mm';
+  const content=CAD.patterns(p.scale)+'</defs>'+image+A.doc.shapes.map(s=>CAD.render(s,p.scale)).join('');
+  const output=content.replaceAll('id="cad-','id="output-cad-').replaceAll('fill="url(#cad-','fill="url(#output-cad-');
+  return '<svg xmlns="http://www.w3.org/2000/svg" width="'+w+'" height="'+h+'" viewBox="'+[p.x,p.y,p.w,p.h].join(' ')+'" overflow="hidden"><defs>'+output+'</svg>';
+ }
+ A.preparePrint=function(){
+  const p=this.paper();
+  $('paperStyle').textContent='@page{size:'+p.width+'mm '+p.height+'mm;margin:0}';
+  $('printHost').innerHTML=pageSVG(p);
+ };
+ window.addEventListener('beforeprint',()=>A.preparePrint());
+ window.addEventListener('afterprint',()=>$('printHost').replaceChildren());
+ async function raster(p,dpi){
+  const w=Math.round(p.width*dpi/25.4),h=Math.round(p.height*dpi/25.4);
+  const canvas=document.createElement('canvas');canvas.width=w;canvas.height=h;
+  const url=URL.createObjectURL(new Blob([pageSVG(p,{w,h})],{type:'image/svg+xml;charset=utf-8'}));
+  try{
+   const img=new Image();img.src=url;await img.decode();
+   const ctx=canvas.getContext('2d',{alpha:false});ctx.fillStyle='white';ctx.fillRect(0,0,w,h);ctx.drawImage(img,0,0,w,h);
+   return canvas;
+  }finally{URL.revokeObjectURL(url)}
+ }
+ // A single losslessly compressed RGB image with a physical MediaBox, independent of installed PDF fonts.
+ async function pdf(canvas,p){
+  const {width:w,height:h}=canvas,ctx=canvas.getContext('2d');
+  const stream=new CompressionStream('deflate'),writer=stream.writable.getWriter();
+  const compressed=new Response(stream.readable).arrayBuffer();
+  for(let y=0;y<h;y+=128){
+   const {data}=ctx.getImageData(0,y,w,Math.min(128,h-y)),rgb=new Uint8Array(data.length*3/4);
+   for(let i=0,j=0;i<data.length;i+=4){rgb[j++]=data[i];rgb[j++]=data[i+1];rgb[j++]=data[i+2]}
+   await writer.write(rgb);
+  }
+  await writer.close();
+  const bytes=new Uint8Array(await compressed),width=round(p.width*72/25.4,5),height=round(p.height*72/25.4,5);
+  const chunks=[],offsets=[0],enc=new TextEncoder();let count=0;
+  const append=v=>{const b=typeof v==='string'?enc.encode(v):v;chunks.push(b);count+=b.length};
+  const obj=(num,body,data)=>{
+   offsets[num]=count;append(num+' 0 obj\n'+body+'\n');
+   if(data){append('stream\n');append(data);append('\nendstream\n')}
+   append('endobj\n');
+  };
+  append('%PDF-1.4\n%');append(new Uint8Array([255,254,253,252,10]));
+  obj(1,'<< /Type /Catalog /Pages 2 0 R >>');
+  obj(2,'<< /Type /Pages /Kids [3 0 R] /Count 1 >>');
+  obj(3,'<< /Type /Page /Parent 2 0 R /MediaBox [0 0 '+width+' '+height+'] /Resources << /XObject << /Im 4 0 R >> >> /Contents 5 0 R >>');
+  obj(4,'<< /Type /XObject /Subtype /Image /Width '+w+' /Height '+h+' /ColorSpace /DeviceRGB /BitsPerComponent 8 /Filter /FlateDecode /Length '+bytes.length+' >>',bytes);
+  const ops='q\n'+width+' 0 0 '+height+' 0 0 cm\n/Im Do\nQ';
+  obj(5,'<< /Length '+ops.length+' >>',ops);
+  const start=count;append('xref\n0 6\n0000000000 65535 f \n');
+  offsets.slice(1).forEach(o=>append(String(o).padStart(10,'0')+' 00000 n \n'));
+  append('trailer\n<< /Size 6 /Root 1 0 R >>\nstartxref\n'+start+'\n%%EOF\n');
+  return new Blob(chunks,{type:'application/pdf'});
+ }
+ async function jpegDensity(blob){
+  // Canvas may leave JFIF units unspecified. Record the same density as the PDF.
+  const header=new Uint8Array(await blob.slice(0,18).arrayBuffer());
+  if(header[3]!==0xe0||String.fromCharCode(...header.slice(6,10))!=='JFIF')return blob;
+  header.set([1,1,44,1,44],13);
+  return new Blob([header,blob.slice(18)],{type:'image/jpeg'});
+ }
+ A.output=async function(format){
+  $('export').disabled=true;this.toast('ファイルを作成しています…',60000);
+  const p=this.paper(),name=this.doc.name;
+  try{
+   const c=await raster(p,300);
+   const file=format==='pdf'?await pdf(c,p):await new Promise(resolve=>c.toBlob(resolve,'image/'+format,0.97));
+   if(!file)throw Error();
+   download(format==='jpeg'?await jpegDensity(file):file,name+'.'+(format==='jpeg'?'jpg':format));this.toast(format.toUpperCase()+' を作成しました。');
+  }catch(err){console.error(err);this.toast('書き出しに失敗しました。下図や図形を確認してください。')}
+  finally{$('export').disabled=false}
+ };
+})();
+
+</script>
+<script>
+'use strict';
+(()=>{
+ const dlg=$('dialog');
+ document.querySelectorAll('[data-i]').forEach(el=>{
+  el.insertAdjacentHTML('afterbegin',icon(el.dataset.i));
+  if(!el.textContent.trim()&&el.title)el.setAttribute('aria-label',el.title);
+ });
+ A.modal=function(title,html,submit,callback){
+  $('modalTitle').textContent=title;$('content').innerHTML=html;
+  $('actions').innerHTML=submit?'<button type="button" id="cancel">キャンセル</button><button class="primary">'+esc(submit)+'</button>':'';
+  if(submit)$('cancel').onclick=()=>dlg.close();
+  $('form').onsubmit=e=>{e.preventDefault();if(!submit)return;const data=new FormData(e.target);dlg.close();callback(data)};
+  if(!dlg.open)dlg.showModal();
+  const focus=$('content').querySelector('[autofocus]');if(focus){focus.focus();focus.select?.()}
+ };
+ $('close').onclick=()=>dlg.close();
+ dlg.addEventListener('close',()=>{$('drawing').focus({preventScroll:true})});
+ A.confirm=function(title,msg,callback){this.modal(title,'<p>'+esc(msg)+'</p>','実行',callback)};
+ const choice=(id,ico,name,note)=>'<button type="button" class="choice" id="'+id+'">'+icon(ico)+'<span>'+name+'<small>'+note+'</small></span></button>';
+ $('new').onclick=()=>{
+  const examples=(A.example?choice('sample','landscape','角地と側溝のサンプル','斜めの道路・U字溝・境界杭・寸法線'):'')+
+   (A.portraitExample?choice('portraitExample','portrait','建物と境界のサンプル','縦長の敷地・隣地・水路・桝・メーター'):'');
+  A.modal('新しい図面',choice('empty','new','白紙から作成','A4 横・縮尺 1/100 で開始')+examples+'<p class="muted">現在の図面は置き換わります。必要な図面は先に「保存」で書き出してください。</p>');
+  $('empty').onclick=()=>{dlg.close();A.replace(blank())};
+  if(A.example)$('sample').onclick=()=>{dlg.close();A.replace(A.example())};
+  if(A.portraitExample)$('portraitExample').onclick=()=>{dlg.close();A.replace(A.portraitExample())};
+ };
+ $('export').onclick=()=>{
+  const {size,orientation,scale}=A.doc.paper;
+  A.modal('ダウンロード','<p>'+size+' '+(orientation==='landscape'?'横':'縦')+'　縮尺 1/'+scale+'　用紙枠内を出力</p>'+
+   choice('pdf','page','PDF','印刷・提出用　300 dpi')+
+   choice('jpeg','image','JPEG','白背景の画像　共有・メール添付用')+
+   choice('png','image','PNG','細線や文字を保つ可逆圧縮画像')+
+   '<p class="muted">編集を続けるには「保存」で図面の JSON を書き出してください。</p>');
+  for(const f of ['pdf','jpeg','png'])$(f).onclick=()=>{dlg.close();A.output(f)};
+ };
+ $('open').onclick=()=>$('jsonFile').click();
+ $('save').onclick=()=>A.save();
+ $('print').onclick=()=>{A.preparePrint();window.print()};
+ $('help').onclick=()=>A.modal('操作ガイド',
+  '<p>アイコンを選び、右の「文字を入力」に書いて Enter を押すか、「音声コメント」で話して「決定」を押します。文字を置きたい位置をクリックしてください。色と文字サイズを引き継ぎ、文字だけをドラッグできます。以前の注記や口径も、文字をつかんでドラッグすると切り離せます。</p>'+
+  '<p>「直径170、深さ680」は「170φ 深680」に整形されます。原文を使うときは「図面用に自動整形」を外します。</p>'+
+  '<p>左の「敷地境界」「建物」「隣地」は頂点を順にクリックし、ダブルクリックで閉じます。「道路」は線を引いて右クリックで終了します。道路やCB塀の注記には幅員や高さを、メーターの口径には直径を mm で入力できます。</p>'+
+  '<p>左の部品を選び、図面をクリックして配置します。続けて配置でき、<kbd>R</kbd> で90°回転、<kbd>Esc</kbd> で終了します。</p>'+
+  '<p>右側のスライダーで回転とサイズを調整できます。配置後は選択ツールで部品をクリックし、回転・拡大縮小のつまみをドラッグします。<kbd>Shift</kbd> を押しながら回転すると15°刻みです。</p>'+
+  '<p>ツールを選んで図面上の点を順に指定します。直線・二重線は始点のあとに <kbd>4000</kbd> または <kbd>4000,30</kbd> と入力して Enter で確定。右が 0°、時計回りが正です。</p>'+
+  '<p><kbd>Shift</kbd> で45°刻み、<kbd>O</kbd> で直交、<kbd>S</kbd> でスナップ。ホイールで拡大縮小、中ボタンか Space ＋ドラッグで画面移動。</p>'+
+  '<p>選択ツールで左から右に囲むと窓選択、右から左は交差選択。Shift ＋クリックで追加・解除。文字はダブルクリックで編集できます。</p>'+
+  '<p>直線や二重線を1本選び、緑の回転矢印をドラッグすると、始点と長さを保って回転します。<kbd>Shift</kbd> で15°刻みです。右のスライダーや数値欄でも角度を指定できます。</p>'+
+  '<p>端の丸をドラッグすると線が伸縮します。<kbd>Alt</kbd> で長さと向きを変更し、<kbd>Alt</kbd>＋<kbd>Shift</kbd> で45°刻みにできます。「直交」がオンのときは水平・垂直に動きます。中央をドラッグすると線全体が移動します。</p>'+
+  '<p>直線を選び、右の「矢印」で「先端」を押すと終点に矢印が付きます。右の「敷地境界」で線と矢印を赤にできます。複数の直線もまとめて設定できます。</p>'+
+  '<p>複製 Ctrl+D ／ コピー・貼り付け Ctrl+C・V ／ 元に戻す Ctrl+Z ／ やり直し Ctrl+Y ／ 削除 Delete</p>'+
+  '<p class="muted">'+Object.values(toolsList).map(([label,key])=>key+' '+label).join('　')+'　F 全体表示</p>');
+ $('name').onchange=e=>A.edit(()=>A.doc.name=e.target.value.trim()||'無題の現況調査図');
+ $('undo').onclick=()=>A.history(true);$('redo').onclick=()=>A.history(false);
+ $('weight').innerHTML=weights.map(w=>'<option value="'+w+'">'+w+' mm</option>').join('');
+ $('drawTools').innerHTML=Object.entries(toolsList).map(([t,[label,key]])=>'<button data-tool="'+t+'" title="'+label+' ('+key+')">'+icon(t)+label+'</button>').join('');
+ $('drawTools').onclick=e=>{const b=e.target.closest('button');if(b)A.choose(b.dataset.tool)};
+ $('pan').onclick=()=>A.choose(A.tool==='pan'?'select':'pan');
+ $('settings').onclick=()=>A.choose('select');
+ $('fit').onclick=()=>A.fit(false);
+ $('fitPage').onclick=$('zoom').onclick=()=>A.fit(true);
+ $('minus').onclick=()=>A.zoom(1/1.25);$('plus').onclick=()=>A.zoom(1.25);
+ for(const key of ['snap','ortho'])$(key).onclick=()=>{A[key]=!A[key];A.marker=null;A.refresh()};
+ function setStyle(key,value){
+  A.style[key]=value;
+  if(A.pen)A.pen[key]=value;
+  if(A.sel.size)A.edit(()=>{
+   const selected=A.selected();
+   if(key==='color'){
+    // Keep matching leaders in sync, respecting any separately chosen leader color.
+    const inks=new Map(selected.filter(s=>s.type==='symbol').map(s=>[s.id,CAD.inkColor(s)]));
+    if(inks.size)for(const s of A.doc.shapes){
+     if(s.type==='leader'&&inks.get(s.parent)===CAD.inkColor(s))s.color=value;
+    }
+   }
+   selected.forEach(s=>s[key]=value);
+  });
+  else{if(A.part&&key==='color')A.part.color=value;A.refresh()}
+ }
+ $('weight').onchange=e=>setStyle('weight',Number(e.target.value));
+ $('dash').onchange=e=>setStyle('dash',e.target.value);
+ $('palette').innerHTML=Object.entries(colors).map(([name,c])=>'<button title="'+name+'" data-color="'+c+'" style="background:'+c+'"></button>').join('')+'<input type="color" title="任意の色" id="customColor">';
+ $('color').onclick=()=>{
+  const pal=$('palette'),r=$('color').getBoundingClientRect();pal.style.left=Math.min(r.x,innerWidth-244)+'px';pal.style.top=r.bottom+5+'px';pal.hidden=!pal.hidden;
+ };
+ $('palette').onclick=e=>{if(e.target.dataset.color){setStyle('color',e.target.dataset.color);$('palette').hidden=true}};
+ $('customColor').onchange=e=>{setStyle('color',e.target.value);$('palette').hidden=true};
+ document.addEventListener('pointerdown',e=>{if(!e.target.closest('#palette,#color'))$('palette').hidden=true});
+ function thumbnail(d){
+  // Keep library thumbnails at their definition size, independent of placement settings.
+  let s=A.symbol(d,pt(0,0),d),scale=100;
+  s.label='';s.weight=Math.max(0.08,Math.min(d.width,d.height)*0.00052);
+  if(d.kind==='band'){
+   s={type:'band',pts:[pt(-950,330),pt(950,-330)],width:d.width,joint:d.joint,color:d.color,weight:0.42};
+  }else if(d.kind==='custom')scale=d.scale;
+  const b=CAD.bounds(s,scale),mx=Math.max(b.w,b.h,1),pad=mx*0.13;
+  return '<svg aria-hidden="true" viewBox="'+[b.x-pad,b.y-pad,b.w+pad*2,b.h+pad*2].join(' ')+'">'+CAD.render(s,scale)+'</svg>';
+ }
+ A.library=function(){
+  const q=$('query').value.trim().toLowerCase(),groups=new Map();
+  this.lib.forEach((d,i)=>{
+   if(!(d.category+d.name).toLowerCase().includes(q))return;
+   if(!groups.has(d.category))groups.set(d.category,[]);
+   groups.get(d.category).push([i,d]);
+  });
+  const folded=new Set([...$('parts').querySelectorAll('details:not([open])')].map(el=>el.dataset.cat));
+  const shortcuts=Object.entries(surveyStyles).filter(([,s])=>('敷地の作図'+s.title).includes(q));
+  $('parts').innerHTML=[...groups].map(([name,defs])=>'<details data-cat="'+esc(name)+'" '+(folded.has(name)&&!q?'':'open')+'><summary>'+esc(name)+'<small>'+defs.length+'</small></summary><div class="tiles">'+defs.map(([i,d])=>'<button data-index="'+i+'" title="'+esc(d.name)+'">'+thumbnail(d)+'<span>'+esc(d.name)+'</span></button>').join('')+'</div></details>').join('')||'<p class="muted">該当する部品がありません。</p>';
+  if(shortcuts.length){
+   if(!groups.size)$('parts').replaceChildren();
+   const buttons=shortcuts.map(([key,s])=>'<button type="button" data-draw="'+key+'"><i aria-hidden="true" style="color:'+s.color+'"></i>'+s.title+'</button>');
+   $('parts').insertAdjacentHTML('afterbegin','<details data-cat="敷地の作図" '+(folded.has('敷地の作図')&&!q?'':'open')+'><summary>敷地の作図</summary><div class="survey-options">'+buttons.join('')+'</div></details>');
+  }
+  this.highlightPart();
+ };
+ A.highlightPart=function(){
+  $('parts').querySelectorAll('[data-index]').forEach(b=>b.classList.toggle('active',this.lib[b.dataset.index]?.id===this.part?.id));
+  $('parts').querySelectorAll('[data-draw]').forEach(b=>b.setAttribute('aria-pressed',this.pen?.surveyType===b.dataset.draw));
+ };
+ $('query').oninput=()=>A.library();
+ $('parts').onclick=e=>{
+  const preset=e.target.closest('[data-draw]')?.dataset.draw;
+  if(preset){
+   A.choose(preset==='road'?'line':'polygon',null,preset);
+   return;
+  }
+  const btn=e.target.closest('[data-index]');if(!btn)return;
+  const d=A.lib[btn.dataset.index];A.choose(d.kind==='band'?'band':'symbol',d);
+ };
+ function manage(){
+  A.modal('部品の管理','<div class="files"><button type="button" id="saveLib">JSON 書き出し</button><button type="button" id="readLib">JSON 読み込み</button></div>'+
+   '<div class="management">'+A.lib.map((d,i)=>'<div class="inline" data-index="'+i+'"><input title="部品名" maxlength="60" value="'+esc(d.name)+'"><button type="button" data-op="-1" title="同じ分類内で上へ">↑</button><button type="button" data-op="1" title="同じ分類内で下へ">↓</button><button type="button" data-op="remove" title="削除">'+icon('trash')+'</button></div>').join('')+'</div><button type="button" id="resetLib">初期部品に戻す</button>');
+  $('saveLib').onclick=()=>A.save(true);
+  $('readLib').onclick=()=>$('partsFile').click();
+  $('resetLib').onclick=()=>A.confirm('初期部品に戻す','登録した部品と並び順を初期化します。必要な部品は先に JSON で書き出してください。',()=>{A.lib=CAD.builtins();A.saveLib();A.choose('select')});
+  const rows=document.querySelector('.management');
+  rows.onchange=e=>{
+   const d=A.lib[Number(e.target.parentElement.dataset.index)];
+   d.name=e.target.value.trim()||d.name;e.target.value=d.name;A.saveLib();
+  };
+  rows.onclick=e=>{
+   const btn=e.target.closest('button');if(!btn)return;
+   const i=Number(btn.parentElement.dataset.index),op=btn.dataset.op,d=A.lib[i];
+   if(op==='remove'){
+    A.confirm('部品を削除','「'+d.name+'」を一覧から削除します。配置済みの部品は残ります。',()=>{A.lib.splice(i,1);A.saveLib();A.choose('select')});return;
+   }
+   let j=i+Number(op);
+   while(A.lib[j]&&A.lib[j].category!==d.category)j+=Number(op);
+   if(!A.lib[j])return;
+   const scroll=rows.scrollTop;
+   [A.lib[i],A.lib[j]]=[A.lib[j],d];A.saveLib();manage();document.querySelector('.management').scrollTop=scroll;
+  };
+ }
+ $('manage').onclick=manage;
+ $('register').onclick=()=>{
+  if(!A.sel.size){A.toast('部品にしたい図形を選択してください。');return}
+  A.modal('部品登録','<label class="stack">部品名<input name="name" maxlength="60" autofocus required placeholder="例　境界杭と注記"></label><label class="stack">基準点<select name="base"><option value="center">選択範囲の中心</option><option value="click">図面上をクリックして指定</option></select></label>','登録',data=>{
+   const name=data.get('name').trim();if(!name)return;
+   if(data.get('base')==='click'){A.registration=name;A.tool='base';A.refresh()}
+   else A.registerPart(name,center(A.bounds(A.related())));
+  });
+ };
+ A.registerPart=function(name,base){
+  const scale=this.doc.paper.scale,selected=this.related();
+  const shapes=selected.flatMap(s=>s.type==='symbol'?CAD.explode(s,scale):[clone(s)]);
+  if(!shapes.length||shapes.length>1000){this.toast('登録できる図形は 1〜1,000 個です。');this.choose('select');return}
+  const b=this.bounds(shapes);
+  shapes.forEach(s=>{delete s.id;delete s.parent;CAD.move(s,-base.x,-base.y)});
+  this.lib.unshift({id:uid(),kind:'custom',name,category:'登録部品',shapes,scale,width:Math.max(1,b.w),height:Math.max(1,b.h)});
+  $('query').value='';this.saveLib();this.choose('select');$('parts').scrollTop=0;this.toast('「'+name+'」を登録しました。');
+ };
+ A.toolbar=function(){
+  const one=this.selected()[0]||this.part||this.pen||this.style;
+  $('name').value=this.doc.name;$('undo').disabled=!this.undo.length;$('redo').disabled=!this.redo.length;
+  $('weight').value=one.weight??this.style.weight;$('dash').value=one.dash||this.style.dash;
+  $('color').querySelector('span').style.background=$('customColor').value=CAD.inkColor(one);
+  document.querySelectorAll('[data-tool]').forEach(b=>b.setAttribute('aria-pressed',b.dataset.tool===this.tool));
+  $('pan').setAttribute('aria-pressed',this.tool==='pan');
+  for(const k of ['snap','ortho'])$(k).setAttribute('aria-pressed',this[k]);
+  this.highlightPart();
+ };
+})();
+
+</script>
+<script>
+'use strict';
+(()=>{
+ const CAD=window.CAD=window.CAD||{};
+ const numerals='[0-9０-９]+(?:[,，][0-9０-９]{3})*(?:[.．][0-9０-９]+)?|[〇零一二三四五六七八九十百千万]+(?:点[〇零一二三四五六七八九]+)?';
+ const number='(?:'+numerals+')';
+ const unit='(?:ミリメートル|ミリ|㎜|[mｍ][mｍ]|センチメートル|センチ|㎝|[cｃ][mｍ]|メートル|㍍|[mｍ])';
+ const diameterWord='(?:パイ|ぱい|φ|Φ|ファイ)';
+ const trailing='(?=\\s*(?:$|[。、）\\n]|[，,](?![0-9０-９])|以上|以下|未満))';
+ const pairEnd='(?![ァ-ヶーa-zA-Z尺])';
+ const afterName='\\s*(?:は\\s*)?';
+ const ambiguous=new RegExp('(?:直径|深さ|口径|幅員|高さ)'+afterName+number+'\\s*'+unit+'?\\s*(?:インチ|フィート|ヤード|尺|キロ|から|[〜～~－-])','u');
+ const digit=ch=>{
+  if(ch==='〇'||ch==='零')return 0;
+  const index='一二三四五六七八九'.indexOf(ch);
+  return index<0?-1:index+1;
+ };
+ const rules=[
+  {
+   pattern:new RegExp('直径'+afterName+'('+number+')\\s*('+unit+'|'+diameterWord+')?[。、,，\\s]*深さ'+afterName+'('+number+')\\s*('+unit+')?(?:です(?=。?$))?'+pairEnd+trailing,'gu'),
+   replace:(match,d,du,h,hu)=>combine(d,du,h,hu,match)
+  },{
+   pattern:new RegExp('('+number+')\\s*'+diameterWord+'[。、,，\\s]*深さ'+afterName+'('+number+')\\s*('+unit+')?'+pairEnd+trailing,'gu'),
+   replace:(match,d,h,hu)=>combine(d,'mm',h,hu,match)
+  },{
+   pattern:new RegExp('道路[、,，\\s]*幅員'+afterName+'('+number+')\\s*('+unit+')?\\s*(以上|以下|未満)?'+pairEnd+trailing,'gu'),
+   replace:(match,n,u,qualifier)=>format('道路 幅員',n,u,'',qualifier||'',match)
+  },{
+   pattern:new RegExp('(CB|ＣＢ|シービー)\\s*塀[、,，\\s]*高さ'+afterName+'('+number+')\\s*('+unit+')?'+pairEnd+trailing,'gu'),
+   replace:(match,_,n,u)=>format('CB塀 高',n,u,'','',match)
+  },{
+   pattern:new RegExp('口径'+afterName+'('+number+')\\s*('+unit+')?'+pairEnd+trailing,'gu'),
+   replace:(match,n,u)=>format('',n,u,'mm','',match)
+  },{
+   pattern:new RegExp('直径'+afterName+'('+number+')\\s*('+unit+'|'+diameterWord+')?'+pairEnd+trailing,'gu'),
+   replace:(match,n,u)=>format('',n,diameterUnit(u),'φ','',match)
+  },{
+   pattern:new RegExp('('+number+')\\s*'+diameterWord+pairEnd+trailing,'gu'),
+   replace:(match,n)=>format('',n,'mm','φ','',match)
+  },{
+   pattern:new RegExp('深さ'+afterName+'('+number+')\\s*('+unit+')?'+pairEnd+trailing,'gu'),
+   replace:(match,n,u)=>format('深',n,u,'','',match)
+  }
+ ];
+ const kanjiGroup=/^(?:[一二三四五六七八九]?千)?(?:[一二三四五六七八九]?百)?(?:[一二三四五六七八九]?十)?[一二三四五六七八九]?$/;
+ function kanjiNumber(source){
+  const parts=source.split('点');
+  if(parts.length>2)return NaN;
+  const integer=parts[0];
+  let result=0,group=0,current=0;
+  if(!/[十百千万]/.test(integer)){
+   const literal=Array.from(integer).map(digit);
+   if(literal.some(n=>n<0))return NaN;
+   result=Number(literal.join(''));
+  }else{
+   const groups=integer.split('万');
+   if(groups.length>2||!groups.every(part=>kanjiGroup.test(part)))return NaN;
+   for(const ch of integer){
+    const numberDigit=digit(ch);
+    if(numberDigit>=0){current=numberDigit;continue}
+    const place={'十':10,'百':100,'千':1000}[ch];
+    if(place){group+=(current||1)*place;current=0;continue}
+    if(ch==='万'){result+=(group+current||1)*10000;group=0;current=0;continue}
+    return NaN;
+   }
+   result+=group+current;
+  }
+  if(parts.length===2){
+   const fractional=Array.from(parts[1]).map(digit);
+   if(!fractional.length||fractional.some(n=>n<0))return NaN;
+   result+=Number('0.'+fractional.join(''));
+  }
+  return result;
+ }
+ function value(source){
+  const normalized=source.normalize('NFKC').replace(/,/g,'');
+  const n=/^[0-9]/.test(normalized)?Number(normalized):kanjiNumber(source);
+  return Number.isFinite(n)&&n>=0&&n<=1e9?n:NaN;
+ }
+ function factor(unitValue){
+  if(!unitValue)return 1;
+  const normalized=unitValue.normalize('NFKC').toLowerCase();
+  if(normalized==='mm'||normalized.startsWith('ミリ'))return 1;
+  if(normalized==='cm'||normalized.startsWith('センチ'))return 10;
+  if(normalized==='m'||normalized==='メートル')return 1000;
+  return NaN;
+ }
+ function millimetres(source,unitValue){
+  const n=value(source)*factor(unitValue);
+  return Number.isFinite(n)&&n<=1e9?String(Number(n.toFixed(6))):null;
+ }
+ function format(prefix,source,unitValue,suffix,qualifier,fallback){
+  const n=millimetres(source,unitValue);
+  return n===null?fallback:prefix+n+suffix+qualifier;
+ }
+ function diameterUnit(unitValue){
+  return !unitValue||/^(?:パイ|ぱい|φ|Φ|ファイ)$/.test(unitValue)?'mm':unitValue;
+ }
+ function combine(d,du,h,hu,fallback){
+  const diameter=millimetres(d,diameterUnit(du)),depth=millimetres(h,hu);
+  return diameter===null||depth===null?fallback:diameter+'φ 深'+depth;
+ }
+ // Use a short number only when the target makes the measured quantity unambiguous.
+ const shortcuts=[
+  ['meter','(?:口径'+afterName+')?','', 'mm'],
+  ['road','(?:道路[、,，\\s]*)?(?:幅員'+afterName+')?', '道路 幅員',''],
+  ['cb','(?:高さ'+afterName+')?', 'CB 高','']
+ ].map(([kind,start,prefix,suffix])=>({
+  kind,prefix,suffix,pattern:new RegExp('^'+start+'('+number+')\\s*('+unit+')?'+(kind==='road'?'\\s*(以上|以下|未満)?':'')+'。?$','u')
+ }));
+ CAD.noteKind=function(target){
+  if(!target)return '';
+  if((target.def||target).kind==='meter')return 'meter';
+  if(target.id==='cb'||target.partName==='CB塀'||target.surveyType==='cb')return 'cb';
+  if(target.surveyType==='road')return 'road';
+  return '';
+ };
+ CAD.formatSurveyNote=function(input,kind=''){
+  if(typeof input!=='string')return '';
+  if(ambiguous.test(input))return input;
+  const shortcut=shortcuts.find(item=>item.kind===kind);
+  const match=shortcut?.pattern.exec(input.trim());
+  if(match)return format(shortcut.prefix,match[1],match[2],shortcut.suffix,match[3]||'',input);
+  let result=input;
+  for(const {pattern,replace} of rules)result=result.replace(pattern,replace);
+  // Speech engines sometimes add a final full stop to an otherwise complete dimension.
+  return result!==input?result.replace(/(φ|mm|深[\d.]+|(?:幅員|高)[\d.]+(?:以上|以下|未満)?)。$/u,'$1'):result;
+ };
+})();
+
+</script>
+<script>
+'use strict';
+(()=>{
+ const dialog=$('dialog');
+ const errors={
+  'not-allowed':'マイクを使えません。ブラウザと Windows のマイク許可を確認してください。',
+  'service-not-allowed':'この環境ではブラウザの音声認識を使えません。',
+  'audio-capture':'マイクが見つかりません。接続と入力設定を確認してください。',
+  'no-speech':'声が聞き取れませんでした。もう一度お試しください。',
+  'language-not-supported':'日本語の音声認識を利用できません。',
+  network:'音声認識に接続できません。ネット接続を確認してください。',
+  aborted:'音声入力を中止しました。'
+ };
+ const fallback='認識できないときは入力欄をクリックし、Windows キー＋H で話すか、文字を入力してください。';
+ const warning='音声認識のため、ブラウザが音声を外部サービスに送信する場合があります。図面には文字だけを保存します。';
+
+ // Each dialog owns one listening session at a time. Never open a microphone on selection.
+ function setupSpeech(update){
+  const input=$('form').elements.value,toggle=$('speechToggle'),status=$('speechStatus');
+  const submit=$('actions').querySelector('.primary');
+  const Speech=window.SpeechRecognition||window.webkitSpeechRecognition;
+  let current=null,timer;
+  function cancel(){
+   const old=current;current=null;clearTimeout(timer);
+   try{old?.abort()}catch{}
+  }
+  function report(message,isError=false){
+   status.textContent=message;
+   status.classList.toggle('speech-error',isError);
+  }
+  function idle(){
+   input.readOnly=false;submit.disabled=false;toggle.disabled=false;
+   toggle.setAttribute('aria-pressed','false');
+   toggle.innerHTML=icon('mic')+'音声入力を開始';
+   input.focus();input.setSelectionRange(input.value.length,input.value.length);
+  }
+  if(!Speech){
+   toggle.hidden=true;
+   report('このブラウザでは直接の音声入力を利用できません。');
+   return;
+  }
+  function interrupt(){
+   if(!current)return;
+   cancel();idle();report('聞き取りを中止しました。入力内容を確認してください。');
+  }
+  const hide=()=>{if(document.hidden)interrupt()};
+  document.addEventListener('visibilitychange',hide);
+  window.addEventListener('pagehide',interrupt);
+  dialog.addEventListener('close',()=>{
+   cancel();
+   document.removeEventListener('visibilitychange',hide);
+   window.removeEventListener('pagehide',interrupt);
+  },{once:true});
+  toggle.onclick=()=>{
+   if(current){
+    toggle.disabled=true;report('聞き取りを終了しています…');
+    clearTimeout(timer);timer=setTimeout(interrupt,5000);
+    try{current.stop()}catch{interrupt()}
+    return;
+   }
+   const original=input.value;
+   if(original.length>=input.maxLength){report('入力欄が上限です。文字を減らしてからお試しください。',true);return}
+   let recognition,finalText='',draft='',clipped=false;
+   const active=()=>current===recognition&&dialog.open&&toggle.isConnected;
+   const combine=text=>{
+    if(!text)return original;
+    const joined=original+(original&&!/\s$/.test(original)?'　':'')+text;
+    clipped=joined.length>input.maxLength;
+    return joined.slice(0,input.maxLength).replace(/[\uD800-\uDBFF]$/,'');
+   };
+   function finish(error){
+    if(!active())return;
+    current=null;clearTimeout(timer);
+    input.value=combine(error?finalText:(draft||finalText));
+    update();idle();
+    if(error)report(errors[error]||'音声入力を開始できません。下の方法をお試しください。',true);
+    else if(clipped)report('300文字まで取り込みました。末尾を確認してください。',true);
+    else if(!draft)report(errors['no-speech'],true);
+    else report('聞き取りました。修正して「決定」を押すか、もう一度話して追記できます。');
+   }
+   try{
+    recognition=new Speech();current=recognition;
+    recognition.lang='ja-JP';recognition.interimResults=true;recognition.continuous=false;
+    recognition.onstart=()=>{if(active()&&!toggle.disabled)report('聞き取り中です。日本語で話してください。')};
+    recognition.onresult=event=>{
+     if(!active())return;
+     // Results include earlier segments. Rebuild the draft instead of appending duplicates.
+     let confirmed='',interim='';
+     for(const result of Array.from(event.results)){
+      const text=result[0]?.transcript||'';
+      if(result.isFinal)confirmed+=text;else interim+=text;
+     }
+     finalText=confirmed.trim();draft=(confirmed+interim).trim();
+     input.value=combine(draft);input.scrollLeft=input.scrollWidth;update();
+    };
+    recognition.onerror=e=>finish(e.error||'unknown');
+    recognition.onnomatch=()=>finish('no-speech');
+    recognition.onend=()=>finish();
+    input.readOnly=true;submit.disabled=true;
+    toggle.innerHTML=icon('stop')+'停止';toggle.setAttribute('aria-pressed','true');
+    report('マイクを準備中です。許可を求められたら「許可」を選んでください。');
+    timer=setTimeout(interrupt,60000);
+    recognition.start();
+   }catch{
+    cancel();idle();input.value=original;update();
+    report('音声入力を開始できません。マイクの設定を確認してください。',true);
+   }
+  };
+ }
+ A.askText=function(title,val,cb,allowBlank=false,note='',kind=''){
+  const example={cb:'高さ1490 → CB 高1490',road:'幅員4メートル → 道路 幅員4000',meter:'口径20ミリ → 20mm'}[kind]||'直径170、深さ680 → 170φ 深680';
+  const body=(note?'<p class="voice-target">'+esc(note)+'</p>':'')+
+   '<label class="stack">入力・聞き取り内容<input name="value" autofocus maxlength="300" value="'+esc(val)+'" '+(allowBlank?'':'required')+'></label>'+
+   '<div class="note-review"><label class="check"><input type="checkbox" id="noteAuto" checked>図面用に自動整形</label>'+
+   '<div><span>図面の表示</span><output id="notePreview" aria-live="polite"></output></div><small>例　'+example+'</small></div>'+
+   '<div class="speech-box"><button type="button" id="speechToggle" aria-pressed="false">'+icon('mic')+'音声入力を開始</button>'+
+   '<p id="speechStatus" role="status">話した内容を入力欄の末尾に追加します。</p></div>'+
+   '<div class="speech-note"><p>'+warning+'</p><p>'+fallback+'</p></div>';
+  const display=()=>auto.checked?CAD.formatSurveyNote(input.value.trim(),kind):input.value.trim();
+  this.modal(title,body,'決定',()=>cb(display(),auto.checked));
+  const input=$('form').elements.value,auto=$('noteAuto'),preview=$('notePreview');
+  const brush=A.selected()[0]||A.part||A.pen;
+  if(brush)preview.style.color=CAD.inkColor(brush);
+  const update=()=>{preview.textContent=display()||'（空欄）'};
+  input.addEventListener('input',update);auto.onchange=update;
+  update();setupSpeech(update);
+ };
+
+ A.editComment=function(target,title='音声コメント'){
+  if(target.type==='symbol'||(target===A.part&&A.tool==='symbol')){
+   this.askSymbolText(target,title);return;
+  }
+  const placed=A.sel.size===1,kind=CAD.noteKind(target);
+  const name=target.def?.name||target.partName||target.name||toolsList[target.type||A.tool]?.[0]||'部品';
+  let note=placed?'「'+name+'」と一緒に移動し、印刷にも入ります。':
+   A.part?'これから置く「'+name+'」に付けます。連続配置中も同じ注記が付きます。':'次に描く線に沿って表示します。';
+  A.askText(title,target.comment||'',value=>{
+   if(value===(target.comment||''))return;
+   const set=()=>{if(value)target.comment=value;else delete target.comment};
+   if(placed)A.edit(set);else{set();A.refresh()}
+  },!!target.comment,note,kind);
+ };
+ $('voiceComment').onclick=()=>{
+  const selected=A.sel.size===1?A.selected()[0]:null;
+  const target=selected||A.part||A.pen;
+  if(A.part||['symbol','line','band'].includes(selected?.type)||(!selected&&['line','band'].includes(A.tool)&&A.pen)){
+   A.editComment(target);
+   return;
+  }
+  if(selected&&['text','leader'].includes(selected.type)){
+   A.askText('文字を編集',selected.text,value=>A.edit(()=>{selected.text=value;delete selected.scaleLabel}));
+   return;
+  }
+  if(A.draft.length||A.tool==='base'){A.toast('今の作図を終えてからコメントを追加してください。');return}
+  A.askText('音声コメント',A.pendingText||'',value=>{
+   if(!value)return;
+   if(A.pendingText){A.pendingText=value;A.refresh();return}
+   A.beginText(value,{color:'#000000',size:6});
+  },false,'「決定」の後、図面をクリックしてコメントを置きます。');
+ };
+})();
+
+</script>
+<script>
+'use strict';
+(()=>{
+ // Only the temporary placement tool knows the source. The saved shape is ordinary text.
+ A.beginText=function(value,style,replaceLabelOf=null){
+  this.choose('text');
+  this.pen={...this.style,...style};
+  this.pendingText=value;
+  this.replaceLabelOf=replaceLabelOf;
+  this.refresh();
+  this.toast('文字を置く位置をクリックしてください。Esc で中止できます。');
+ };
+
+ A.placeSymbolText=function(source,value,key='comment'){
+  if(!value)return;
+  const beforePlacement=source===this.part;
+  if(beforePlacement&&!this.lastSymbol){
+   this.queuedText={value,key};
+   this.refresh();
+   $('drawing').focus({preventScroll:true});
+   this.toast('先にアイコンを置き、次に文字を置く位置をクリックしてください。');
+   return;
+  }
+  // Continuous placement still shows the library item after the first click.
+  const symbol=beforePlacement?this.lastSymbol:source;
+  this.beginText(value,{
+   color:CAD.inkColor(symbol),angle:symbol.angle||0,
+   size:key==='label'?source.size||2.4:CAD.commentSize(source)
+  },key==='label'?symbol.id:null);
+ };
+
+ A.commitText=function(shape){
+  const replace=this.replaceLabelOf;
+  this.reset();
+  this.edit(()=>{
+   // Wait for a real click. Escape must leave the current diameter/label untouched.
+   if(replace){
+    const symbol=this.doc.shapes.find(s=>s.id===replace&&s.type==='symbol');
+    if(symbol)symbol.label='';
+   }
+   this.add(shape);this.sel=new Set([shape.id]);
+  });
+ };
+
+ A.askSymbolText=function(source,title='文字を入力'){
+  const first=source===this.part&&!this.lastSymbol;
+  const kind=CAD.noteKind(source);
+  let hint=first?'「決定」のあと、アイコンの位置、文字の位置の順にクリックします。':
+   '「決定」のあと、文字を置く位置をクリックします。文字だけで移動や編集ができます。';
+  if(kind==='meter')hint+=' 口径だけを入力すると、配置時に元の口径を置き換えます。';
+  this.askText(title,first?this.queuedText?.value||'':'',(value,auto)=>{
+   const diameter=auto&&kind==='meter'&&/^\d+(?:\.\d+)?mm$/.test(value);
+   this.placeSymbolText(source,value,diameter?'label':'comment');
+  },false,hint,kind);
+  if(source===this.part&&this.lastSymbol)$('notePreview').style.color=CAD.inkColor(this.lastSymbol);
+ };
+
+ // Legacy annotations stay attached until explicitly moved or edited. Reuse the
+ // rendered anchor and alignment to avoid a jump, even on rotated symbols.
+ A.detachNote=function(symbol,note,value=note.shape.text){
+  if(note.key==='label')symbol.label='';
+  else delete symbol.comment;
+  const text=this.add({...note.shape,text:value});
+  this.sel=new Set([text.id]);
+  return text;
+ };
+ A.editSymbolNote=function(symbol,key){
+  const note=CAD.symbolNotes(symbol,this.paper().scale).find(n=>n.key===key);
+  if(!note)return;
+  this.askText('文字を編集',note.shape.text,value=>{
+   this.edit(()=>{
+    if(value)this.detachNote(symbol,note,value);
+    else if(key==='label')symbol.label='';
+    else delete symbol.comment;
+   });
+  },true,'決定すると、この位置で通常の文字になります。空欄で削除できます。',key==='label'?CAD.noteKind(symbol):'');
+ };
+})();
+
+</script>
+<script>
+'use strict';
+(()=>{
+ const fields=$('fields');
+ const isBand=s=>s.type==='band'||s.kind==='band';
+ const current=()=>A.sel.size===1?A.selected()[0]:A.part;
+ const standard=s=>CAD.standardSize(s.def||A.previewSymbol.def);
+ const percent=s=>s.width/standard(s).width*100;
+
+ A.turnControls=function(angleInput){
+  return '<div class="turn-fields">'+angleInput+
+   '<input id="partTurn" type="range" min="0" max="360" step="1" aria-label="回転角度" title="ドラッグで回転">'+
+   '<div class="angle-marks">'+[0,90,180,270,360].map(n=>'<button type="button" data-turn="'+n+'" title="'+n+'度に回転">'+n+'°</button>').join('')+'</div></div>';
+ };
+
+ // The controls use the working copy during placement and the selected instance afterwards.
+ A.partControls=function(s,angleInput){
+  const band=isBand(s),drawingBand=band&&!s.pts;
+  return '<div class="part-adjustment">'+
+   '<div class="part-mini"><svg id="partMini" aria-label="部品のプレビュー"></svg></div>'+
+   A.turnControls(angleInput)+
+   (drawingBand?'<label class="check"><input type="checkbox" data-key="fixedAngle" '+(s.fixedAngle?'checked':'')+'>方向を固定</label>':'')+
+   '<div class="size-fields"><div class="part-size-row"><span>'+(band?'幅':'サイズ')+'</span><output id="partScaleValue" for="partScale"></output>'+
+   (band?'':'<button type="button" class="plain" id="partRestore" title="配置時の標準サイズ（100%）に戻す">標準サイズ</button>')+'</div>'+
+   '<input id="partScale" type="range" min="'+(band?1:5)+'" step="1" aria-label="'+(band?'幅を調整':'サイズを調整')+'" title="'+(band?'幅をmmで変更':'縦横の比率を保って拡大・縮小')+'"></div></div>';
+ };
+
+ // Do not fit the preview to each successive rotation: a change of scale must be visible.
+ function drawPreview(s){
+  const mini=$('partMini'),scale=A.doc.paper.scale;
+  let shape,baseline;
+  if(isBand(s)){
+   const span=s.type==='band'?distance(...s.pts):s.nextLength||Math.max(2000,s.width*3);
+   const p=pt(0,0);
+   shape={type:'band',color:s.color,weight:s.weight||A.style.weight,dash:s.dash||A.style.dash,
+    pts:[p,polar(p,span,rotationAngle(s))],width:s.width,joint:s.joint};
+   baseline=span;
+  }else{
+   const {width,height}=standard(s);
+   shape={...(s.type?s:A.previewSymbol),p:pt(0,0),width:s.width,height:s.height,
+    angle:rotationAngle(s),label:'',comment:'',weight:s.weight??A.style.weight,color:s.color};
+   baseline=Math.max(width,height);
+  }
+  const bounds=CAD.bounds(shape,scale),c=center(bounds);
+  const side=Math.max(baseline*1.5,bounds.w*.58,bounds.h*1.12,1);
+  mini.setAttribute('viewBox',[c.x-side,c.y-side/2,2*side,side].join(' '));
+  mini.innerHTML=CAD.render(shape,scale);
+ }
+ function setField(key,v){
+  const input=fields.querySelector('[data-key="'+key+'"]');
+  if(input&&input!==document.activeElement)input.value=round(v,4);
+ }
+ A.syncPartControls=function(active=null){
+  const turn=$('partTurn');if(!turn)return;
+  const s=current();if(!s)return;
+  const angle=active===turn?turn.valueAsNumber:degrees(rotationAngle(s));
+  if(active!==turn)turn.value=Math.round(angle);
+  setField('angle',angle);
+  if(s.type==='line')return;
+  const band=isBand(s),size=$('partScale'),amount=band?s.width:percent(s);
+  if(active!==size){
+   size.max=band?Math.max(2000,Math.ceil(amount/500)*500):Math.max(300,Math.ceil(amount/100)*100);
+   size.value=amount;
+  }
+  $('partScaleValue').textContent=round(amount,1)+(band?' mm':' %');
+  setField('width',s.width);
+  if(!band)setField('height',s.height);
+  const fixed=fields.querySelector('[data-key="fixedAngle"]');
+  if(fixed)fixed.checked=!!s.fixedAngle;
+  drawPreview(s);
+ };
+
+ function turnTo(s,angle){
+  if(!s.type){
+   s.angle=angle;
+   if(isBand(s))s.fixedAngle=true;
+   return;
+  }
+  const pivot=s.p||s.pts[0],delta=angle-rotationAngle(s);
+  for(const shape of A.related())CAD.rotate(shape,delta,pivot);
+  if(s.type==='symbol')s.angle=degrees(angle);
+ }
+ function changeScale(s,value){
+  if(isBand(s)){s.width=value;return}
+  const width=standard(s).width*value/100;
+  s.height*=width/s.width;s.width=width;
+ }
+ function renderAdjustment(input){
+  if(A.sel.size)A.paintShapes();
+  A.syncPartControls(input);A.overlay();
+ }
+
+ // One continuous gesture becomes one history entry, even with many input events.
+ let gesture=null;
+ fields.addEventListener('input',event=>{
+  const input=event.target;
+  if(!['partTurn','partScale'].includes(input.id))return;
+  const s=current();if(!s)return;
+  if(!gesture||gesture.input!==input){
+   gesture={input,s,before:A.sel.size?A.snapshot():null,initial:clone(s)};
+  }
+  if(input.id==='partTurn')turnTo(s,input.valueAsNumber);
+  else changeScale(s,input.valueAsNumber);
+  renderAdjustment(input);
+ });
+ fields.addEventListener('change',event=>{
+  if(event.target!==gesture?.input)return;
+  const {before,s}=gesture;gesture=null;
+  if(before&&s===current())A.changed(before,false);
+  if(event.target.matches(':focus:not(:focus-visible)'))event.target.blur();
+ });
+ fields.addEventListener('keydown',event=>{
+  if(!event.target.matches('#partTurn,#partScale'))return;
+  if(event.key==='Escape'&&gesture){
+   const {s,initial,before}=gesture;gesture=null;
+   if(before)A.doc=before;else Object.assign(s,initial);
+   A.refresh();
+  }
+  if((event.ctrlKey||event.metaKey)&&['z','y'].includes(event.key.toLowerCase())){
+   event.preventDefault();A.history(event.key.toLowerCase()==='z'&&!event.shiftKey);
+  }
+ });
+ fields.addEventListener('click',event=>{
+  const b=event.target.closest('[data-turn],#partRestore');
+  if(!b)return;
+  const s=current();
+  const apply=()=>{
+   if(b.id==='partRestore'){
+    Object.assign(s,standard(s));
+   }else turnTo(s,Number(b.dataset.turn));
+  };
+  if(A.sel.size)A.edit(apply);else{apply();A.refresh()}
+ });
+
+ // For path components, keep freehand clicks as the default. A chosen direction
+ // or length constrains the next edge from its start, not the whole drawing.
+ A.bandPoint=function(p){
+  const start=this.draft.at(-1),d=this.part;
+  if(this.tool!=='band'||!d||!start||(!d.fixedAngle&&!d.nextLength))return p;
+  const target=polar(start,d.nextLength||distance(start,p),d.fixedAngle?d.angle||0:angleOf(start,p));
+  if(distance(target,p)>.001)this.marker=null;
+  return target;
+ };
+})();
+
+</script>
+<script>
+'use strict';
+(()=>{
+ const field=(name,label,el)=>'<label class="row"><span>'+label+'</span>'+el.replace(' KEY',' data-key="'+name+'"')+'</label>';
+ const number=(key,label,value,min=-1e9,max=1e9)=>field(key,label,'<input KEY type="number" value="'+round(value||0,4)+'" step="any" min="'+min+'" max="'+max+'">');
+ const check=(key,label,value,sw=false)=>'<label class="'+(sw?'switch':'check')+'">'+(sw?label:'')+'<input data-key="'+key+'" type="checkbox" '+(value?'checked':'')+'>'+(sw?'':label)+'</label>';
+ const str=(key,label,value,hint='')=>'<label class="stack">'+label+'<input data-key="'+key+'" maxlength="300" value="'+esc(value)+'" placeholder="'+esc(hint)+'"></label>';
+ const select=(key,label,map,val)=>field(key,label,'<select KEY>'+Object.entries(map).map(([k,v])=>'<option value="'+k+'" '+(k==val?'selected':'')+'>'+v+'</option>').join('')+'</select>');
+ const group=(title,html)=>'<div class="block">'+(title?'<h3>'+title+'</h3>':'')+html+'</div>';
+ const btn=(id,name,i='')=>'<button data-action="'+id+'">'+(i?icon(i):'')+name+'</button>';
+ const pair=(first,second)=>'<div class="two">'+first+second+'</div>';
+ const segment=(key,list,val)=>'<div class="segment">'+list.map(([v,name,i])=>'<button data-set="'+key+'" data-value="'+v+'" class="'+(v===val?'active':'')+'">'+(i?icon(i):'')+name+'</button>').join('')+'</div>';
+ const units={mm:'mm',m:'m'};
+ const captions={end:'端点',mid:'中点',intersection:'交点',center:'円の中心',base:'部品基準点',grid:'グリッド'};
+ const pathLength=s=>s.pts.slice(1).reduce((sum,p,i)=>sum+distance(s.pts[i],p),0);
+ const displayLength=s=>round(pathLength(s));
+ function dragGuide(){
+  const free=A.ortho?'水平・垂直に伸縮':'長さと向きを変更';
+  const step=A.ortho?'90°刻み（直交）':'45°刻み';
+  const row=(keys,action)=>'<div class="drag-key"><span>'+keys.map(key=>'<kbd>'+key+'</kbd>').join('＋')+'</span><span aria-hidden="true">→</span><span>'+action+'</span></div>';
+  return '<div class="drag-guide" role="group" aria-label="線のドラッグ操作">'+
+   '<strong><i aria-hidden="true"></i>端の丸をドラッグ<small>伸縮</small></strong>'+
+   row(['Alt'],free)+row(['Alt','Shift'],step)+
+   '<strong>'+icon('rotate')+'回転矢印をドラッグ<small>始点固定</small></strong>'+
+   row(['Shift'],'15°刻みで回転')+'</div>';
+ }
+ function surveyOptions(type,items){
+  const lines=type==='line';
+  const buttons=['boundary',lines?'road':'building','adjacent'].map(key=>{
+   const preset=surveyStyles[key];
+   const active=items.every(s=>s.color===preset.color&&s.weight===preset.weight&&s.dash===preset.dash&&
+    (lines||(s.hatch||'none')===(preset.hatch||'none')));
+   return '<button type="button" data-survey="'+key+'" aria-pressed="'+active+'"'+(key==='boundary'?' data-action="boundary" title="境界線の赤にする"':'')+
+    '><i aria-hidden="true" style="color:'+preset.color+'"></i>'+preset.title+'</button>';
+  });
+  return '<div class="survey-options" role="group" aria-label="図形の用途">'+buttons.join('')+'</div>';
+ }
+ function noteOptions(s,type){
+  const kind=CAD.noteKind(s),symbol=type==='symbol',basin=CAD.isBasin(s.def||s);
+  const label=kind==='road'?'道路幅員・注記':kind==='cb'?'CB塀の高さ・注記':'線に沿う注記';
+  const hint=kind==='road'?'4000 → 道路 幅員4000':kind==='cb'?'1490 → CB 高1490':basin?'例　170φ 深680':'文字または音声コメント';
+  let html='';
+  if(symbol){
+   const queued=A.queuedText;
+   const before=s===A.part&&!A.lastSymbol;
+   const caption=before?'アイコンを置いてから、文字の位置をクリックします。':'入力後に Enter を押し、文字の位置をクリックします。';
+   html+=str('comment','文字を入力',queued?.key==='comment'?queued.value:'',hint)+
+    '<p class="muted">'+caption+'</p>'+number('commentSize','文字 (mm)',CAD.commentSize(s),0.1,200);
+   if(kind==='meter')html+=str('label','口径',queued?.key==='label'?queued.value:s.label,'例　13mm');
+   if(s.type==='symbol'&&(s.comment||s.label)){
+    html+=btn('detach',s.comment?'注記を通常の文字にする':kind==='meter'?'口径を通常の文字にする':'ラベルを通常の文字にする','text');
+   }
+  }else html+=str('comment',label,s.comment,hint);
+  if(s.comment||s.label){
+   html+=symbol?select('noteSide','注記位置',{right:'右',left:'左',top:'上',bottom:'下'},CAD.noteSide(s)):
+    select('noteSide','注記位置',{top:'線の上側',bottom:'線の下側'},s.noteSide||'top');
+   html+=number('noteGap','追加間隔 (mm)',s.noteGap,0,1000);
+   if(!symbol&&s.comment)html+=number('commentSize','コメント (mm)',CAD.commentSize(s),0.1,200);
+  }
+  return html;
+ }
+ function lineOptions(arrow){
+  const options=[['none','なし'],['end','先端'],['start','始点'],['both','両端']];
+  const head='M17 2 L25 6 L17 10 Z';
+  const buttons=options.map(([value,label])=>{
+   const start=value==='start'||value==='both',end=value==='end'||value==='both';
+   const picture='<svg viewBox="0 0 26 12" aria-hidden="true"><path d="M2 6H24" stroke="currentColor" stroke-width="1.5"/>'+
+    (start?'<path d="'+head+'" transform="translate(26 0) scale(-1 1)"/>':'')+(end?'<path d="'+head+'"/>':'')+'</svg>';
+   return '<button data-set="arrow" data-value="'+value+'" aria-pressed="'+(value===arrow)+'" class="'+(value===arrow?'active':'')+'">'+picture+label+'</button>';
+  }).join('');
+  return '<div class="line-options"><div class="row"><span>矢印</span></div>'+
+   '<div class="segment arrow-options" role="group" aria-label="矢印の位置">'+buttons+'</div></div>';
+ }
+ A.syncLineFields=function(s){
+  const band=s.type==='band',key=band?'pathLength':'length';
+  $('fields').querySelector('[data-key="'+key+'"]').value=displayLength(s);
+  this.syncPartControls();
+ };
+ function settings(){
+  const p=A.doc.paper,t=A.doc.trace;
+  return group('用紙サイズ',segment('size',[['A4','A4'],['A3','A3']],p.size)+segment('orientation',[['landscape','横','landscape'],['portrait','縦','portrait']],p.orientation)+
+   select('scale','縮尺',Object.fromEntries(scaleList.map(n=>[n,'1 / '+n])),p.scale)+btn('frame','用紙枠を移動','hand'))+
+   group('',check('grid','グリッド表示',A.grid,true)+number('step','間隔 (mm)',A.step,1))+
+   group('',check('snap','スナップ',A.snap,true)+'<div class="checks">'+Object.entries(captions).map(([k,txt])=>check('snap-'+k,txt,A.targets[k])).join('')+'</div>')+
+   group('下図',btn('image',t?'画像を差し替え':'画像を読み込む','image')+(t?
+    check('trace-visible','下図を表示',t.visible)+check('trace-output','出力に含める',t.output)+
+    number('trace-opacity','不透明度 (%)',t.opacity*100,0,100)+number('trace-w','幅 (mm)',t.w,1)+
+    number('trace-x','位置 X',t.x)+number('trace-y','位置 Y',t.y)+btn('removeImage','下図を削除','trash'):''));
+ }
+ function attributes(s,type,placed){
+  let html='';
+  const part=type==='symbol'||(type==='band'&&(placed||A.part));
+  if(['line','rect','polygon'].includes(type))html+=surveyOptions(type,[s]);
+  if(['symbol','line','band'].includes(type))html+=noteOptions(s,type);
+  if(part)html+=A.partControls(s,number('angle','回転角度 (°)',rotationAngle(s)));
+  if(type==='line')html+=lineOptions(s.arrow||'none');
+  if(type==='symbol'){
+   html+='<div class="two part-dimensions">'+number('width','幅 (mm)',s.width,0.01)+number('height','長さ (mm)',s.height,0.01)+'</div>';
+   if(lockRatio(s))html+='<p class="muted">幅と長さは同じ比率で変わります。</p>';
+   if(CAD.noteKind(s)!=='meter')html+=str('label','ラベル',A.queuedText?.key==='label'?A.queuedText.value:s.label,'小さな文字を別に配置');
+  }
+  if(type==='band'){
+   if(placed)html+=number('pathLength','全長 (mm)',displayLength(s),0.01)+dragGuide();
+   else if(part)html+=field('nextLength','区間長 (mm)','<input KEY type="number" min="0.01" max="1000000000" step="any" placeholder="自動" value="'+esc(s.nextLength||'')+'">');
+   html+=number('width','幅 (mm)',s.width,0.01)+number('joint','目地 (mm)',s.joint,0)+
+    '<p class="muted">目地の間隔を 0 にすると二本線のみになります。</p>';
+  }
+  if(type==='dim')html+=select('unit','表示単位',units,s.unit)+(placed?str('text','表示文字（空欄で自動）',s.text):'');
+  if(type==='circle'&&placed)html+=number('radius','半径 (mm)',s.radius,0.01);
+  if(['circle','polygon','rect'].includes(type)){
+   html+=select('hatch','ハッチング',{none:'なし',fine:'細かい斜線（建物）',diagonal:'斜線',cross:'クロス斜線'},s.hatch)+
+    check('filled','塗りつぶし',!!s.fill&&s.fill!=='none')+
+    (s.fill&&s.fill!=='none'?field('fill','塗りの色','<input KEY type="color" value="'+esc(s.fill)+'">'):'');
+  }
+  if(placed&&['text','leader'].includes(type))html+=str('text','内容',s.text);
+  if(type==='symbol')html+=number('size',CAD.noteKind(s)==='meter'?'口径文字 (mm)':'ラベル (mm)',s.size||2.4,0.1,100);
+  if(['dim','text','leader'].includes(type))html+=number('size','文字 (mm)',s.size||2.4,0.1,100);
+  if(placed&&type==='line'){
+   html+=number('length','長さ (mm)',displayLength(s),0.01)+
+    A.turnControls(number('angle','回転角度 (°)',rotationAngle(s)))+dragGuide();
+  }
+  if(placed&&s.rectangle)html+=number('rectW','幅 (mm)',distance(s.pts[0],s.pts[1]),0.01)+number('rectH','高さ (mm)',distance(s.pts[0],s.pts[3]),0.01);
+  if(!part&&((placed&&type!=='circle'&&type!=='line')||type==='text'))html+=number('angle','角度 (°)',rotationAngle(s));
+  if(placed&&s.p)html+=number('x','位置 X',s.p.x)+number('y','位置 Y',s.p.y);
+  return html;
+ }
+ function lockRatio(s){
+  const d=s.def||s;
+  return ['sewage','hydrant','road','pin','valve','unknown'].includes(d.kind)||d.shapes?.some(item=>item.type==='circle'||item.type==='band');
+ }
+ A.properties=function(){
+  const selected=this.selected(),single=selected.length===1?selected[0]:null;
+  const isDrawing=!selected.length&&!['select','pan','paper','base'].includes(this.tool);
+  const source=single||this.part||this.pen||this.style,kind=single?.type||this.tool;
+  const title=selected.length?'プロパティ':isDrawing?'作図設定':'図面設定';
+  $('panelName').innerHTML=icon(selected.length?'settings':'page')+title;
+  $('settings').hidden=!selected.length&&!isDrawing;
+  let html='';
+  if(selected.length){
+   const name=single?(single.def?.name||single.partName||toolsList[kind]?.[0]):selected.length+' 件を選択';
+   let controls=single?attributes(source,kind,true):number('relative','回転 (°)',0);
+   if(!single&&selected.every(s=>s.type==='line')){
+    const arrows=new Set(selected.map(s=>s.arrow||'none'));
+    controls=surveyOptions('line',selected)+lineOptions(arrows.size===1?[...arrows][0]:null)+controls;
+   }
+   if(!single&&selected.every(s=>s.type==='polygon'))controls=surveyOptions('polygon',selected)+controls;
+   html=group(esc(name),controls);
+   if(kind==='line'||kind==='band')html+=group('',btn('along','線に沿って文字','text'));
+   if(kind==='band')html+=group('',btn('explode','分解','layers'));
+   if(kind==='symbol')html+=group('',btn('leader','引出し文字を追加','leader')+btn('explode','分解','layers'));
+   html+=group('編集',pair(btn('rotate','90°','rotate'),btn('duplicate','複製','copy'))+btn('delete','削除','trash'));
+  }else if(isDrawing){
+   html=group(esc(this.part?.name||toolsList[kind]?.[0]),attributes(source,kind,false)+
+    '<p class="muted">'+esc(this.hint())+'</p>'+btn('finish','選択に戻る','select'))+
+    group('作図補助',check('snap','スナップ',this.snap,true)+check('ortho','直交',this.ortho,true)+check('grid','グリッド表示',this.grid,true));
+  }else html=settings();
+  const fields=$('fields'),pos=fields.scrollTop;fields.innerHTML=html;
+  const viewKey=title+'-'+(single?.id||this.part?.id||kind);
+  fields.scrollTop=fields.dataset.title===viewKey?pos:0;fields.dataset.title=viewKey;
+  this.syncPartControls();
+ };
+ function paperChange(key,value){
+  A.edit(()=>{
+   const c=center(A.paper());A.doc.paper[key]=value;
+   if(key==='scale')for(const s of A.doc.shapes)if(s.scaleLabel)s.text='縮尺　1 / '+value;
+   const p=A.paper();A.doc.paper.x=c.x-p.w/2;A.doc.paper.y=c.y-p.h/2;
+  });A.fit(true);
+ }
+ $('fields').onchange=e=>{
+  const el=e.target,key=el.dataset.key;if(!key)return;
+  if(key==='nextLength'&&el.value===''&&!el.validity.badInput){delete A.part.nextLength;A.refresh();return}
+  let v=el.type==='checkbox'?el.checked:el.type==='number'?el.valueAsNumber:el.value;
+  if(!el.validity.valid||(el.type==='number'&&!Number.isFinite(v))){A.toast('入力できる範囲を確認してください。');A.properties();return}
+  if(key==='scale'){paperChange(key,Number(v));return}
+  if(['grid','step','snap','ortho'].includes(key)){A[key]=v;A.marker=null;A.refresh();return}
+  if(key.startsWith('snap-')){A.targets[key.slice(5)]=v;A.refresh();return}
+  if(key.startsWith('trace-')){
+   const t=A.doc.trace,k=key.slice(6);A.edit(()=>{if(k==='w')t.h*=v/t.w;t[k]=k==='opacity'?v/100:v});return;
+  }
+  const s=A.selected()[0]||A.part||A.pen||A.style;
+  if((key==='label'||key==='comment')&&(s.type==='symbol'||A.tool==='symbol')){
+   const value=CAD.formatSurveyNote(v.trim(),CAD.noteKind(s));
+   if(value){
+    const diameter=CAD.noteKind(s)==='meter'&&/^\d+(?:\.\d+)?mm$/.test(value);
+    A.placeSymbolText(s,value,diameter?'label':key);
+    return;
+   }
+   if(A.queuedText?.key===key){A.queuedText=null;A.refresh();return}
+   if(key==='comment'){A.refresh();return}
+  }
+  if(key==='relative'){A.rotate(v);return}
+  if(key==='angle'&&A.sel.size){A.rotate(v-rotationAngle(s),s.pts?.[0]||s.p);return}
+  const apply=()=>{
+   if(key==='angle'&&s.kind==='band')s.fixedAngle=true;
+   if(key==='length')s.pts[1]=polar(s.pts[0],v,rotationAngle(s));
+   else if(key==='pathLength'){
+    const a=s.pts[0],ratio=v/pathLength(s);
+    if(Number.isFinite(ratio))s.pts=s.pts.map(p=>pt(a.x+(p.x-a.x)*ratio,a.y+(p.y-a.y)*ratio));
+   }
+   else if(key==='rectW'||key==='rectH'){
+    const [a,b,c,d]=s.pts,end=key==='rectW'?b:d,delta=polar(a,v,angleOf(a,end));
+    c.x+=delta.x-end.x;c.y+=delta.y-end.y;Object.assign(end,delta);
+   }
+   else if((key==='width'||key==='height')&&lockRatio(s)){
+    const other=key==='width'?'height':'width';s[other]*=v/s[key];s[key]=v;
+   }
+   else if(key==='text'){s.text=v;delete s.scaleLabel}
+   else if(key==='comment')s.comment=CAD.formatSurveyNote(v.trim(),CAD.noteKind(s));
+   else if(key==='x'||key==='y'){
+    const delta=v-s.p[key];A.related().forEach(o=>CAD.move(o,key==='x'?delta:0,key==='y'?delta:0));
+   }
+   else if(key==='filled')s.fill=v?'#e4eeef':'none';
+   else s[key]=v;
+  };
+  if(A.sel.size)A.edit(apply);else{apply();A.refresh()}
+ };
+ $('fields').onclick=e=>{
+  const b=e.target.closest('button');if(!b)return;
+  if(b.dataset.survey){
+   const apply=s=>setSurveyStyle(s,s.type||A.tool,b.dataset.survey);
+   if(A.sel.size)A.edit(()=>A.selected().forEach(apply));
+   else{apply(A.pen);A.refresh()}
+   $('drawing').focus({preventScroll:true});return;
+  }
+  if(b.dataset.set==='arrow'){
+   const key='arrow',value=b.dataset.value;
+   if(A.sel.size){
+    const lines=A.selected().filter(s=>s.type==='line'&&(s[key]??'none')!==value);
+    if(lines.length)A.edit(()=>lines.forEach(s=>s[key]=value));
+   }else{A.style[key]=value;A.pen[key]=value;A.refresh()}
+   $('drawing').focus({preventScroll:true});return;
+  }
+  if(b.dataset.set){paperChange(b.dataset.set,b.dataset.value);return}
+  const s=A.selected()[0];
+  switch(b.dataset.action){
+   case 'frame':A.choose(A.tool==='paper'?'select':'paper');break;
+   case 'finish':A.choose('select');break;
+   case 'image':$('imageFile').click();break;
+   case 'removeImage':A.edit(()=>A.doc.trace=null);break;
+   case 'delete':A.remove();break;
+   case 'duplicate':A.duplicate();break;
+   case 'rotate':A.rotate(90);break;
+   case 'detach':{
+    const note=CAD.symbolNotes(s,A.paper().scale).at(-1);
+    if(note)A.edit(()=>A.detachNote(s,note));
+    break;
+   }
+   case 'explode':A.edit(()=>{
+    const primitives=s.type==='band'?CAD.bandLines(s).flatMap(path=>path.slice(1).map((p,i)=>({
+     type:'line',pts:[path[i],p],color:s.color,weight:s.weight,dash:s.dash
+    }))):CAD.explode(s,A.paper().scale);
+    if(s.type==='band'&&s.comment)primitives.push(CAD.pathComment(s,A.paper().scale));
+    const list=primitives.map(c=>({...c,id:uid()}));
+    A.doc.shapes.splice(A.doc.shapes.indexOf(s),1,...list);
+    A.doc.shapes.forEach(o=>{if(o.parent===s.id)delete o.parent});
+    A.sel=new Set(list.map(c=>c.id));
+   });break;
+   case 'leader':A.choose('leader');A.startLeader(s);break;
+   case 'along':A.editComment(s,'線に沿って文字');break;
+  }
+ };
+})();
+
+</script>
+<script>
+'use strict';
+(()=>{
+ const svg=$('drawing'),stage=$('stage');
+ const attrs=(el,obj)=>Object.entries(obj).forEach(([k,v])=>el.setAttribute(k,v));
+ const rect=(el,b)=>attrs(el,{x:b.x,y:b.y,width:b.w,height:b.h});
+ A.screen=function(e){const r=svg.getBoundingClientRect();return pt(e.clientX-r.x,e.clientY-r.y)};
+ A.world=function(p){const {x,y,k}=this.view;return pt((p.x-x)/k,(p.y-y)/k)};
+ A.fit=function(pageOnly){
+  this.fitMode=pageOnly?'paper':'all';
+  const b=pageOnly||!this.doc.shapes.length?this.paper():union([this.paper(),this.bounds(this.doc.shapes)]);
+  const w=stage.clientWidth,h=stage.clientHeight;
+  const k=Math.max(1e-8,Math.min((w-56)/b.w,(h-100)/b.h));
+  this.view={k,x:w/2-(b.x+b.w/2)*k,y:(h-28)/2-(b.y+b.h/2)*k};
+  this.paintView();
+ };
+ A.zoom=function(factor,anchor=pt(stage.clientWidth/2,stage.clientHeight/2)){
+  this.fitMode=null;
+  const c=this.world(anchor),k=clamp(this.view.k*factor,1e-7,25);
+  this.view={x:anchor.x-c.x*k,y:anchor.y-c.y*k,k};this.paintView();
+ };
+ A.paintView=function(){
+  const {x,y,k}=this.view,p=this.paper(),t=this.doc.trace;
+  $('world').setAttribute('transform','translate('+x+' '+y+') scale('+k+')');
+  rect($('paper'),p);
+  if(t?.visible){
+   const el=$('trace');rect(el,t);el.style.display='';
+   if(el.getAttribute('href')!==t.url)el.setAttribute('href',t.url);
+   el.setAttribute('opacity',t.opacity);
+  }else{$('trace').style.display='none';$('trace').removeAttribute('href')}
+  let step=this.step;
+  while(step*k<8)step*=2;
+  const grid='<pattern id="dots" patternUnits="userSpaceOnUse" width="'+step+'" height="'+step+'"><circle cx="'+(step/2)+'" cy="'+(step/2)+'" r="'+(.73/k)+'" fill="#9bafb5" opacity=".5"/></pattern>';
+  $('defs').innerHTML=CAD.patterns(p.scale)+grid;
+  $('defs').querySelector('#dots').setAttribute('patternTransform','translate('+(-step/2)+' '+(-step/2)+')');
+  $('grid').setAttribute('visibility',this.grid?'visible':'hidden');
+  rect($('grid'),{x:-x/k,y:-y/k,w:stage.clientWidth/k,h:stage.clientHeight/k});
+  const handle=$('paperHandle');handle.style.left=x+p.x*k+'px';handle.style.top=y+p.y*k+'px';
+  handle.querySelector('span').textContent=this.doc.paper.size+' '+(p.w>p.h?'横':'縦')+'　1 / '+p.scale;
+  $('zoom').textContent=round(k*p.scale*25.4/96*100,1)+'%';this.overlay();
+ };
+ A.paintShapes=function(){
+  const scale=this.doc.paper.scale;
+  $('art').innerHTML=this.doc.shapes.map((s,i)=>'<g data-shape="'+i+'">'+CAD.render(s,scale)+'</g>').join('');
+  this.cache=null;
+ };
+ A.refresh=function(){
+  this.toolbar();this.properties();this.paintShapes();this.paintView();
+ };
+ A.hint=function(){
+  const started=!!this.draft.length;
+  switch(this.tool){
+   case 'select':{
+    const type=this.sel.size===1&&this.selected()[0]?.type;
+    if(type==='symbol')return '丸いつまみで回転・拡大縮小　Shift を押しながら回転で15°刻み';
+    if(type==='line'||type==='band')return '回転矢印で角度調整（Shift で15°刻み）　両端の丸で伸縮　中央で移動';
+    return 'クリックで選択　Shift で追加　ドラッグで移動・範囲選択';
+   }
+   case 'base':return '部品の基準点をクリック　Esc で中止';
+   case 'pan':return 'ドラッグで画面を移動　Esc で選択に戻る';
+   case 'paper':return 'ドラッグで用紙枠を移動　Esc で終了';
+   case 'symbol':return this.queuedText?'まずアイコンをクリックで配置　次に文字の位置を指定　Esc で中止':'クリックで連続配置　R で90°回転　Esc で終了';
+   case 'dim':return ['寸法の始点をクリック','終点をクリック','引き出す位置をクリック'][this.draft.length];
+   case 'text':return this.pendingText?'文字を置く位置をクリック　配置後は文字だけドラッグできます　Esc で中止':'文字の中心位置をクリックして入力';
+   case 'leader':return started?'注記を置く位置をクリック':'部品または引出し線の始点をクリック';
+   case 'circle':return started?'円周をクリック、または半径を入力して Enter':'円の中心をクリック';
+   case 'rect':return started?'対角の点をクリック、または幅,高さ → Enter':'四角の始点をクリック';
+   case 'polygon':return '頂点をクリック　ダブルクリックまたは Enter で閉じる';
+   default:return started?'次の点、または長さ,角度 → Enter　右クリックで終了':'始点をクリック　Shift で45°刻み';
+  }
+ };
+ // Handle positions are world coordinates; the minimum offsets and hit sizes are screen pixels.
+ A.endpoints=function(){
+  if(this.tool!=='select'||this.sel.size!==1)return null;
+  const s=this.selected()[0];
+  if(!['line','band'].includes(s?.type)||s.pts.length<2)return null;
+  const a=s.pts[0],b=s.pts.at(-1),span=distance(a,b);
+  // Keep both handles reachable and leave room to move even a very short line.
+  const extra=Math.max(0,13/this.view.k-span/2);
+  const dx=span?(b.x-a.x)/span:1,dy=span?(b.y-a.y)/span:0;
+  // Leave arrow tips visible between the stroke and the length grips.
+  const gap=side=>Math.max(extra,CAD.hasArrow(s,side)?12/this.view.k:0);
+  const first=gap('start'),last=gap('end');
+  return [{s,index:0,p:pt(a.x-first*dx,a.y-first*dy)},
+          {s,index:s.pts.length-1,p:pt(b.x+last*dx,b.y+last*dy)}];
+ };
+ A.endpointAt=function(p,ends=this.endpoints()){
+  return p&&ends?.find(end=>distance(p,end.p)*this.view.k<=9);
+ };
+ A.lineTurnHandle=function(ends=this.endpoints()){
+  if(!ends)return null;
+  const [start,end]=ends,{x,y,k}=this.view,axis=angleOf(start.p,end.p);
+  const offset=angle=>polar(end.p,32/k,axis+angle);
+  // Keep the grip on the same side throughout a drag. Near an edge, offer it beside the line.
+  if(this.drag?.kind==='rotate')return offset(this.drag.gripOffset);
+  for(const angle of [0,-90,90,-125,125]){
+   const p=offset(angle),px=p.x*k+x,py=p.y*k+y;
+   if(px>=13&&py>=13&&px<=stage.clientWidth-13&&py<=stage.clientHeight-13)return p;
+  }
+  return offset(0);
+ };
+ A.lineTurnAt=function(p,handle=this.lineTurnHandle()){
+  return handle&&p&&distance(p,handle)*this.view.k<=12;
+ };
+ A.symbolHandles=function(){
+  if(this.tool!=='select'||this.sel.size!==1)return null;
+  const s=this.selected()[0];if(s?.type!=='symbol')return null;
+  const k=this.view.k,p=s.p,a=(Number(s.angle)||0)*Math.PI/180;
+  const rotate=(x,y)=>pt(p.x+x*Math.cos(a)-y*Math.sin(a),p.y+x*Math.sin(a)+y*Math.cos(a));
+  const halfW=Math.max(Number(s.width)*k/2,20)/k;
+  const halfH=Math.max(Number(s.height)*k/2,20)/k;
+  const b=CAD.bounds(s,this.doc.paper.scale),margin=14/k;
+  const outside=q=>{
+   const dx=q.x-p.x,dy=q.y-p.y;
+   const tx=dx>0?(b.x+b.w+margin-p.x)/dx:dx<0?(b.x-margin-p.x)/dx:Infinity;
+   const ty=dy>0?(b.y+b.h+margin-p.y)/dy:dy<0?(b.y-margin-p.y)/dy:Infinity;
+   const exit=Math.min(tx>0?tx:Infinity,ty>0?ty:Infinity);
+   const factor=Number.isFinite(exit)?Math.max(1,exit):1;
+   return pt(p.x+dx*factor,p.y+dy*factor);
+  };
+  return {rotate:outside(rotate(0,-halfH-18/k)),size:outside(rotate(halfW+12/k,halfH+12/k))};
+ };
+ A.symbolHandleAt=function(p,handles=this.symbolHandles()){
+  if(!handles||!p)return null;
+  for(const kind of ['rotate','size'])if(distance(p,handles[kind])*this.view.k<=10)return kind;
+  return null;
+ };
+ A.overlay=function(){
+  const {k}=this.view,c=this.cursor,d=this.drag,scale=this.doc.paper.scale;
+  let out='';
+  const box=(b,color,pad=0,fill='none')=>'<rect x="'+(b.x-pad/k)+'" y="'+(b.y-pad/k)+'" width="'+(b.w+2*pad/k)+'" height="'+(b.h+2*pad/k)+'" fill="'+fill+'" stroke="'+color+'" stroke-width="'+1.4/k+'" stroke-dasharray="'+4/k+' '+2/k+'"/>';
+  const turnIcon='M 4 -3 A 5 5 0 1 0 5 2 M 5 -2 L 5 2 L 1 2';
+  const ends=this.endpoints(),turn=this.lineTurnHandle(ends);
+  if(ends){
+   const pts=ends[0].s.pts;
+   out+='<polyline points="'+pts.map(p=>p.x+','+p.y).join(' ')+'" fill="none" stroke="#078271" stroke-opacity=".20" stroke-width="'+8/k+'" stroke-linejoin="round"/>';
+   if(d?.kind!=='endpoint'){
+    const q=ends[1].p;
+    out+='<path d="M '+q.x+' '+q.y+' L '+turn.x+' '+turn.y+'" stroke="#078271" stroke-width="'+1.5/k+'" stroke-dasharray="'+3/k+' '+3/k+'"/>'+
+     '<g transform="translate('+turn.x+' '+turn.y+') scale('+1/k+')"><circle data-line-rotate="" r="11" fill="#078271" stroke="white" stroke-width="1.5"/>'+
+     '<path d="'+turnIcon+'" fill="none" stroke="white" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></g>';
+   }
+   for(const {p,index} of ends){
+    const end=pts[index],active=d?.kind==='endpoint'&&d.index===index;
+    if(distance(p,end)>.001)out+='<path d="M '+end.x+' '+end.y+' L '+p.x+' '+p.y+'" stroke="#078271" stroke-width="'+1.5/k+'" stroke-dasharray="'+3/k+' '+2/k+'"/>';
+    out+='<circle data-endpoint="'+index+'" cx="'+p.x+'" cy="'+p.y+'" r="'+5.5/k+'" stroke="#078271" stroke-width="'+2/k+'" fill="'+(active?'#078271':'white')+'"/>';
+   }
+   if(d?.kind==='rotate')out+='<circle cx="'+pts[0].x+'" cy="'+pts[0].y+'" r="'+2.5/k+'" fill="#078271"/>';
+   if((d?.kind==='endpoint'||d?.kind==='rotate')&&d.moved){
+    const rotating=d.kind==='rotate',anchor=rotating?turn:c;
+    const label=rotating?round(degrees(rotationAngle(d.s)),2)+'°':(pts.length>2?'区間 ':'')+round(distance(d.fixed,c))+' mm';
+    const w=label.length*7+18,px=anchor.x*k+this.view.x,py=anchor.y*k+this.view.y;
+    const x=(clamp(px+12,4,stage.clientWidth-w-4)-this.view.x)/k;
+    const y=(clamp(py<44?py+17:py-39,4,stage.clientHeight-27)-this.view.y)/k;
+    out+='<g transform="translate('+x+' '+y+') scale('+1/k+')"><rect width="'+w+'" height="23" rx="5" fill="#173b39"/><text x="'+w/2+'" y="16" text-anchor="middle" font-size="12" fill="white">'+label+'</text></g>';
+   }
+  }else if(this.sel.size){
+   const selected=this.selected();
+   if(selected.length)out+=box(this.bounds(selected),'#078271',4,'#0d917509');
+  }
+  const handles=this.symbolHandles();
+  if(handles){
+   const s=this.selected()[0],p=s.p;
+   const draw=(q,path)=>'<g transform="translate('+q.x+' '+q.y+') scale('+1/k+')"><circle r="9" fill="white" stroke="#078271" stroke-width="2"/><path d="'+path+'" fill="none" stroke="#078271" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></g>';
+   out+='<path d="M '+p.x+' '+p.y+' L '+handles.rotate.x+' '+handles.rotate.y+' M '+p.x+' '+p.y+' L '+handles.size.x+' '+handles.size.y+'" fill="none" stroke="#078271" stroke-width="'+1/k+'" stroke-dasharray="'+3/k+' '+3/k+'"/>';
+   out+=draw(handles.rotate,turnIcon);
+   out+=draw(handles.size,'M -4 4 L 4 -4 M -4 0 L -4 4 L 0 4 M 0 -4 L 4 -4 L 4 0');
+   if(d?.kind==='rotate'||d?.kind==='sizeSymbol'){
+    const active=handles[d.kind==='rotate'?'rotate':'size'];
+    const label=d.kind==='rotate'?round(degrees(s.angle),1)+'°':round(s.width,2)+' × '+round(s.height,2)+' mm';
+    out+='<g transform="translate('+active.x+' '+active.y+') scale('+1/k+')"><rect x="13" y="-29" rx="4" width="'+(label.length*7+12)+'" height="21" fill="#173b39"/><text x="19" y="-14" font-size="12" fill="white">'+label+'</text></g>';
+   }
+  }
+  if(d?.kind==='box'){
+   const forward=d.a.x<=d.b.x;out+=box(boxOf(d.a,d.b),forward?'#2474bf':'#138472',0,forward?'#2474bf14':'#13847214');
+  }
+  if(c&&(!d||d.kind==='endpoint')&&!$('dialog').open){
+   const preview=!d&&this.preview(c);
+   if(preview)out+='<g opacity="0.7">'+CAD.render(preview,scale)+'</g>';
+   if(this.marker){
+    const label={end:'端点',mid:'中点',intersection:'交点',base:'基準点',center:'中心',grid:'格子'}[this.marker];
+    out+='<g transform="translate('+c.x+' '+c.y+') scale('+1/k+')"><rect x="-5" y="-5" width="10" height="10" fill="#ffffff90" stroke="#e07829" stroke-width="2"/><text x="9" y="'+(d?5:-10)+'" font-size="12" fill="#9c5214">'+label+'</text></g>';
+   }
+  }
+  if(this.tool==='paper'||d?.kind==='paper')out+=box(this.paper(),'#0b8074');
+  $('overlay').innerHTML=out;
+  const over=this.symbolHandleAt(this.raw,handles);
+  if(d?.kind==='pan'||d?.kind==='rotate'||d?.kind==='endpoint')svg.style.cursor='grabbing';
+  else if(d?.kind==='sizeSymbol')svg.style.cursor='nwse-resize';
+  else if(this.tool==='pan'||this.space||over==='rotate'||this.lineTurnAt(this.raw,turn)||this.endpointAt(this.raw,ends))svg.style.cursor='grab';
+  else if(over==='size')svg.style.cursor='nwse-resize';
+  else svg.style.cursor=this.tool==='paper'?'move':this.tool==='select'?'default':'crosshair';
+  $('activeTool').textContent=this.part?.name||toolsList[this.tool]?.[0]||({pan:'画面移動',paper:'用紙移動',base:'基準点'})[this.tool];
+  $('hint').textContent=this.hint();
+  if(c)$('xy').textContent='X '+round(c.x,1)+'　Y '+round(c.y,1)+' mm';
+  const [start,end]=d?.kind==='endpoint'?(d.index?[d.fixed,c]:[c,d.fixed]):[this.draft.at(-1),c];
+  $('measure').textContent=(this.number?'入力 '+this.number+'　':'')+(start&&end?round(distance(start,end))+' mm　'+round(angleOf(start,end),1)+'°':'');
+  if(ends&&d?.kind==='rotate')$('measure').textContent=round(degrees(rotationAngle(d.s)),2)+'°';
+ };
+ const within=(p,b,r=0)=>p.x>=b.x-r&&p.y>=b.y-r&&p.x<=b.x+b.w+r&&p.y<=b.y+b.h+r;
+ function segDistance(point,[a,b]){
+  const dx=b.x-a.x,dy=b.y-a.y,t=clamp(((point.x-a.x)*dx+(point.y-a.y)*dy)/(dx*dx+dy*dy||1),0,1);
+  return distance(point,pt(a.x+dx*t,a.y+dy*t));
+ }
+ function cache(){
+  return A.cache??=A.doc.shapes.map(s=>({s,b:CAD.bounds(s,A.doc.paper.scale),...CAD.snapData(s,A.doc.paper.scale)}));
+ }
+ A.hit=function(p,event){
+  const near=5/this.view.k;
+  const direct=event?.target.closest?.('[data-shape]');
+  const target=direct&&this.doc.shapes[direct.dataset.shape];
+  // A visible text hit takes priority over a nearby icon's rectangular selection area.
+  if(target?.type==='text'||(target?.type==='symbol'&&event.target.closest('[data-note]')))return target;
+  const data=cache();
+  // Pick the part itself at the origin of an attached leader.
+  for(let i=data.length-1;i>=0;i--){
+   const {s,b}=data[i];
+   if(s.type==='symbol'&&within(p,b,near*0.3))return s;
+  }
+  for(let i=data.length-1;i>=0;i--){
+   const {s,b,segments}=data[i];
+   if(s===target)return s;
+   if(!within(p,b,near))continue;
+   if(s.type==='circle'&&Math.abs(distance(s.p,p)-s.radius)<near)return s;
+   if(segments.some(seg=>segDistance(p,seg)<=near))return s;
+  }
+  return target;
+ };
+ function intersect([a,b],[c,d]){
+  const dx=b.x-a.x,dy=b.y-a.y,ex=d.x-c.x,ey=d.y-c.y,den=dx*ey-dy*ex;
+  if(Math.abs(den)<1e-9)return;
+  const t=((c.x-a.x)*ey-(c.y-a.y)*ex)/den,u=((c.x-a.x)*dy-(c.y-a.y)*dx)/den;
+  if(t>=0&&t<=1&&u>=0&&u<=1)return pt(a.x+t*dx,a.y+t*dy);
+ }
+ function lineCircle([a,b],{p,radius},offer){
+  const dx=b.x-a.x,dy=b.y-a.y,x=a.x-p.x,y=a.y-p.y;
+  const den=dx*dx+dy*dy,t=-(x*dx+y*dy)/den,r=t*t-(x*x+y*y-radius*radius)/den;
+  if(r>=0)for(const u of [t+Math.sqrt(r),t-Math.sqrt(r)])if(u>=0&&u<=1)offer(pt(a.x+u*dx,a.y+u*dy),'intersection');
+ }
+ function circleCircle(a,b,offer){
+  const d=distance(a.p,b.p);
+  if(!d||d>a.radius+b.radius||d<Math.abs(a.radius-b.radius))return;
+  const u=(d*d+a.radius*a.radius-b.radius*b.radius)/(2*d),h=Math.sqrt(Math.max(0,a.radius*a.radius-u*u)),angle=angleOf(a.p,b.p),q=polar(a.p,u,angle);
+  for(const sign of [-1,1])offer(polar(q,h,angle+sign*90),'intersection');
+ }
+ A.snapPoint=function(p,shift,edit=null,axis=null){
+  this.marker=null;
+  if(!edit&&['select','pan','paper'].includes(this.tool))return p;
+  const prev=edit?.fixed||this.draft.at(-1),tol=9/this.view.k;
+  let best=tol,result=p;
+  function offer(q,kind){
+   if(edit&&distance(q,prev)<.01)return;
+   if(axis&&Math.abs((q.x-p.x)*axis.y-(q.y-p.y)*axis.x)>.001)return;
+   const d=distance(q,p);
+   if(d<best){best=d;result=pt(q.x,q.y);A.marker=kind}
+  }
+  if(this.snap){
+   const segments=[],circles=[];
+   for(const item of cache()){
+    if(item.s===edit?.s||!within(p,item.b,tol))continue;
+    for(const q of item.points)if(this.targets[q.kind])offer(q,q.kind);
+    if(!this.targets.intersection)continue;
+    if(item.s.type==='circle'&&Math.abs(distance(p,item.s.p)-item.s.radius)<tol)circles.push(item.s);
+    for(const seg of item.segments)if(segDistance(p,seg)<tol)segments.push(seg);
+   }
+   if(this.targets.end)for(const v of this.draft.slice(0,-1))offer(v,'end');
+   if(axis&&this.targets.intersection){
+    const along=t=>pt(p.x+t*axis.x,p.y+t*axis.y);
+    segments.push([along(-tol),along(tol)]);
+   }
+   for(let i=0;i<segments.length;i++){
+    for(let j=0;j<i;j++){const q=intersect(segments[i],segments[j]);if(q)offer(q,'intersection')}
+    for(const circle of circles)lineCircle(segments[i],circle,offer);
+   }
+   for(let i=0;i<circles.length;i++)for(let j=0;j<i;j++)circleCircle(circles[i],circles[j],offer);
+   if(!this.marker&&this.targets.grid){
+    const grid=x=>Math.round(x/this.step)*this.step;
+    if(edit)offer(pt(grid(p.x),grid(p.y)),'grid');
+    else{result=pt(grid(p.x),grid(p.y));this.marker='grid'}
+   }
+  }
+  if(!axis&&prev&&(this.ortho||shift)&&this.tool!=='rect'&&!(this.tool==='dim'&&this.draft.length===2)){
+   const step=this.ortho?90:45,angle=Math.round(angleOf(prev,result)/step)*step;
+   const len=distance(prev,result)*Math.cos((angle-angleOf(prev,result))*Math.PI/180),q=polar(prev,len,angle);
+   if(distance(q,result)>0.001)this.marker=null;
+   result=q;
+  }
+  return this.bandPoint(result);
+ };
+})();
+
+</script>
+<script>
+(function (root) {
+  'use strict';
+
+  // Returns line endpoints in the coordinates of the supplied, already cropped image.
+  // The detector deliberately favors long, continuous strokes over short sketch marks.
+  function detectPlanLines(imageData, options) {
+    options = options || {};
+    var width = imageData && imageData.width | 0;
+    var height = imageData && imageData.height | 0;
+    if (!width || !height || !imageData.data || imageData.data.length < width * height * 4) return [];
+
+    var sensitivity = Math.max(0, Math.min(100, options.sensitivity == null ? 55 : Number(options.sensitivity)));
+    var minLength = Math.max(24, options.minLength == null ? 65 : Number(options.minLength));
+    var blackOnly = !!options.blackOnly;
+    var pixels = width * height;
+    var gray = new Uint8Array(pixels);
+    var color = new Uint8Array(pixels);
+    var integral = new Float64Array((width + 1) * (height + 1));
+    var data = imageData.data;
+    var x, y, i, p, r, g, b, rowSum;
+    for (y = 0; y < height; y++) {
+      rowSum = 0;
+      for (x = 0; x < width; x++) {
+        i = y * width + x;
+        p = i * 4;
+        r = data[p]; g = data[p + 1]; b = data[p + 2];
+        gray[i] = (r * 77 + g * 150 + b * 29) >> 8;
+        color[i] = Math.max(r, g, b) - Math.min(r, g, b);
+        rowSum += gray[i];
+        integral[(y + 1) * (width + 1) + x + 1] = integral[y * (width + 1) + x + 1] + rowSum;
+      }
+    }
+
+    // A small background window removes smooth illumination and paper shadows while
+    // retaining narrow pencil lines. Weak lines still contribute to Hough voting.
+    var dark = new Uint8Array(pixels);
+    var pointsX = [], pointsY = [], pointsW = [];
+    var threshold = 5.5 - sensitivity * 0.047;
+    var radius = 5;
+    var stride = width + 1;
+    for (y = radius; y < height - radius; y++) {
+      var top = (y - radius) * stride;
+      var bottom = (y + radius + 1) * stride;
+      for (x = radius; x < width - radius; x++) {
+        i = y * width + x;
+        var x0 = x - radius, x1 = x + radius + 1;
+        var mean = (integral[bottom + x1] - integral[top + x1] - integral[bottom + x0] + integral[top + x0]) / ((radius * 2 + 1) * (radius * 2 + 1));
+        var contrast = mean - gray[i];
+        // The paper itself may be warm. Reject chroma relative to nearby paper,
+        // rather than requiring neutral RGB values.
+        var colored = color[i] > 23 && color[i] > (255 - gray[i]) * 0.16;
+        if (blackOnly && colored) continue;
+        if (contrast < threshold) continue;
+        var strength = Math.min(24, contrast) * (colored ? 0.35 : 1);
+        dark[i] = Math.min(255, Math.round(strength * 10));
+        pointsX.push(x); pointsY.push(y); pointsW.push(Math.max(1, Math.round(strength)));
+      }
+    }
+    if (pointsX.length < minLength) return [];
+
+    var angleCount = 180;
+    var rhoMax = Math.ceil(Math.hypot(width, height));
+    var rhoCount = rhoMax * 2 + 1;
+    var acc = new Uint32Array(angleCount * rhoCount);
+    var cos = new Float64Array(angleCount), sin = new Float64Array(angleCount);
+    for (i = 0; i < angleCount; i++) {
+      var a = i * Math.PI / angleCount;
+      cos[i] = Math.cos(a); sin[i] = Math.sin(a);
+    }
+    for (p = 0; p < pointsX.length; p++) {
+      x = pointsX[p]; y = pointsY[p];
+      var w = pointsW[p];
+      for (i = 0; i < angleCount; i++) {
+        var rho = Math.round(x * cos[i] + y * sin[i]) + rhoMax;
+        acc[i * rhoCount + rho] += w;
+      }
+    }
+
+    var peaks = [];
+    var voteFloor = minLength * Math.max(2.4, 3.6 - sensitivity * 0.018);
+    for (i = 0; i < angleCount; i++) {
+      var row = i * rhoCount;
+      for (var j = 0; j < rhoCount; j++) {
+        var vote = acc[row + j];
+        if (vote < voteFloor) continue;
+        // Local maxima at neighboring distances and angles. Adjacent angle bins
+        // may represent the same physical stroke; final overlap suppression handles them.
+        if (j > 0 && acc[row + j - 1] > vote) continue;
+        if (j + 1 < rhoCount && acc[row + j + 1] > vote) continue;
+        peaks.push({ angle: i, rho: j - rhoMax, vote: vote });
+      }
+    }
+    peaks.sort(function (a, b) { return b.vote - a.vote; });
+    if (peaks.length > 450) peaks.length = 450;
+
+    var lines = [];
+    var supportThreshold = Math.max(15, Math.round(threshold * 10));
+    var gapLimit = Math.max(10, Math.min(24, minLength * 0.18));
+    for (var k = 0; k < peaks.length; k++) {
+      var peak = peaks[k];
+      var nx = cos[peak.angle], ny = sin[peak.angle];
+      var tx = -ny, ty = nx;
+      var baseX = peak.rho * nx, baseY = peak.rho * ny;
+      // Project the image corners onto the line direction.
+      var c0 = 0, c1 = (width - 1) * tx, c2 = (height - 1) * ty, c3 = c1 + c2;
+      var start = Math.floor(Math.min(c0, c1, c2, c3)) - 1;
+      var end = Math.ceil(Math.max(c0, c1, c2, c3)) + 1;
+      var runStart = null, lastHit = null, hits = 0, weight = 0;
+      var segments = [];
+      for (var t = start; t <= end; t++) {
+        var px = baseX + t * tx, py = baseY + t * ty;
+        var hit = 0;
+        // 3-pixel perpendicular corridor tolerates JPEG blur and Hough binning.
+        for (var off = -2; off <= 2; off++) {
+          var sx = Math.round(px + off * nx), sy = Math.round(py + off * ny);
+          if (sx >= 0 && sx < width && sy >= 0 && sy < height) {
+            var v = dark[sy * width + sx];
+            if (v > hit) hit = v;
+          }
+        }
+        if (hit >= supportThreshold) {
+          if (runStart === null) runStart = t;
+          if (lastHit !== null && t - lastHit > gapLimit) {
+            segments.push({ start: runStart, end: lastHit, hits: hits, weight: weight });
+            runStart = t; hits = 0; weight = 0;
+          }
+          lastHit = t; hits++; weight += hit;
+        } else if (runStart !== null && lastHit !== null && t - lastHit > gapLimit) {
+          segments.push({ start: runStart, end: lastHit, hits: hits, weight: weight });
+          runStart = null; lastHit = null; hits = 0; weight = 0;
+        }
+      }
+      if (runStart !== null) segments.push({ start: runStart, end: lastHit, hits: hits, weight: weight });
+      for (var s = 0; s < segments.length; s++) {
+        var seg = segments[s];
+        var length = seg.end - seg.start;
+        if (length < minLength || seg.hits / (length + 1) < 0.56) continue;
+        var ax = baseX + seg.start * tx, ay = baseY + seg.start * ty;
+        var bx = baseX + seg.end * tx, by = baseY + seg.end * ty;
+        if (ax < 0 || ax >= width || ay < 0 || ay >= height || bx < 0 || bx >= width || by < 0 || by >= height) continue;
+        // A true ink stroke is darker than the paper on *both* sides. A shadow
+        // boundary or a row of unrelated letters is usually dark on only one.
+        // Try a few fixed shifts to compensate for 1-degree Hough quantization.
+        var bestFraction = 0, bestShift = 0;
+        for (var shift = -3; shift <= 3; shift++) {
+          var ridgeHits = 0, samples = 0;
+          for (t = seg.start; t <= seg.end; t += 2) {
+            px = baseX + t * tx + shift * nx;
+            py = baseY + t * ty + shift * ny;
+            var mx = Math.round(px), my = Math.round(py);
+            var cx0 = Math.round(px - nx), cy0 = Math.round(py - ny);
+            var cx1 = Math.round(px + nx), cy1 = Math.round(py + ny);
+            var lx = Math.round(px - 6 * nx), ly = Math.round(py - 6 * ny);
+            var rx = Math.round(px + 6 * nx), ry = Math.round(py + 6 * ny);
+            if (mx < 0 || mx >= width || my < 0 || my >= height ||
+                cx0 < 0 || cx0 >= width || cy0 < 0 || cy0 >= height ||
+                cx1 < 0 || cx1 >= width || cy1 < 0 || cy1 >= height ||
+                lx < 0 || lx >= width || ly < 0 || ly >= height ||
+                rx < 0 || rx >= width || ry < 0 || ry >= height) continue;
+            samples++;
+            var center = Math.min(gray[my * width + mx], gray[cy0 * width + cx0], gray[cy1 * width + cx1]);
+            if (Math.min(gray[ly * width + lx], gray[ry * width + rx]) - center > 3) ridgeHits++;
+          }
+          var fraction = samples ? ridgeHits / samples : 0;
+          if (fraction > bestFraction) { bestFraction = fraction; bestShift = shift; }
+        }
+        var needed = length < 110 ? 0.6 : 0.52;
+        if (bestFraction < needed) continue;
+        ax += bestShift * nx; ay += bestShift * ny;
+        bx += bestShift * nx; by += bestShift * ny;
+        var score = bestFraction * 100 + Math.min(length, 300) * 0.08;
+        lines.push({ x1: ax, y1: ay, x2: bx, y2: by, length: length, score: score, nx: nx, ny: ny });
+      }
+    }
+
+    // Keep the best supported representative of each stroke. This also removes
+    // double edges from dark pen marks and adjacent Hough angle bins.
+    lines.sort(function (a, b) { return b.length - a.length || b.score - a.score; });
+    var kept = [];
+    // Larger crops can contain more genuine long strokes. Keep a conservative
+    // limit so clusters of handwriting do not flood the editor.
+    var resultLimit = Math.min(60, Math.max(18, Math.round((width + height) / 75)));
+    for (i = 0; i < lines.length; i++) {
+      var line = lines[i];
+      var duplicate = false;
+      for (j = 0; j < kept.length; j++) {
+        var prior = kept[j];
+        var dot = Math.abs(line.nx * prior.nx + line.ny * prior.ny);
+        if (dot < 0.985) continue;
+        var midX = (line.x1 + line.x2) / 2;
+        var midY = (line.y1 + line.y2) / 2;
+        var midDist = Math.abs((midX - prior.x1) * prior.nx + (midY - prior.y1) * prior.ny);
+        if (midDist > 6) continue;
+        var ux = prior.x2 - prior.x1, uy = prior.y2 - prior.y1;
+        var ta = ((line.x1 - prior.x1) * ux + (line.y1 - prior.y1) * uy) / prior.length;
+        var tb = ((line.x2 - prior.x1) * ux + (line.y2 - prior.y1) * uy) / prior.length;
+        var overlap = Math.max(0, Math.min(prior.length, Math.max(ta, tb)) - Math.max(0, Math.min(ta, tb)));
+        if (overlap > Math.min(line.length, prior.length) * 0.5) { duplicate = true; break; }
+      }
+      if (!duplicate) kept.push(line);
+      if (kept.length >= resultLimit) break;
+    }
+    kept.sort(function (a, b) { return b.length - a.length; });
+    return kept.map(function (line) {
+      return [line.x1, line.y1, line.x2, line.y2].map(function (n) { return Math.round(n * 10) / 10; });
+    });
+  }
+
+  root.detectPlanLines = detectPlanLines;
+})(typeof window !== 'undefined' ? window : globalThis);
+
+</script><script>
+'use strict';
+(()=>{
+ const dlg=$('dialog');
+ // Scale only the imported group, preserving all its shared CAD endpoints.
+ const properties=A.properties;
+ A.properties=function(){
+  properties.call(this);
+  const [s]=this.selected();
+  if(this.sel.size!==1||!s?.importGroup||s.type!=='line')return;
+  const block=document.createElement('div');block.className='block';
+  block.innerHTML='<h3>手書き図の寸法合わせ</h3><button id="calibrate" class="outline">この線の実寸で全体を調整</button><p class="muted">同時に取り込んだ線だけを同じ比率で拡大・縮小します。</p>';
+  $('fields').prepend(block);
+  $('calibrate').onclick=()=>{
+   const lines=A.doc.shapes.filter(o=>o.type==='line'&&o.importGroup===s.importGroup);
+   const length=distance(...s.pts);
+   if(!length){A.toast('長さのある基準線を選んでください。');return}
+   A.modal('基準線の長さを指定','<p>選んだ線の実際の長さを入力します。取り込んだ '+lines.length+' 本をまとめて調整します。</p><label class="stack">実測した長さ（mm）<input autofocus required name="length" type="number" min="0.1" max="10000000" step="any" placeholder="例　12500"></label><p class="muted">手書きの比率や撮影によるゆがみは残ります。後から描き足した部品や寸法線は対象外です。</p>','実寸に合わせる',data=>{
+    const factor=Number(data.get('length'))/length;
+    const mid=center(A.bounds(lines));
+    A.edit(()=>{
+     for(const l of lines)l.pts=l.pts.map(p=>pt(mid.x+(p.x-mid.x)*factor,mid.y+(p.y-mid.y)*factor));
+     if(A.doc.shapes.length===lines.length)A.doc.name=A.doc.name.replace('（仮寸法）','');
+    });
+    A.fit(false);A.toast('取り込んだ線の大きさを調整しました。');
+   });
+  };
+ };
+ const file=document.createElement('input');file.id='scanPhoto';file.type='file';file.accept='image/jpeg,image/png,image/webp';file.hidden=true;document.body.append(file);
+ $('new').insertAdjacentHTML('beforebegin','<button id="extractSketch" title="手書き図の写真から直線を取り込む">'+icon('image')+'図形抽出</button>');
+ $('extractSketch').onclick=()=>file.click();
+ file.onchange=async()=>{
+  const f=file.files[0];file.value='';if(!f)return;
+  try{
+   const image=await createImageBitmap(f);
+   const ratio=Math.min(1,1600/Math.max(image.width,image.height));
+   const canvas=document.createElement('canvas');
+   canvas.width=Math.round(image.width*ratio);canvas.height=Math.round(image.height*ratio);
+   if(Math.min(canvas.width,canvas.height)<50){image.close();throw Error('画像サイズが小さすぎます。')}
+   const ctx=canvas.getContext('2d',{willReadFrequently:true});
+   ctx.fillStyle='white';ctx.fillRect(0,0,canvas.width,canvas.height);
+   ctx.drawImage(image,0,0,canvas.width,canvas.height);image.close();
+   openPreview(canvas,ctx,f.name.replace(/\.[^.]*$/,''));
+  }catch(error){A.toast('画像を開けません。JPEG、PNG、WebP の写真を選んでください。');console.error(error)}
+ };
+ const buttons=[['select','線を選ぶ'],['crop','範囲を囲む'],['add','線を足す'],['move','端点を直す']];
+ const instructions={
+  select:'線をクリックして残す・外すを切り替えます。紙の外まで拾うときは「範囲を囲む」を使います。',
+  crop:'抽出したい範囲の対角をドラッグします。範囲を変えると再抽出します。',
+  add:'始点と終点を順にクリックします。近い端点には自動で吸着します。',
+  move:'緑の点をドラッグします。同じ点につながる線も一緒に動きます。'
+ };
+ function markup(){
+  return '<div id="scan"><div class="s-main"><div class="s-tools">'+
+   buttons.map(([m,n])=>'<button type="button" data-scanmode="'+m+'">'+n+'</button>').join('')+
+   '<button type="button" id="scanUndo">元に戻す</button></div>'+
+   '<div class="s-canvas"><svg id="scanView" xmlns="http://www.w3.org/2000/svg" aria-label="写真と線のプレビュー" preserveAspectRatio="xMidYMid meet"><defs><clipPath id="scanClip" clipPathUnits="userSpaceOnUse"><rect id="scanArea"/></clipPath></defs><image id="scanSource" clip-path="url(#scanClip)"/><g id="scanLines"></g></svg><span id="scanBusy" hidden>抽出中…</span></div>'+
+   '<p id="scanInfo"></p></div><div class="s-panel">'+
+   '<div class="block"><div class="s-summary"><output id="scanCount">0 本</output><span class="s-legend"><i class="s-line"></i>残す<i class="s-line s-off"></i>外す</span></div>'+
+   '<div class="two"><button type="button" id="keepAll">すべて残す</button><button type="button" id="skipAll">すべて外す</button></div>'+
+   '<label class="check"><input type="checkbox" id="onlyLines">残す線だけで確認</label></div>'+
+   '<div class="block"><h3 class="s-title">線の検出</h3>'+
+   '<label class="row">短い線も拾う<input type="range" id="short" min="0" max="100" value="33"></label>'+
+   '<label class="row">薄い線も拾う<input type="range" id="sense" min="0" max="100" value="55"></label>'+
+   '<label class="check"><input type="checkbox" id="mono" checked>赤・青の書き込みを抑える</label>'+
+   '<label class="check"><input type="checkbox" id="straight" checked>水平・垂直に近い線を整える</label>'+
+   '<button type="button" id="scanRun">設定で再抽出</button><button type="button" id="scanAll" class="s-reset" hidden>写真全体に戻す</button>'+
+   '<p class="muted">再抽出前の状態は「元に戻す」で復元できます。</p></div>'+
+   '<div class="block"><h3 class="s-title">取り込み先</h3><select id="scanTarget"><option value="new">新しい図面</option><option value="append">現在の図面に追加</option></select>'+
+   '<p id="scanNotice" class="s-status"></p><p class="muted">線のみを仮寸法で配置します。取り込み後、基準にする線を選ぶと実寸を指定できます。</p></div>'+
+   '</div></div>';
+ }
+ // Join nearby crossing ends. Avoid extending to distant lines or bridging two parallel edges.
+ function tidy(segments,straight,gap){
+  const lines=segments.map(([x,y,X,Y])=>[pt(x,y),pt(X,Y)]);
+  for(const [a,b] of lines){
+   if(!straight)continue;
+   const limit=distance(a,b)*0.105;
+   if(Math.abs(a.x-b.x)<limit)a.x=b.x=(a.x+b.x)/2;
+   if(Math.abs(a.y-b.y)<limit)a.y=b.y=(a.y+b.y)/2;
+  }
+  // A slightly wavy road may be returned as several overlapping parallel strokes.
+  if(straight)for(const axis of ['x','y']){
+   const along=axis==='x'?'y':'x';
+   for(let i=0;i<lines.length;i++){
+    let [a,b]=lines[i];
+    if(a[axis]!==b[axis])continue;
+    if(a[along]>b[along])[a,b]=[b,a];
+    for(let j=i+1;j<lines.length;j++){
+     let [c,d]=lines[j];
+     if(c[axis]!==d[axis]||Math.abs(a[axis]-c[axis])>gap*.34)continue;
+     if(c[along]>d[along])[c,d]=[d,c];
+     if(c[along]>b[along]+gap||a[along]>d[along]+gap)continue;
+     const l1=distance(a,b),l2=distance(c,d);
+     a[axis]=b[axis]=(a[axis]*l1+c[axis]*l2)/(l1+l2);
+     a[along]=Math.min(a[along],c[along]);b[along]=Math.max(b[along],d[along]);
+     lines.splice(j--,1);
+    }
+   }
+  }
+  const out=clone(lines);
+  for(let i=0;i<lines.length;i++){
+   const [a,b]=lines[i],u=pt(b.x-a.x,b.y-a.y);
+   for(let end=0;end<2;end++){
+    const p=lines[i][end];let best=gap;
+    for(let j=0;j<lines.length;j++){
+     if(i===j)continue;
+     const [c,d]=lines[j],v=pt(d.x-c.x,d.y-c.y),det=u.x*v.y-u.y*v.x;
+     if(Math.abs(det)<0.32*distance(a,b)*distance(c,d)||!det)continue;
+     const t=((c.x-a.x)*v.y-(c.y-a.y)*v.x)/det;
+     const q=pt(a.x+t*u.x,a.y+t*u.y);
+     if(distance(c,q)+distance(d,q)>distance(c,d)+2*gap)continue;
+     const score=distance(p,q);
+     if(score<best){best=score;out[i][end]=q}
+    }
+   }
+  }
+  return out.filter(([a,b])=>distance(a,b)>1).map(pts=>({pts,keep:true}));
+ }
+ function accept(lines,name){
+  const chosen=lines.filter(l=>l.keep&&distance(...l.pts)>0.5);
+  if(!chosen.length)return;
+  const b=union(chosen.map(l=>boxOf(...l.pts))),append=$('scanTarget').value==='append';
+  const doc=append?A.doc:blank();
+  if(!append){
+   doc.name=name.slice(0,44)+'（仮寸法）';doc.paper.orientation=b.w>b.h*1.05?'landscape':'portrait';
+  }
+  const p=append?A.paper():{x:0,y:0,w:doc.paper.orientation==='portrait'?21000:29700,h:doc.paper.orientation==='portrait'?29700:21000};
+  const scale=Math.min(p.w/Math.max(b.w,1),p.h/Math.max(b.h,1))*.84;
+  const from=center(b),to=center(p),group=uid();
+  const shapes=chosen.map(l=>({id:uid(),importGroup:group,type:'line',color:'#26383e',weight:0.25,dash:'solid',
+   pts:l.pts.map(q=>pt(round(to.x+(q.x-from.x)*scale,3),round(to.y+(q.y-from.y)*scale,3)))}));
+  if(append){
+   A.reset();A.sel.clear();A.edit(()=>doc.shapes.push(...shapes));A.fit(true);
+  }else{doc.shapes=shapes;A.replace(doc)}
+  A.toast(shapes.length+' 本を取り込みました。線を選ぶと実寸に合わせられます。',4200);
+ }
+ function openPreview(canvas,ctx,name){
+  const full={x:0,y:0,w:canvas.width,h:canvas.height};
+  let area={...full},lines=[],mode='select',pending=null,drag=null,hover=null,busy=false;
+  const history=[];
+  A.modal('手書き図から図形抽出',markup(),'線を取り込む',()=>accept(lines,name));
+  const svg=$('scanView'),source=$('scanSource'),apply=$('actions').querySelector('.primary');
+  source.setAttribute('href',canvas.toDataURL('image/jpeg',.95));
+  source.setAttribute('width',full.w);source.setAttribute('height',full.h);
+  const px=()=>1/Math.max(.01,svg.getScreenCTM()?.a||1);
+  const coord=e=>{
+   const p=new DOMPoint(e.clientX,e.clientY).matrixTransform(svg.getScreenCTM().inverse());
+   return pt(clamp(p.x,area.x,area.x+area.w),clamp(p.y,area.y,area.y+area.h));
+  };
+  const save=()=>{history.push(clone({area,lines}));if(history.length>30)history.shift()};
+  function setMode(m){
+   mode=m;pending=null;drag=null;hover=null;
+   document.querySelectorAll('[data-scanmode]').forEach(btn=>btn.classList.toggle('active',btn.dataset.scanmode===m));
+   $('scanInfo').textContent=instructions[m];redraw();
+  }
+  function redraw(){
+   const only=$('onlyLines').checked;
+   svg.setAttribute('viewBox',[area.x,area.y,area.w,area.h].join(' '));
+   // Clip the preview to the crop even when the SVG has letterboxing.
+   const clip=$('scanArea');
+   clip.setAttribute('x',area.x);clip.setAttribute('y',area.y);
+   clip.setAttribute('width',area.w);clip.setAttribute('height',area.h);
+   source.style.opacity=only?'0':'0.76';
+   const unit=px(),shown=lines.filter(l=>l.keep&&distance(...l.pts)>.5);
+   const color=l=>only?'#233a43':l.keep?'#00836d':'#bd5331';
+   const segment=(a,b,stroke,dashed=false)=>'<line x1="'+a.x+'" y1="'+a.y+'" x2="'+b.x+'" y2="'+b.y+'" stroke="'+stroke+'" stroke-width="'+(only?1.8:2.6)*unit+'" stroke-linecap="round" '+(dashed?'stroke-dasharray="'+4*unit+' '+4*unit+'"':'')+'/>';
+   const dot=p=>'<circle cx="'+p.x+'" cy="'+p.y+'" r="'+4.4*unit+'" fill="white" stroke="#00836d" stroke-width="'+1.8*unit+'"/>';
+   let html=lines.filter(l=>l.keep||!only).map(l=>segment(...l.pts,color(l),!l.keep)).join('');
+   if(mode==='move')html+=shown.flatMap(l=>l.pts).map(dot).join('');
+   if(pending)html+=dot(pending)+(hover?segment(pending,hover,'#ea842a',true):'');
+   if(drag?.box){
+    const b=drag.box;html+='<rect x="'+b.x+'" y="'+b.y+'" width="'+b.w+'" height="'+b.h+'" fill="#4282bc20" stroke="#115da9" stroke-width="'+2*unit+'"/>';
+   }
+   $('scanLines').innerHTML=html;
+   $('scanCount').textContent=shown.length+' / '+lines.length+' 本';
+   $('scanUndo').disabled=busy||!history.length;
+   $('scanAll').hidden=area.w===full.w&&area.h===full.h;
+   $('scanBusy').hidden=!busy;apply.disabled=busy||!shown.length;
+   if(!lines.length&&!busy&&mode==='select')$('scanInfo').textContent='候補がありません。検出設定を変えるか「線を足す」を使ってください。';
+  }
+  function run(next=area,first=false){
+   if(busy)return;
+   busy=true;redraw();
+   setTimeout(()=>{
+    if(!dlg.open||!svg.isConnected)return;
+    try{
+     const data=ctx.getImageData(next.x,next.y,next.w,next.h),side=Math.min(next.w,next.h);
+     const result=window.detectPlanLines(data,{
+      minLength:Math.max(24,Math.round(side*(.27-Number($('short').value)*.0024))),
+      sensitivity:Number($('sense').value),blackOnly:$('mono').checked
+     });
+     if(!first)save();
+     area=next;
+     const absolute=result.map(([x,y,X,Y])=>[x+area.x,y+area.y,X+area.x,Y+area.y]);
+     lines=tidy(absolute,$('straight').checked,Math.max(5,side*.04));
+     $('onlyLines').checked=false;setMode('select');
+    }catch(err){console.error(err);$('scanInfo').textContent='抽出に失敗しました。範囲を狭めてください。'}
+    finally{busy=false;redraw()}
+   },40);
+  }
+  function atEnd(p,ignore=[]){
+   let near=null,score=10*px();
+   for(const l of lines)if(l.keep)for(const q of l.pts){
+    if(ignore.includes(q))continue;
+    const d=distance(p,q);
+    if(d<score){near=q;score=d}
+   }
+   return near;
+  }
+  function atLine(p){
+   let found,score=8*px();
+   for(const l of lines){
+    if(!l.keep&&$('onlyLines').checked)continue;
+    const [a,b]=l.pts,dx=b.x-a.x,dy=b.y-a.y;
+    const t=clamp(((p.x-a.x)*dx+(p.y-a.y)*dy)/(dx*dx+dy*dy||1),0,1);
+    const d=distance(p,pt(a.x+dx*t,a.y+dy*t));
+    if(d<score){found=l;score=d}
+   }
+   return found;
+  }
+  function addPoint(p){
+   const snap=atEnd(p);
+   if(snap)return {...snap};
+   const q={...p};
+   if(pending&&$('straight').checked){
+    const tol=Math.min(8*px(),distance(pending,q)*.135);
+    if(Math.abs(pending.x-q.x)<tol)q.x=pending.x;
+    if(Math.abs(pending.y-q.y)<tol)q.y=pending.y;
+   }
+   return q;
+  }
+  svg.onpointerdown=e=>{
+   if(busy||e.button!==0)return;
+   const p=coord(e);
+   if(mode==='select'){
+    const l=atLine(p);if(!l)return;
+    save();l.keep=!l.keep;
+   }else if(mode==='crop'){
+    drag={start:p,box:boxOf(p,p)};svg.setPointerCapture(e.pointerId);
+   }else if(mode==='add'){
+    const q=addPoint(p);
+    if(!pending)pending=q;
+    else if(distance(pending,q)>2){save();lines.push({pts:[pending,q],keep:true});pending=null}
+   }else{
+    const hit=atEnd(p);if(!hit)return;
+    const nodes=lines.filter(l=>l.keep).flatMap(l=>l.pts).filter(q=>distance(hit,q)<.001);
+    save();drag={nodes};svg.setPointerCapture(e.pointerId);
+   }
+   redraw();
+  };
+  svg.onpointermove=e=>{
+   if(!pending&&!drag)return;
+   const p=coord(e);
+   if(pending)hover=addPoint(p);
+   if(drag?.box)drag.box=boxOf(drag.start,p);
+   if(drag?.nodes){
+    const to=atEnd(p,drag.nodes)||p;drag.nodes.forEach(node=>Object.assign(node,to));
+   }
+   redraw();
+  };
+  svg.onpointerup=()=>{
+   const box=drag?.box;drag=null;
+   if(box&&box.w>=40&&box.h>=40){
+    const x=Math.floor(box.x),y=Math.floor(box.y);
+    run({x,y,w:Math.ceil(box.x+box.w)-x,h:Math.ceil(box.y+box.h)-y});
+   }else redraw();
+  };
+  svg.onpointercancel=()=>{drag=null;redraw()};
+  svg.oncontextmenu=e=>{e.preventDefault();setMode('select')};
+  document.querySelectorAll('[data-scanmode]').forEach(b=>b.onclick=()=>{if(!busy)setMode(b.dataset.scanmode)});
+  $('scanUndo').onclick=()=>{
+   if(!history.length||busy)return;
+   ({area,lines}=history.pop());setMode('select');
+  };
+  for(const id of ['keepAll','skipAll'])$(id).onclick=()=>{
+   if(busy)return;
+   save();lines.forEach(l=>l.keep=id==='keepAll');setMode('select');
+  };
+  $('onlyLines').onchange=redraw;
+  $('scanRun').onclick=()=>run();
+  $('scanAll').onclick=()=>run({...full});
+  $('scanTarget').onchange=()=>{
+   $('scanNotice').textContent=$('scanTarget').value==='append'?'現在の用紙の中央に追加します。':'今の図面を置き換えます。取り込み直後は Ctrl+Z で戻せます。';
+  };
+  $('scanTarget').onchange();
+  const observer=new ResizeObserver(redraw);observer.observe(svg);
+  dlg.addEventListener('close',()=>{observer.disconnect();source.removeAttribute('href');if(svg.isConnected)$('content').replaceChildren()},{once:true});
+  setMode('select');run(area,true);
+ }
+})();
+
+</script><script>
+'use strict';
+(()=>{
+ const svg=$('drawing');
+ A.reset=function(){
+  this.pendingText='';this.pen=null;
+  this.queuedText=null;this.lastSymbol=null;this.replaceLabelOf=null;
+  this.draft=[];this.number='';this.marker=null;this.part=null;this.tool='select';this.anchor=null;this.drag=null;this.registration=null;this.previewSymbol=null;
+ };
+ A.choose=function(tool,part=null,surveyType=null){
+  const textSource=tool==='text'&&(this.sel.size===1?this.selected()[0]:this.tool==='symbol'?this.lastSymbol||this.part:null);
+  this.reset();this.tool=tool;this.sel.clear();
+  if(textSource&&(textSource.type==='symbol'||textSource.kind)){
+   this.pen={...this.style,color:CAD.inkColor(textSource),size:CAD.commentSize(textSource),angle:textSource.angle||0};
+  }
+  // Keep site styles and the next annotation local to the active drawing tool.
+  if(!part&&['line','band','rect','polygon'].includes(tool))this.pen={...this.style,commentSize:CAD.defaultCommentSize};
+  if(surveyType){setSurveyStyle(this.pen,tool,surveyType);this.pen.arrow='none'}
+  if(part){
+   this.part={...part,angle:0,commentSize:CAD.defaultCommentSize};
+   if(tool==='band'){this.part.fixedAngle=false;delete this.part.nextLength}
+   if(tool==='symbol'){
+    this.previewSymbol=this.symbol(part,pt(0,0));
+    const {width,height,size,label}=this.previewSymbol;
+    Object.assign(this.part,{width,height,size,label});
+   }
+  }
+  this.refresh();svg.focus({preventScroll:true});
+ };
+ A.startLeader=function(symbol){
+  this.anchor=symbol.id;
+  this.pen={...this.style,color:CAD.inkColor(symbol),size:6};
+  this.draft=[{...symbol.p}];this.refresh();
+ };
+ A.remove=function(){
+  if(!this.sel.size)return;
+  this.edit(()=>{const del=new Set(this.related());this.doc.shapes=this.doc.shapes.filter(s=>!del.has(s));this.sel.clear()});
+ };
+ A.rotate=function(degrees,pivot){
+  if(!this.sel.size)return;
+  const shapes=this.selected();
+  const line=shapes.length===1&&['line','band'].includes(shapes[0].type);
+  const origin=pivot||(line&&shapes[0].pts[0])||(shapes.length===1&&shapes[0].p)||center(this.bounds(shapes));
+  this.edit(()=>this.related().forEach(s=>CAD.rotate(s,degrees,s.parent&&!this.sel.has(s.parent)?s.pts[0]:origin)));
+ };
+ function moveSelected(s,dx,dy){
+  if(s.type==='leader'&&s.parent&&!A.sel.has(s.parent)){
+   s.pts[1].x+=dx;s.pts[1].y+=dy;
+  }else CAD.move(s,dx,dy);
+ }
+ A.paste=function(list,offset){
+  if(!list.length)return;
+  const src=clone(list),ids=new Map(src.map(s=>[s.id,uid()]));
+  this.reset();this.sel.clear();
+  this.edit(()=>{
+   for(const item of src){
+    item.id=ids.get(item.id);if(item.parent)item.parent=ids.get(item.parent);
+    CAD.move(item,offset.x,offset.y);this.doc.shapes.push(item);
+    if(!item.parent)this.sel.add(item.id);
+   }
+  });
+ };
+ A.duplicate=function(){this.paste(this.related(),pt(this.step,this.step))};
+ function style(){
+  const {weight,color,dash}=A.pen||A.style;return {color:A.part?.color||color,weight,dash};
+ }
+ function create(type,points){
+  const {width,joint,hatch,fill,unit,size,angle}=A.pen||A.style;
+  const {comment,commentSize,noteSide,noteGap,surveyType}=A.part||A.pen||{};
+  const note={comment,commentSize,noteSide,noteGap};
+  const s={type,...style(),surveyType},[a,b]=points;
+  switch(type){
+   case 'symbol':{
+    const def=A.part;
+    return {...A.previewSymbol,...note,p:a,width:def.width,height:def.height,label:def.label,size:def.size,angle:def.angle,weight:s.weight,color:def.color};
+   }
+   case 'line':return {...s,...note,pts:points,arrow:A.tool==='line'?A.pen.arrow:'none'};
+   case 'band':return {...s,...note,pts:points,width:A.part?.width??width,joint:A.part?.joint??joint,partName:A.part?.name};
+   case 'rect':return {...s,type:'polygon',rectangle:true,pts:[a,pt(b.x,a.y),b,pt(a.x,b.y)],fill,hatch};
+   case 'polygon':return {...s,pts:points,hatch,fill};
+   case 'circle':return {...s,p:a,radius:distance(a,b),fill,hatch};
+   case 'dim':return {...s,pts:points,unit,size,text:''};
+   case 'leader':return {...s,pts:points,size,text:'',parent:A.anchor||undefined};
+   case 'text':return {...s,p:a,angle,size,text:A.pendingText||''};
+  }
+ }
+ A.preview=function(cursor){
+  if(this.tool==='symbol'||(this.tool==='text'&&this.pendingText))return create(this.tool,[cursor]);
+  if(!this.draft.length)return;
+  const points=[...this.draft,cursor];
+  if((this.tool==='polygon'||this.tool==='dim')&&points.length===2)return create('line',points);
+  return create(this.tool,points);
+ };
+ function commit(s){
+  A.draft=[];A.number='';A.anchor=null;
+  if(s.type==='leader')A.pen=null;
+  if(A.pen)delete A.pen.comment;
+  A.edit(()=>A.add(s));
+ }
+ function finish(complete=true){
+  const pts=A.draft;
+  if(A.tool==='band'&&pts.length>=2)commit(create('band',pts));
+  if(complete&&A.tool==='polygon'&&pts.length>=3){
+   if(distance(pts[0],pts.at(-1))<0.001)pts.pop();
+   if(pts.length>=3)commit(create('polygon',pts));
+  }
+  A.choose('select');
+ }
+ function editLabel(s,key){
+  if(s.type==='symbol'){
+   if(key)A.editSymbolNote(s,key);else A.askSymbolText(s);
+   return;
+  }
+  if(s.comment&&['line','band'].includes(s.type)){A.editComment(s,'注記を編集');return}
+  A.askText('文字を編集',s.text,val=>A.edit(()=>{s.text=val;delete s.scaleLabel}),s.type==='dim');
+ }
+ function pointClick(p,e){
+  const tool=A.tool,d=A.draft;
+  A.number='';
+  if(tool==='base'){A.registerPart(A.registration,p);return}
+  if(tool==='symbol'){
+   const queued=A.queuedText;
+   A.lastSymbol=create('symbol',[p]);
+   A.queuedText=null;
+   commit(A.lastSymbol);
+   if(queued)A.placeSymbolText(A.lastSymbol,queued.value,queued.key);
+   return;
+  }
+  if(tool==='text'){
+   const s=create('text',[p]);
+   if(A.pendingText){A.commitText(s);return}
+   A.askText('文字を入力','',text=>{s.text=text;commit(s)});return;
+  }
+  if(!d.length){
+   if(tool==='leader'){
+    const hit=A.hit(A.raw,e);
+    if(hit?.type==='symbol'){A.startLeader(hit);return}
+   }
+   d.push(p);A.overlay();return;
+  }
+  if(distance(d.at(-1),p)<0.001)return;
+  if(tool==='line'){
+   commit(create('line',[d[0],p]));A.draft=[p];
+  }else if(tool==='polygon'||tool==='band'){
+   if(tool==='polygon'&&d.length>=3&&distance(d[0],p)<0.001){finish();return}
+   d.push(p);
+  }else if(tool==='dim'&&d.length===1)d.push(p);
+  else if(tool==='leader'){
+   const s=create(tool,[...d,p]);
+   A.askText('引出し文字','',text=>{s.text=text;commit(s)});
+  }else{
+   if(tool==='rect'&&(p.x===d[0].x||p.y===d[0].y))return;
+   commit(create(tool,[...d,p]));
+  }
+  A.overlay();
+ }
+ function updatePointer(e){
+  A.raw=A.world(A.screen(e));A.cursor=A.snapPoint(A.raw,e.shiftKey);
+ }
+ function startDrag(kind,e,data={}){
+  A.drag={kind,start:A.screen(e),last:A.screen(e),...data};
+  svg.setPointerCapture(e.pointerId);
+ }
+ function startRotation(e,s,ends,turn){
+  const pivot=s.p||s.pts[0],before=A.snapshot();
+  const gripOffset=ends?angleOf(ends[1].p,turn)-angleOf(ends[0].p,ends[1].p):0;
+  const items=A.related().map(shape=>{
+   const index=A.doc.shapes.indexOf(shape);
+   return {shape,original:before.shapes[index],art:$('art').children[index]};
+  });
+  startDrag('rotate',e,{s,pivot,items,before,gripOffset,initialAngle:rotationAngle(s),pointerAngle:angleOf(pivot,A.raw)});
+ }
+ function moveRotation(d,p,shift){
+  if(distance(d.pivot,p)*A.view.k<2)return;
+  const angle=d.initialAngle+angleOf(d.pivot,p)-d.pointerAngle;
+  const delta=(shift?Math.round(angle/15)*15:angle)-d.initialAngle;
+  d.changed=Math.abs(delta-360*Math.round(delta/360))>1e-7;
+  // Rotate from the original geometry each frame to avoid accumulating rounding errors.
+  for(const {shape,original,art} of d.items){
+   const rotated=d.changed?CAD.rotate({...original},delta,d.pivot):original;
+   Object.assign(shape,rotated);
+   if(shape.type==='symbol'&&d.changed)shape.angle=degrees(shape.angle);
+   art.innerHTML=CAD.render(shape,A.doc.paper.scale);
+  }
+  A.cache=null;A.syncPartControls();
+ }
+ function startEndpoint(e,{s,index}){
+  const origin=s.pts[index],fixed=s.pts[index?index-1:1],len=distance(fixed,origin);
+  const axis=len?pt((origin.x-fixed.x)/len,(origin.y-fixed.y)/len):pt(index?1:-1,0);
+  const art=$('art').children[A.doc.shapes.indexOf(s)];
+  startDrag('endpoint',e,{before:A.snapshot(),s,index,origin,fixed,axis,art});
+  A.cursor=origin;A.overlay();
+ }
+ function moveEndpoint(d,now,e){
+  const {s,index,origin,fixed,axis}=d,k=A.view.k;
+  // Measure from pointer-down so grabbing the rim of a handle never shifts the line.
+  const p=pt(origin.x+(now.x-d.start.x)/k,origin.y+(now.y-d.start.y)/k);
+  const project=q=>{
+   const length=clamp((q.x-fixed.x)*axis.x+(q.y-fixed.y)*axis.y,.01,1e9);
+   return pt(fixed.x+axis.x*length,fixed.y+axis.y*length);
+  };
+  let end;
+  if(e.altKey){
+   end=A.snapPoint(p,e.shiftKey,d);
+   if(distance(fixed,end)<.01){end=project(fixed);A.marker=null}
+  }else{
+   const snapped=A.snapPoint(project(p),false,d,axis);
+   end=project(snapped);
+   if(distance(snapped,end)>.001)A.marker=null;
+  }
+  d.changed=distance(origin,end)>1e-6;
+  s.pts[index]=d.changed?end:origin;
+  // Only this shape changes. Other snap candidates stay valid until drop.
+  d.art.innerHTML=CAD.render(s,A.doc.paper.scale);
+  A.syncLineFields(s);
+  A.raw=A.world(now);A.cursor=s.pts[index];A.overlay();
+ }
+ function paperDrag(e){
+  e.preventDefault();svg.focus();startDrag('paper',e,{before:A.snapshot()});A.overlay();
+ }
+ $('paperHandle').onpointerdown=paperDrag;
+ svg.oncontextmenu=e=>{e.preventDefault();if(!A.drag)finish()};
+ svg.onpointerdown=e=>{
+  if(e.button===2||A.drag)return;
+  e.preventDefault();svg.focus({preventScroll:true});
+  if(e.button===1||A.space||A.tool==='pan'){startDrag('pan',e);A.overlay();return}
+  if(A.tool==='paper'){paperDrag(e);return}
+  updatePointer(e);
+  const p=A.raw;
+  if(A.tool!=='select'){pointClick(A.cursor,e);return}
+  // Shift alone toggles selection. Alt + Shift can be held before grabbing an endpoint.
+  const ends=A.endpoints(),endpoint=(!e.shiftKey||e.altKey)&&A.endpointAt(p,ends);
+  if(endpoint){startEndpoint(e,endpoint);return}
+  const turn=A.lineTurnHandle(ends),handle=A.lineTurnAt(p,turn)?'rotate':A.symbolHandleAt(p);
+  if(handle){
+   const s=A.selected()[0];
+   if(handle==='rotate')startRotation(e,s,ends,turn);
+   else startDrag('sizeSymbol',e,{before:A.snapshot(),s,initialWidth:s.width,initialHeight:s.height,startRadius:distance(s.p,p)});
+   A.overlay();return;
+  }
+  const hit=A.hit(p,e);
+  if(hit){
+   if(e.shiftKey&&A.sel.has(hit.id)){A.sel.delete(hit.id);A.refresh();return}
+   if(!e.shiftKey&&!A.sel.has(hit.id))A.sel.clear();
+   A.sel.add(hit.id);
+   const key=hit.type==='symbol'&&!e.shiftKey&&A.sel.size===1&&e.target.closest('[data-note]')?.dataset.note;
+   const note=key&&CAD.symbolNotes(hit,A.paper().scale).find(n=>n.key===key);
+   startDrag('move',e,{before:A.snapshot(),items:A.related(),note,source:hit});
+  }else{
+   if(!e.shiftKey)A.sel.clear();
+   startDrag('box',e,{a:p,b:p});
+  }
+  A.toolbar();A.properties();A.overlay();
+ };
+ svg.onpointermove=e=>{
+  const d=A.drag;
+  if(!d){updatePointer(e);A.overlay();return}
+  const now=A.screen(e);
+  if(!d.moved&&distance(now,d.start)<3)return;
+  d.moved=true;
+  const dx=now.x-d.last.x,dy=now.y-d.last.y,k=A.view.k;d.last=now;
+  if(d.kind==='endpoint'){moveEndpoint(d,now,e);return}
+  if(d.kind==='pan'){A.fitMode=null;A.view.x+=dx;A.view.y+=dy;A.paintView()}
+  else if(d.kind==='paper'){A.doc.paper.x+=dx/k;A.doc.paper.y+=dy/k;A.paintView()}
+  else if(d.kind==='box'){d.b=A.world(now)}
+  else if(d.kind==='move'){
+   if(d.note){
+    d.items=[A.detachNote(d.source,d.note)];d.note=null;
+    A.toolbar();A.properties();
+   }
+   d.items.forEach(s=>moveSelected(s,dx/k,dy/k));A.paintShapes();
+  }else if(d.kind==='rotate'){
+   moveRotation(d,A.world(now),e.shiftKey);
+  }else if(d.kind==='sizeSymbol'){
+   const s=d.s,ratio=distance(s.p,A.world(now))/d.startRadius;
+   const factor=clamp(ratio,Math.max(0.01/d.initialWidth,0.01/d.initialHeight),Math.min(1e9/d.initialWidth,1e9/d.initialHeight));
+   const width=d.initialWidth*factor,height=d.initialHeight*factor;
+   if(width!==s.width||height!==s.height){
+    s.width=width;s.height=height;d.changed=true;A.paintShapes();A.syncPartControls();
+   }
+  }
+  A.raw=A.cursor=A.world(now);A.overlay();
+ };
+ function drop(abort=false){
+  const d=A.drag;if(!d)return;A.drag=null;
+  if(d.kind==='endpoint'){A.marker=null;A.cursor=A.raw;A.cache=null}
+  if(abort){
+   if(d.before)A.doc=d.before;
+   if(d.kind==='move'&&d.source&&!A.sel.has(d.source.id))A.sel=new Set([d.source.id]);
+   A.refresh();return;
+  }
+  if(d.moved&&d.kind==='box'){
+   const b=boxOf(d.a,d.b),scale=A.doc.paper.scale;
+   for(const s of A.doc.shapes){
+    const r=CAD.bounds(s,scale);
+    const inside=r.x>=b.x&&r.y>=b.y&&r.x+r.w<=b.x+b.w&&r.y+r.h<=b.y+b.h;
+    if(d.a.x<=d.b.x?inside:CAD.intersects(s,b,scale))A.sel.add(s.id);
+   }
+   A.refresh();
+  }else if(d.moved&&d.before&&(!['rotate','sizeSymbol','endpoint'].includes(d.kind)||d.changed))A.changed(d.before);
+  else A.overlay();
+ }
+ svg.onpointerup=()=>drop();svg.onpointercancel=()=>drop(true);
+ svg.onpointerleave=()=>{if(!A.drag){A.cursor=null;A.overlay()}};
+ svg.ondblclick=e=>{
+  e.preventDefault();
+  if(['line','polygon','band'].includes(A.tool)){finish();return}
+  if(A.tool!=='select')return;
+  // Pointer capture can retarget a double click from the text to the outer SVG.
+  const target=document.elementFromPoint(e.clientX,e.clientY);
+  const s=A.hit(A.world(A.screen(e)),{target})||A.selected()[0];
+  if(s&&(['text','leader','dim','symbol'].includes(s.type)||s.comment))editLabel(s,target?.closest('[data-note]')?.dataset.note);
+ };
+ svg.addEventListener('wheel',e=>{
+  e.preventDefault();if(A.drag)return;
+  A.zoom(Math.exp(-clamp(e.deltaY,-200,200)*0.0016),A.screen(e));updatePointer(e);A.overlay();
+ },{passive:false});
+ function enterNumber(){
+  const parts=A.number.split(','),len=Number(parts[0]),start=A.draft.at(-1);
+  if(A.tool==='rect'){
+   const height=Number(parts[1]);
+   if(parts.length!==2||![len,height].every(n=>Number.isFinite(n)&&Math.abs(n)>0&&Math.abs(n)<=1e9)){A.toast('幅,高さ の順で入力してください。例 6000,4000');return}
+   pointClick(pt(start.x+len,start.y+height));return;
+  }
+  let angle=parts.length===2?Number(parts[1]):angleOf(start,A.cursor||start);
+  if(parts.length>2||!parts.at(-1)||!Number.isFinite(len)||!Number.isFinite(angle)||len<=0||len>1e9){
+   A.toast('「4000」または「4000,30」の形式で入力してください。');return;
+  }
+  if(A.ortho)angle=Math.round(angle/90)*90;
+  const p=polar(start,len,angle);A.cursor=p;A.marker=null;pointClick(p);
+ }
+ window.addEventListener('keydown',e=>{
+  if($('dialog').open||e.isComposing)return;
+  if(e.target.matches('input,select,textarea,[contenteditable]')){
+   if(e.key==='Escape'&&e.target.matches('[data-key="comment"],[data-key="label"]'))e.target.value=e.target.defaultValue;
+   if(['Enter','Escape'].includes(e.key)){e.preventDefault();e.target.blur();svg.focus()}
+   return;
+  }
+  const key=e.key.toLowerCase(),ctrl=e.ctrlKey||e.metaKey;
+  if(key==='escape'){
+   if(!$('palette').hidden){$('palette').hidden=true;return}
+   if(A.drag){drop(true);return}
+   finish(false);return;
+  }
+  if(A.drag)return;
+  if(ctrl){
+   const cmd={
+    s:()=>A.save(),o:()=>$('open').click(),p:()=>$('print').click(),
+    z:()=>A.history(!e.shiftKey),y:()=>A.history(false),
+    a:()=>{A.reset();A.sel=new Set(A.doc.shapes.map(s=>s.id));A.refresh()},
+    c:()=>{if(A.sel.size)A.clipboard=clone(A.related())},
+    v:()=>{
+     if(!A.clipboard.length)return;
+     const c=center(A.bounds(A.clipboard)),p=A.cursor||A.world(pt(svg.clientWidth/2,svg.clientHeight/2));
+     A.paste(A.clipboard,pt(p.x-c.x,p.y-c.y));
+    },
+    d:()=>A.duplicate()
+   };
+   if(Object.hasOwn(cmd,key)){e.preventDefault();cmd[key]()}return;
+  }
+  if(key===' '){e.preventDefault();A.space=true;A.overlay();return}
+  if(key==='shift'&&A.raw){A.cursor=A.snapPoint(A.raw,true);A.overlay();return}
+  if(A.draft.length&&['line','band','polygon','circle','dim','rect'].includes(A.tool)){
+   if(/^[0-9.,+-]$/.test(key)){e.preventDefault();A.number+=key;A.overlay();return}
+   if(key==='backspace'){e.preventDefault();A.number=A.number.slice(0,-1);A.overlay();return}
+   if(key==='enter'){e.preventDefault();if(A.number)enterNumber();else finish();return}
+  }
+  if(key==='delete'||key==='backspace'){e.preventDefault();A.remove();return}
+  if(key==='r'){
+   if(A.tool==='symbol'){A.part.angle=(A.part.angle+90)%360;A.refresh()}
+   else if(A.tool==='band'&&A.part){A.part.fixedAngle=true;A.part.angle=((A.part.angle||0)+90)%360;A.refresh()}
+   else A.rotate(90);return;
+  }
+  const arrows={arrowup:[0,-1],arrowdown:[0,1],arrowleft:[-1,0],arrowright:[1,0]};
+  if(arrows[key]&&A.sel.size){
+   e.preventDefault();const [x,y]=arrows[key];A.edit(()=>A.related().forEach(o=>moveSelected(o,x*A.step,y*A.step)));return;
+  }
+  const tool=Object.entries(toolsList).find(([,v])=>v[1].toLowerCase()===key);
+  if(tool){e.preventDefault();A.choose(tool[0]);return}
+  if(key==='?')$('help').click();
+  if(key==='f')A.fit(false);
+  if(key==='s')$('snap').click();
+  if(key==='o')$('ortho').click();
+ });
+ window.addEventListener('keyup',e=>{
+  if(e.key===' '){A.space=false;A.overlay()}
+  if(e.key==='Shift'&&A.raw&&!A.drag){A.cursor=A.snapPoint(A.raw,false);A.overlay()}
+ });
+ window.addEventListener('blur',()=>{A.space=false;if(A.drag)drop(true)});
+ A.load();A.library();A.fit(true);A.refresh();
+ new ResizeObserver(()=>A.fitMode?A.fit(A.fitMode==='paper'):A.paintView()).observe($('stage'));
+})();
+
+</script>
+</body></html>

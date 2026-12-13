@@ -208,6 +208,97 @@ kbd{font-family:inherit;color:var(--green);background:var(--subtle);padding:2px 
 @media(max-width:1450px){.tools button{padding:6px}.tools i{margin:0 4px}#drawTools{gap:1px}}
 @media(max-width:1320px){#drawTools button{flex-direction:column;gap:1px;font-size:11px;line-height:1.25;padding:4px 7px}#saved{font-size:0}#app{grid-template-rows:57px 55px 1fr 30px}nav button{padding:6px}}
 @media(max-width:1150px){:root{--side:190px;--right:210px}.tools{gap:1px;padding:0 6px}#drawTools button{padding:4px 5px}.tools i{margin:0 2px}.tools button{font-size:11px;gap:3px;padding:4px}.block{padding:13px}.tiles button{font-size:10.5px}#parts{padding:0 8px 10px}.tools select{font-size:11px;padding:3px}header{gap:8px}.project{padding-left:6px}}
+/* Each button owns its entire tap area, including the SVG thumbnail and its text. */
+button,summary,select{touch-action:manipulation;-webkit-tap-highlight-color:#07827126}
+button,summary,#drawing{-webkit-touch-callout:none;-webkit-user-select:none;user-select:none}
+button>svg,button>span,button>i,button>b,button>svg *{pointer-events:none}
+#touchActions,#narrowActions{align-items:center;gap:6px}
+#narrowActions{display:none}
+#touchActions{display:flex}
+#touchActions button,#narrowActions button{min-height:40px;min-width:42px;padding:6px 11px;font-size:13px}
+#touchFinish:disabled{opacity:.55}
+#toggleInspector[aria-expanded=true]{background:var(--mint);border-color:#82c5b9;color:var(--green)}
+@media screen {
+ #app{min-width:0;grid-template-columns:minmax(0,1fr)}
+ main{min-width:0;position:relative}
+ #library,#inspector,#stage,#drawTools{min-width:0}
+ .tools>*:not(#drawTools),.tools button,.tools select,.tools .lineControls>*{flex-shrink:0}
+ .touch #app{grid-template-rows:58px 58px minmax(0,1fr) 54px}
+ .touch #xy{display:none}
+ .touch #parts,.touch #fields,.touch .tools{overscroll-behavior:contain}
+ .touch footer{gap:10px;padding-inline:10px}
+ .touch #activeTool{max-width:25vw;text-overflow:ellipsis;overflow:hidden}
+ .touch #parts .survey-options button,.touch summary,.touch button,.touch select,.touch #view button{min-height:40px}
+ .touch .tiles button{min-height:72px;font-size:12px}
+ .touch .tiles button[title="金属標・斜め矢印"] span{font-size:10px}
+ .touch .panelTitle button,.touch #view button,.touch .tools button,.touch nav button,.touch .modalHead button{min-width:40px;min-height:40px}
+ .touch #view button{padding-inline:9px}
+ .touch #view{bottom:10px}
+ .touch #paperHandle{min-height:28px}
+ .touch #drawing,.touch #paperHandle,.touch input[type=range]{touch-action:none}
+ .touch .turn-fields input[type=range],.touch .size-fields input[type=range]{height:32px}
+ .touch .angle-marks button{min-height:38px;flex:1}
+ .touch #inspector .panelTitle{padding:8px;gap:4px}
+ .touch #voiceComment{min-width:0;padding:4px 7px}
+ .touch #palette button{width:36px;min-height:36px}
+ .touch #palette input{height:36px}
+ .touch input:is([type=text],[type=search],[type=number],:not([type])),.touch #content:has(.speech-box) input[name=value]{font-size:16px;min-height:39px}
+ .touch .row>input[type=number]{width:49%}
+ .touch .drag-guide,.touch #fields [data-action=finish]{display:none}
+ .touch #drawTools button{min-height:44px}
+ .touch #hint{color:#455d60}
+ .touch #parts button.active,.touch #drawTools button[aria-pressed=true]{background:var(--green);color:white;border-color:var(--green)}
+ .touch #parts button.active svg{background:white;border-radius:5px;width:84%}
+ .touch .tools button[aria-pressed=true]{background:var(--mint);color:var(--green)}
+ .touch #parts button:active{outline:2px solid #048c78;outline-offset:-2px}
+}
+@media screen and (max-width:1160px){
+ .touch #app{--right:238px;--side:194px}
+ .touch #drawTools button{padding-inline:3px;min-width:42px}
+ .touch .tools select{width:69px;padding-inline:2px}
+ .touch #drawTools{min-width:386px}
+ .touch .tools #snap,.touch .tools #ortho,.touch .tools #fit{flex-direction:column;gap:0}
+ .touch #panelName{font-size:13px}
+ .touch #measure{display:none}
+}
+@media screen and (max-width:949px){
+ #app,.touch #app{--side:190px;grid-template-rows:54px 96px minmax(0,1fr) 54px;min-height:400px}
+ #app main{grid-template-columns:var(--side) minmax(0,1fr)}
+ #app #inspector{display:none;position:absolute;right:0;top:0;bottom:0;z-index:2;width:min(290px,60vw);background:white;box-shadow:-6px 0 20px #14332f16}
+ #app.inspectorOpen #inspector{display:flex}
+ #narrowActions{display:flex}
+ #toggleInspector{min-width:0}
+ #xy,#measure,header #saved,.tools>i,nav i{display:none}
+ header{padding-inline:8px;gap:6px}
+ .brand{font-size:15px;gap:7px}
+ .brand svg{width:32px;height:32px}
+ .project{border:none;padding:0}
+ #app #name{width:100%;min-width:0}
+ nav{gap:1px}
+ nav button,nav button.primary,nav #export{padding:5px 7px;margin:0;font-size:12px;gap:4px}
+ .tools{flex-wrap:wrap;align-content:center;justify-content:center;gap:3px;padding:2px 6px}
+ #app #drawTools{min-width:0;flex:1 0 calc(100% - 100px);max-width:none}
+ #app #drawTools button{min-width:40px;min-height:43px;padding:2px 3px}
+ #app .tools #snap,#app .tools #ortho,#app .tools #fit{flex-direction:row;gap:5px;min-width:66px}
+ #app .tools button{min-width:40px}
+ #app .tools select{width:81px;font-size:13px}
+ #color b{display:inline}
+ #app .lineControls{margin-right:12px;gap:8px}
+ #touchActions,#narrowActions{gap:4px}
+ footer,#app footer{gap:7px;padding:0 7px}
+ #touchActions button,#narrowActions button{padding-inline:8px}
+ #app #activeTool{max-width:18vw}
+}
+@media screen and (max-width:740px){
+ #app,.touch #app{--side:163px}
+ .brand,.tools>i,nav button:not(#help) .ico,#touchActions button:not(#touchRotate) .ico,#toggleInspector .ico{display:none}
+ .touch .tiles button{font-size:10px}
+ #app #parts .survey-options button{font-size:11px;gap:3px}
+ #parts .survey-options i{margin:0;width:13px}
+ #app .tools{overflow-x:auto;justify-content:flex-start}
+ #app #drawTools{min-width:360px}
+ #app #touchActions button,#app #narrowActions button{font-size:12px;padding-inline:5px}
+}
 @media print{#app,dialog,#palette{display:none!important}#printHost{display:block}#printHost svg{display:block}html,body{margin:0;padding:0;print-color-adjust:exact;-webkit-print-color-adjust:exact}}
 
 #extractSketch{border:1px solid #a8cec4;color:#06675c;background:#f0f9f6}
@@ -312,7 +403,19 @@ kbd{font-family:inherit;color:var(--green);background:var(--subtle);padding:2px 
       <div id="fields"></div>
     </aside>
   </main>
-  <footer><strong id="activeTool"></strong><span id="hint"></span><output id="measure"></output><span id="xy">X 0　Y 0 mm</span></footer>
+  <footer>
+    <strong id="activeTool"></strong><span id="hint"></span><output id="measure"></output><span id="xy">X 0　Y 0 mm</span>
+    <div id="touchActions" hidden>
+      <button id="touchRotate" data-i="rotate" hidden>90°</button>
+      <button id="touchBack" data-i="undo" hidden>1点戻す</button>
+      <button id="touchCancel" hidden>中止</button>
+      <button id="touchFinish" class="primary" data-i="done"><span>確定</span></button>
+    </div>
+    <div id="narrowActions">
+      <button id="quickVoice" data-i="mic" title="音声コメント"></button>
+      <button id="toggleInspector" data-i="settings" aria-controls="inspector" aria-expanded="false">設定・編集</button>
+    </div>
+  </footer>
 </div>
 <div id="palette" hidden></div>
 <dialog id="dialog"><form id="form"><div class="modalHead"><h2 id="modalTitle"></h2><button type="button" id="close" title="閉じる" data-i="close"></button></div><div id="content"></div><div id="actions"></div></form></dialog>
@@ -1256,6 +1359,9 @@ const A={
  $('save').onclick=()=>A.save();
  $('print').onclick=()=>{A.preparePrint();window.print()};
  $('help').onclick=()=>A.modal('操作ガイド',
+  (A.touchMode?'<h3>タップで作図</h3><p>直線・道路・二重線・側溝・CB塀は、1点目に緑の丸が付き、2点目で線が確定します。続けてタップすると延長できます。「終了」で選択に戻ります。</p>'+
+   '<p>敷地境界、建物、隣地、多角形は3点以上をタップして「確定」を押します。杭や桝は部品を選んで置く位置をタップします。</p>'+
+   '<p>2本指で拡大・縮小と画面移動ができます。文字はダブルタップで編集できます。右のパネルが隠れているときは「設定・編集」をタップします。</p><h3>共通操作とPCの使い方</h3>':'')+
   '<p>アイコンを置くと名前も一緒に入ります。名前は普通の文字なので、単独で移動・編集・削除できます。「音声コメント」では部品名のあとに寸法などを追記できます。</p>'+
   '<p>アイコンや直線、二重線を選び、右の入力欄に書いて Enter を押すか、「音声コメント」で話して「決定」を押します。図面をクリックして文字を置きます。折れ線では一番長い区間の向きに合わせます。</p>'+
   '<p>文字だけをドラッグして移動できます。文字を選び、回転矢印で角度、斜めの両矢印でサイズを調整します。右側で数値を指定することもできます。以前の注記や口径もドラッグで切り離せます。</p>'+
@@ -1276,7 +1382,11 @@ const A={
  $('undo').onclick=()=>A.history(true);$('redo').onclick=()=>A.history(false);
  $('weight').innerHTML=weights.map(w=>'<option value="'+w+'">'+w+' mm</option>').join('');
  $('drawTools').innerHTML=Object.entries(toolsList).map(([t,[label,key]])=>'<button data-tool="'+t+'" title="'+label+' ('+key+')">'+icon(t)+label+'</button>').join('');
- $('drawTools').onclick=e=>{const b=e.target.closest('button');if(b)A.choose(b.dataset.tool)};
+ $('drawTools').onclick=e=>{
+  const b=e.target.closest('button');if(!b)return;
+  if(b.dataset.tool==='select'&&A.touchMode&&A.tool==='polygon'&&A.draft.length>=3)A.finishDrawing();
+  else A.choose(b.dataset.tool);
+ };
  $('pan').onclick=()=>A.choose(A.tool==='pan'?'select':'pan');
  $('settings').onclick=()=>A.choose('select');
  $('fit').onclick=()=>A.fit(false);
@@ -1336,7 +1446,10 @@ const A={
   this.highlightPart();
  };
  A.highlightPart=function(){
-  $('parts').querySelectorAll('[data-index]').forEach(b=>b.classList.toggle('active',this.lib[b.dataset.index]?.id===this.part?.id));
+  $('parts').querySelectorAll('[data-index]').forEach(b=>{
+   const active=this.lib[b.dataset.index]?.id===this.part?.id;
+   b.classList.toggle('active',active);b.setAttribute('aria-pressed',String(active));
+  });
   $('parts').querySelectorAll('[data-draw]').forEach(b=>b.setAttribute('aria-pressed',this.pen?.surveyType===b.dataset.draw));
  };
  $('query').oninput=()=>A.library();
@@ -2193,7 +2306,7 @@ const A={
    html+=group('編集',pair(btn('rotate','90°','rotate'),btn('duplicate','複製','copy'))+btn('delete','削除','trash'));
   }else if(isDrawing){
    html=group(esc(this.part?.name||toolsList[kind]?.[0]),attributes(source,kind,false)+
-    '<p class="muted">'+esc(this.hint())+'</p>'+btn('finish','選択に戻る','select'))+
+    '<p id="drawHint" class="muted">'+esc(this.hint())+'</p>'+btn('finish','選択に戻る','select'))+
     group('作図補助',check('snap','スナップ',this.snap,true)+check('ortho','直交',this.ortho,true)+check('grid','グリッド表示',this.grid,true));
   }else html=settings();
   const fields=$('fields'),pos=fields.scrollTop;fields.innerHTML=html;
@@ -2359,6 +2472,7 @@ const A={
   this.toolbar();this.properties();this.paintShapes();this.paintView();
  };
  A.hint=function(){
+  if(this.touchMode)return this.touchHint();
   const started=!!this.draft.length;
   switch(this.tool){
    case 'select':{
@@ -2390,7 +2504,7 @@ const A={
   if(!['line','band'].includes(s?.type)||s.pts.length<2)return null;
   const a=s.pts[0],b=s.pts.at(-1),span=distance(a,b);
   // Keep both handles reachable and leave room to move even a very short line.
-  const extra=Math.max(0,13/this.view.k-span/2);
+  const extra=Math.max(0,(this.touchMode?23:13)/this.view.k-span/2);
   const dx=span?(b.x-a.x)/span:1,dy=span?(b.y-a.y)/span:0;
   // Leave arrow tips visible between the stroke and the length grips.
   const gap=side=>Math.max(extra,CAD.hasArrow(s,side)?12/this.view.k:0);
@@ -2399,12 +2513,12 @@ const A={
           {s,index:s.pts.length-1,p:pt(b.x+last*dx,b.y+last*dy)}];
  };
  A.endpointAt=function(p,ends=this.endpoints()){
-  return p&&ends?.find(end=>distance(p,end.p)*this.view.k<=9);
+  return p&&ends?.find(end=>distance(p,end.p)*this.view.k<=(this.touchMode?16:9));
  };
  A.lineTurnHandle=function(ends=this.endpoints()){
   if(!ends)return null;
   const [start,end]=ends,{x,y,k}=this.view,axis=angleOf(start.p,end.p);
-  const offset=angle=>polar(end.p,32/k,axis+angle);
+  const offset=angle=>polar(end.p,(this.touchMode?45:32)/k,axis+angle);
   // Keep the grip on the same side throughout a drag. Near an edge, offer it beside the line.
   if(this.drag?.kind==='rotate')return offset(this.drag.gripOffset);
   for(const angle of [0,-90,90,-125,125]){
@@ -2414,7 +2528,7 @@ const A={
   return offset(0);
  };
  A.lineTurnAt=function(p,handle=this.lineTurnHandle()){
-  return handle&&p&&distance(p,handle)*this.view.k<=12;
+  return handle&&p&&distance(p,handle)*this.view.k<=(this.touchMode?19:12);
  };
  A.symbolHandles=function(){
   if(this.tool!=='select'||this.sel.size!==1)return null;
@@ -2443,7 +2557,7 @@ const A={
  };
  A.symbolHandleAt=function(p,handles=this.symbolHandles()){
   if(!handles||!p)return null;
-  for(const kind of ['rotate','size'])if(distance(p,handles[kind])*this.view.k<=10)return kind;
+  for(const kind of ['rotate','size'])if(distance(p,handles[kind])*this.view.k<=(this.touchMode?17:10))return kind;
   return null;
  };
  A.overlay=function(){
@@ -2511,6 +2625,7 @@ const A={
     out+='<g transform="translate('+c.x+' '+c.y+') scale('+1/k+')"><rect x="-5" y="-5" width="10" height="10" fill="#ffffff90" stroke="#e07829" stroke-width="2"/><text x="9" y="'+(d?5:-10)+'" font-size="12" fill="#9c5214">'+label+'</text></g>';
    }
   }
+  out+=this.touchOverlay();
   if(this.tool==='paper'||d?.kind==='paper')out+=box(this.paper(),'#0b8074');
   $('overlay').innerHTML=out;
   const over=this.symbolHandleAt(this.raw,handles);
@@ -2519,8 +2634,10 @@ const A={
   else if(this.tool==='pan'||this.space||over==='rotate'||this.lineTurnAt(this.raw,turn)||this.endpointAt(this.raw,ends))svg.style.cursor='grab';
   else if(over==='size')svg.style.cursor='nwse-resize';
   else svg.style.cursor=this.tool==='paper'?'move':this.tool==='select'?'default':'crosshair';
-  $('activeTool').textContent=this.part?.name||toolsList[this.tool]?.[0]||({pan:'画面移動',paper:'用紙移動',base:'基準点'})[this.tool];
+  $('activeTool').textContent=this.part?.name||surveyStyles[this.pen?.surveyType]?.title||toolsList[this.tool]?.[0]||({pan:'画面移動',paper:'用紙移動',base:'基準点'})[this.tool];
   $('hint').textContent=this.hint();
+  const guide=$('drawHint');
+  if(this.touchMode&&guide&&guide.textContent!==$('hint').textContent)guide.textContent=$('hint').textContent;
   if(c)$('xy').textContent='X '+round(c.x,1)+'　Y '+round(c.y,1)+' mm';
   const [start,end]=d?.kind==='endpoint'?(d.index?[d.fixed,c]:[c,d.fixed]):[this.draft.at(-1),c];
   $('measure').textContent=(this.number?'入力 '+this.number+'　':'')+(start&&end?round(distance(start,end))+' mm　'+round(angleOf(start,end),1)+'°':'');
@@ -2535,7 +2652,7 @@ const A={
   return A.cache??=A.doc.shapes.map(s=>({s,b:CAD.bounds(s,A.doc.paper.scale),...CAD.snapData(s,A.doc.paper.scale)}));
  }
  A.hit=function(p,event){
-  const near=5/this.view.k;
+  const near=(this.touchMode?11:5)/this.view.k;
   const direct=event?.target.closest?.('[data-shape]');
   const target=direct&&this.doc.shapes[direct.dataset.shape];
   // A visible text hit takes priority over a nearby icon's rectangular selection area.
@@ -2615,6 +2732,210 @@ const A={
    result=q;
   }
   return this.bandPoint(result);
+ };
+})();
+
+</script>
+<script>
+'use strict';
+(()=>{
+ const svg=$('drawing'),app=$('app'),inspector=$('inspector');
+ const compact=matchMedia('(max-width:949px)');
+ function panel(open){
+  app.classList.toggle('inspectorOpen',open);
+  $('toggleInspector').setAttribute('aria-expanded',String(open));
+ }
+ $('toggleInspector').onclick=()=>panel(!app.classList.contains('inspectorOpen'));
+ $('quickVoice').onclick=()=>{panel(false);$('voiceComment').click()};
+ compact.addEventListener('change',()=>panel(false));
+ function activate(){
+  A.touchMode=true;
+  document.documentElement.classList.add('touch');
+ }
+ if(navigator.maxTouchPoints>0||matchMedia('(any-pointer:coarse)').matches)activate();
+ const isTouch=e=>e.pointerType==='touch'||e.pointerType==='pen';
+ // Some mobile browsers omit the compatibility click after a quick gesture.
+ // Resolve a tap on release, preserving normal scroll, keyboard and mouse events.
+ const tapButtons='#parts button,.tools button,#fields button,#view button,footer button,#inspector .panelTitle button,#palette button';
+ let tap=null,activated=null;
+ const travel=(e,p)=>Math.hypot(e.clientX-p.x,e.clientY-p.y);
+ document.addEventListener('pointerdown',e=>{
+  tap=null;activated=null;
+  if(isTouch(e)&&!A.touchMode)activate();
+  if(isTouch(e)&&e.isPrimary&&e.button===0){
+   const button=e.target.closest(tapButtons);
+   if(button&&!button.disabled)tap={button,id:e.pointerId,x:e.clientX,y:e.clientY};
+  }
+  if(!app.classList.contains('inspectorOpen')||inspector.contains(e.target)||e.target.closest('#toggleInspector,dialog,#palette'))return;
+  panel(false);
+ },true);
+ document.addEventListener('pointermove',e=>{
+  if(tap?.id===e.pointerId&&travel(e,tap)>10)tap=null;
+ },true);
+ document.addEventListener('pointercancel',()=>{tap=null},true);
+ document.addEventListener('pointerup',e=>{
+  const press=tap;
+  if(!press||press.id!==e.pointerId)return;
+  tap=null;
+  const {button}=press;
+  if(travel(e,press)>10||!button.isConnected||button.disabled)return;
+  const target=document.elementFromPoint(e.clientX,e.clientY);
+  if(!button.contains(target))return;
+  e.preventDefault();
+  activated={button,x:e.clientX,y:e.clientY,time:performance.now()};
+  button.click();
+ },true);
+ document.addEventListener('click',e=>{
+  // WebKit may tag the follow-up click as a mouse click. A real new press
+  // has already cleared activated in pointerdown.
+  if(!activated||!e.isTrusted||!e.detail||performance.now()-activated.time>700)return;
+  if(activated.button.contains(e.target)||travel(e,activated)<12){
+   activated=null;
+   e.preventDefault();e.stopImmediatePropagation();
+  }
+ },true);
+ A.closeInspector=()=>panel(false);
+
+ A.touchHint=function(){
+  const n=this.draft.length;
+  switch(this.tool){
+   case 'select':
+    if(this.sel.size===1)return 'ドラッグで移動　つまみで調整';
+    return 'タップで選択　2本指で拡大・縮小と移動';
+   case 'symbol':return this.queuedText?'アイコン、文字の順にタップ':'図面をタップして配置　続けて配置できます';
+   case 'text':return this.pendingText?'文字を置く位置をタップ':'文字の位置をタップして入力';
+   case 'band':
+   case 'line':{
+    const pts=this.lastLine?.pts;
+    if(pts)return round(distance(pts.at(-2),pts.at(-1)))+' mm　次の点で延長　「終了」で選択に戻る';
+    return n?'2点目をタップして線を確定':'1点目をタップ';
+   }
+   case 'polygon':return n<3?'頂点をタップ（'+n+' / 3点以上）':'次の頂点をタップ、または「確定」';
+   case 'circle':return n?'円周をタップ':'中心をタップ';
+   case 'rect':return n?'対角の点をタップ':'最初の角をタップ';
+   case 'dim':return ['始点をタップ','終点をタップ','引き出す位置をタップ'][n];
+   case 'leader':return n?'文字の位置をタップ':'引出し線の始点をタップ';
+   case 'paper':return 'ドラッグで用紙枠を移動';
+   case 'pan':return 'ドラッグで表示位置を移動';
+   case 'base':return '基準点をタップ';
+  }
+  return '';
+ };
+
+ // Finger lifts remove the hovering cursor. Keep accepted vertices and edges visible.
+ A.touchOverlay=function(){
+  if(!this.touchMode)return '';
+  const t=this.tool,pts=this.draft,n=pts.length,k=this.view.k;
+  const path=(t==='band'&&!this.lastLine&&n>=2)||t==='polygon';
+  const rotate=t==='symbol'||(t==='text'&&this.pendingText)||
+   (t==='select'&&this.sel.size===1&&['symbol','text','line','band'].includes(this.selected()[0]?.type));
+  $('touchActions').hidden=t==='select'&&!rotate;
+  $('touchRotate').hidden=!rotate;
+  $('touchBack').hidden=!((path||t==='dim')&&n>1);
+  $('touchCancel').hidden=!((n&&!this.lastLine)||this.queuedText||this.pendingText);
+  const finish=$('touchFinish');
+  finish.disabled=t==='polygon'&&n<3;
+  finish.hidden=t==='select'||!!this.pendingText||(!path&&n>0&&!this.lastLine);
+  const label=path?'確定':t==='symbol'?'配置終了':'終了';
+  if(finish.lastElementChild.textContent!==label)finish.lastElementChild.textContent=label;
+  if(!n)return '';
+  let out='';
+  if(!this.cursor&&n>1){
+   const preview=this.draftPreview();
+   if(preview)out+='<g opacity=".85">'+CAD.render(preview,this.doc.paper.scale)+'</g>';
+   else out+='<polyline points="'+pts.map(p=>p.x+','+p.y).join(' ')+'" fill="none" stroke="#078271" stroke-width="'+1.6/k+'"/>';
+  }
+  return out+pts.map((p,i)=>'<circle data-vertex="'+i+'" cx="'+p.x+'" cy="'+p.y+'" r="'+(i===n-1?5:3.5)/k+'" fill="'+(i===n-1?'#078271':'white')+'" stroke="'+(i===n-1?'white':'#078271')+'" stroke-width="'+1.8/k+'"/>').join('');
+ };
+
+ A.setupTouch=function({finish,pointClick,updatePointer,drop,editLabel}){
+  this.finishDrawing=finish;
+  $('touchCancel').onclick=()=>this.choose('select');
+  $('touchBack').onclick=()=>{this.draft.pop();this.cursor=null;this.marker=null;this.refresh()};
+  $('touchFinish').onclick=()=>finish();
+  $('touchRotate').onclick=()=>{
+   const s=this.part||this.pen;
+   if(this.sel.size)this.rotate(90);
+   else if(s){s.angle=degrees((s.angle||0)+90);this.refresh()}
+  };
+
+  // Commit the drawing point only on release. A second finger can then take over
+  // for pinch/pan without leaving a point behind or moving a selected object.
+  const fingers=new Map();
+  let placing=false,pinch=null,lastTap=null,previousSelection=null;
+  const clearCursor=()=>{this.cursor=null;this.raw=null;this.marker=null};
+  function pair(){
+   const [a,b]=fingers.values();
+   return {mid:pt((a.x+b.x)/2,(a.y+b.y)/2),span:Math.max(1,distance(a,b))};
+  }
+  function handle(e){
+   e.preventDefault();e.stopImmediatePropagation();
+  }
+  svg.addEventListener('pointerdown',e=>{
+   if(!isTouch(e)||e.button!==0)return;
+   this.lastTouch=performance.now();
+   fingers.set(e.pointerId,this.screen(e));
+   if(fingers.size===1)previousSelection=new Set(this.sel);
+   if(fingers.size>=2||pinch){
+    handle(e);svg.setPointerCapture(e.pointerId);
+    if(fingers.size===2){
+     if(this.drag){drop(true);this.sel=previousSelection;this.refresh()}
+     placing=false;lastTap=null;clearCursor();
+     const {mid,span}=pair();
+     pinch={anchor:this.world(mid),span,k:this.view.k};
+     this.overlay();
+    }
+    return;
+   }
+   if(['select','paper','pan'].includes(this.tool)||this.space)return;
+   handle(e);svg.focus({preventScroll:true});svg.setPointerCapture(e.pointerId);
+   placing=true;updatePointer(e);this.overlay();
+  },true);
+  svg.addEventListener('pointermove',e=>{
+   if(!fingers.has(e.pointerId))return;
+   fingers.set(e.pointerId,this.screen(e));
+   if(pinch){
+    handle(e);
+    if(fingers.size!==2)return;
+    const {mid,span}=pair(),k=clamp(pinch.k*span/pinch.span,1e-7,25);
+    this.fitMode=null;
+    this.view={k,x:mid.x-pinch.anchor.x*k,y:mid.y-pinch.anchor.y*k};
+    this.paintView();
+   }else if(placing){
+    handle(e);updatePointer(e);this.overlay();
+   }
+  },true);
+  function release(e){
+   if(e.type==='lostpointercapture'&&svg.hasPointerCapture(e.pointerId))return;
+   if(!fingers.delete(e.pointerId))return;
+   const cancelled=e.type!=='pointerup';
+   A.lastTouch=performance.now();
+   if(pinch){
+    handle(e);
+    if(!fingers.size)pinch=null;
+    return;
+   }
+   if(placing){
+    handle(e);placing=false;lastTap=null;
+    if(!cancelled){
+     updatePointer(e);
+     const p=A.screen(e);
+     if(p.x>=0&&p.y>=0&&p.x<svg.clientWidth&&p.y<svg.clientHeight)pointClick(A.cursor,e);
+    }
+    clearCursor();A.overlay();return;
+   }
+   const drag=A.drag;
+   if(!cancelled&&drag?.kind==='move'&&!drag.moved&&A.sel.size===1){
+    const s=drag.source,now=performance.now(),p=A.screen(e);
+    if(s.id===lastTap?.id&&now-lastTap.time<390&&distance(p,lastTap.p)<18&&
+       (['text','symbol','leader','dim'].includes(s.type)||s.comment)){
+     handle(e);drop();lastTap=null;editLabel(s,drag.note?.key);
+    }else lastTap={id:s.id,time:now,p};
+   }else lastTap=null;
+   if(cancelled&&A.drag)drop(true);
+  }
+  for(const name of ['pointerup','pointercancel','lostpointercapture'])svg.addEventListener(name,release,true);
+  window.addEventListener('blur',()=>{fingers.clear();placing=false;pinch=null;lastTap=null;clearCursor()});
  };
 })();
 
@@ -3133,6 +3454,7 @@ const A={
   this.draft=[];this.number='';this.marker=null;this.part=null;this.tool='select';this.anchor=null;this.drag=null;this.registration=null;this.previewSymbol=null;
  };
  A.choose=function(tool,part=null,surveyType=null){
+  this.closeInspector();
   const textSource=tool==='text'&&(this.sel.size===1?this.selected()[0]:this.tool==='symbol'?this.lastSymbol||this.part:null);
   this.reset();this.tool=tool;this.sel.clear();
   if(textSource&&(textSource.type==='symbol'||textSource.kind)){
@@ -3225,6 +3547,9 @@ const A={
   if((this.tool==='polygon'||this.tool==='dim')&&points.length===2)return create('line',points);
   return create(this.tool,points);
  };
+ A.draftPreview=function(){
+  if(this.tool==='band'||(this.tool==='polygon'&&this.draft.length>=3))return create(this.tool,this.draft);
+ };
  function commit(s){
   A.draft=[];A.number='';A.anchor=null;
   if(s.type==='leader')A.pen=null;
@@ -3293,6 +3618,17 @@ const A={
    commit(A.lastLine);
    if(queued){A.placePathText(A.lastLine,queued.value,queued.spoken);return}
    A.draft=[p];
+  }else if(tool==='band'&&(e?.pointerType==='touch'||e?.pointerType==='pen'||A.lastLine?.type==='band')){
+   // Save on the second tap. Further taps extend this same band and keep its joints continuous.
+   const queued=A.queuedText;
+   if(A.lastLine){
+    A.edit(()=>A.lastLine.pts.push(p));
+   }else{
+    A.lastLine=create('band',[...d,p]);
+    A.queuedText=null;commit(A.lastLine);
+   }
+   A.draft=[p];
+   if(queued){A.placePathText(A.lastLine,queued.value,queued.spoken);return}
   }else if(tool==='polygon'||tool==='band'){
    if(tool==='polygon'&&d.length>=3&&distance(d[0],p)<0.001){finish();return}
    d.push(p);
@@ -3374,7 +3710,8 @@ const A={
   e.preventDefault();svg.focus();startDrag('paper',e,{before:A.snapshot()});A.overlay();
  }
  $('paperHandle').onpointerdown=paperDrag;
- svg.oncontextmenu=e=>{e.preventDefault();if(!A.drag)finish()};
+ A.setupTouch({finish,pointClick,updatePointer,drop,editLabel});
+ svg.oncontextmenu=e=>{e.preventDefault();if(!A.drag&&e.pointerType!=='touch'&&!(performance.now()-A.lastTouch<650))finish()};
  svg.onpointerdown=e=>{
   if(e.button===2||A.drag)return;
   e.preventDefault();svg.focus({preventScroll:true});
@@ -3411,7 +3748,7 @@ const A={
   const d=A.drag;
   if(!d){updatePointer(e);A.overlay();return}
   const now=A.screen(e);
-  if(!d.moved&&distance(now,d.start)<3)return;
+  if(!d.moved&&distance(now,d.start)<(e.pointerType==='touch'?6:3))return;
   d.moved=true;
   const dx=now.x-d.last.x,dy=now.y-d.last.y,k=A.view.k;d.last=now;
   if(d.kind==='endpoint'){moveEndpoint(d,now,e);return}
@@ -3463,6 +3800,7 @@ const A={
  svg.onpointerleave=()=>{if(!A.drag){A.cursor=null;A.overlay()}};
  svg.ondblclick=e=>{
   e.preventDefault();
+  if(performance.now()-A.lastTouch<650)return;
   if(['line','polygon','band'].includes(A.tool)){finish();return}
   if(A.tool!=='select')return;
   // Pointer capture can retarget a double click from the text to the outer SVG.

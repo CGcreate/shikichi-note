@@ -1359,7 +1359,8 @@ const A={
  $('save').onclick=()=>A.save();
  $('print').onclick=()=>{A.preparePrint();window.print()};
  $('help').onclick=()=>A.modal('操作ガイド',
-  (A.touchMode?'<h3>タップで作図</h3><p>直線・道路・二重線・側溝・CB塀は、1点目に緑の丸が付き、2点目で線が確定します。続けてタップすると延長できます。「終了」で選択に戻ります。</p>'+
+  (A.touchMode?'<h3>タップで作図</h3><p>図面を1本指で約0.5秒長押しすると、PCの右クリックと同じ操作になります。連続配置や線を終了し、始点だけなら取り消します。多角形は3点以上で閉じます。</p>'+
+   '<p>直線・道路・二重線・側溝・CB塀は、1点目に緑の丸が付き、2点目で線が確定します。続けてタップすると延長できます。「終了」でも選択に戻ります。</p>'+
    '<p>敷地境界、建物、隣地、多角形は3点以上をタップして「確定」を押します。杭や桝は部品を選んで置く位置をタップします。</p>'+
    '<p>2本指で拡大・縮小と画面移動ができます。文字はダブルタップで編集できます。右のパネルが隠れているときは「設定・編集」をタップします。</p><h3>共通操作とPCの使い方</h3>':'')+
   '<p>アイコンを置くと名前も一緒に入ります。名前は普通の文字なので、単独で移動・編集・削除できます。「音声コメント」では部品名のあとに寸法などを追記できます。</p>'+
@@ -2802,15 +2803,15 @@ const A={
    case 'select':
     if(this.sel.size===1)return 'ドラッグで移動　つまみで調整';
     return 'タップで選択　2本指で拡大・縮小と移動';
-   case 'symbol':return this.queuedText?'アイコン、文字の順にタップ':'図面をタップして配置　続けて配置できます';
+   case 'symbol':return this.queuedText?'アイコン、文字の順にタップ　長押しで中止':'タップで連続配置　長押しで終了';
    case 'text':return this.pendingText?'文字を置く位置をタップ':'文字の位置をタップして入力';
    case 'band':
    case 'line':{
     const pts=this.lastLine?.pts;
-    if(pts)return round(distance(pts.at(-2),pts.at(-1)))+' mm　次の点で延長　「終了」で選択に戻る';
-    return n?'2点目をタップして線を確定':'1点目をタップ';
+    if(pts)return round(distance(pts.at(-2),pts.at(-1)))+' mm　次の点で延長　長押しで終了';
+    return n?'2点目をタップして線を確定　長押しで中止':'1点目をタップ';
    }
-   case 'polygon':return n<3?'頂点をタップ（'+n+' / 3点以上）':'次の頂点をタップ、または「確定」';
+   case 'polygon':return n<3?'頂点をタップ（'+n+' / 3点以上）　長押しで中止':'次の頂点をタップ　長押しで確定';
    case 'circle':return n?'円周をタップ':'中心をタップ';
    case 'rect':return n?'対角の点をタップ':'最初の角をタップ';
    case 'dim':return ['始点をタップ','終点をタップ','引き出す位置をタップ'][n];
@@ -2864,6 +2865,30 @@ const A={
   const fingers=new Map();
   let placing=false,pinch=null,lastTap=null,previousSelection=null;
   const clearCursor=()=>{this.cursor=null;this.raw=null;this.marker=null};
+  const holdMs=500,holdSlop=10;
+  let hold=null,heldId=null;
+  function cancelHold(){
+   if(hold)clearTimeout(hold.timer);
+   hold=null;
+  }
+  function finishHold(){
+   if(!hold)return;
+   const {id,tool,draft}=hold;
+   cancelHold();
+   if(fingers.size!==1||!fingers.has(id)||pinch||A.drag?.moved||
+      tool!==A.tool||draft!==A.draft||document.hidden||$('dialog').open)return;
+   // Consume the release before switching tools, so it cannot place another point.
+   heldId=id;placing=false;lastTap=null;clearCursor();
+   const closed=tool==='polygon'&&draft.length>=3;
+   const cancelled=!closed&&!A.lastLine&&(draft.length||A.pendingText||A.queuedText);
+   finish();
+   if(A.tool==='select'&&tool!=='select'){
+    A.toast(closed?'多角形を確定しました。':cancelled?'作図を中止しました。':
+     tool==='symbol'?'連続配置を終了しました。':'選択に戻りました。',1200);
+   }
+  }
+  // A second contact anywhere on screen invalidates a one-finger hold.
+  document.addEventListener('pointerdown',cancelHold,true);
   function pair(){
    const [a,b]=fingers.values();
    return {mid:pt((a.x+b.x)/2,(a.y+b.y)/2),span:Math.max(1,distance(a,b))};
@@ -2871,6 +2896,9 @@ const A={
   function handle(e){
    e.preventDefault();e.stopImmediatePropagation();
   }
+  svg.addEventListener('contextmenu',e=>{
+   if(fingers.size||isTouch(e))handle(e);
+  },true);
   svg.addEventListener('pointerdown',e=>{
    if(!isTouch(e)||e.button!==0)return;
    this.lastTouch=performance.now();
@@ -2880,12 +2908,16 @@ const A={
     handle(e);svg.setPointerCapture(e.pointerId);
     if(fingers.size===2){
      if(this.drag){drop(true);this.sel=previousSelection;this.refresh()}
-     placing=false;lastTap=null;clearCursor();
+     placing=false;heldId=null;lastTap=null;clearCursor();
      const {mid,span}=pair();
      pinch={anchor:this.world(mid),span,k:this.view.k};
      this.overlay();
     }
     return;
+   }
+   if(e.isPrimary&&!this.space){
+    hold={id:e.pointerId,x:e.clientX,y:e.clientY,start:e.timeStamp,tool:this.tool,
+     draft:this.draft,timer:setTimeout(finishHold,holdMs)};
    }
    if(['select','paper','pan'].includes(this.tool)||this.space)return;
    handle(e);svg.focus({preventScroll:true});svg.setPointerCapture(e.pointerId);
@@ -2893,6 +2925,8 @@ const A={
   },true);
   svg.addEventListener('pointermove',e=>{
    if(!fingers.has(e.pointerId))return;
+   if(e.pointerId===heldId){handle(e);return}
+   if(hold&&travel(e,hold)>holdSlop)cancelHold();
    fingers.set(e.pointerId,this.screen(e));
    if(pinch){
     handle(e);
@@ -2907,9 +2941,16 @@ const A={
   },true);
   function release(e){
    if(e.type==='lostpointercapture'&&svg.hasPointerCapture(e.pointerId))return;
-   if(!fingers.delete(e.pointerId))return;
+   if(!fingers.has(e.pointerId))return;
    const cancelled=e.type!=='pointerup';
+   if(hold?.id===e.pointerId){
+    // A busy browser may dispatch pointerup before the timer callback.
+    if(!cancelled&&e.timeStamp-hold.start>=holdMs&&travel(e,hold)<=holdSlop)finishHold();
+    cancelHold();
+   }
+   fingers.delete(e.pointerId);
    A.lastTouch=performance.now();
+   if(e.pointerId===heldId){heldId=null;handle(e);return}
    if(pinch){
     handle(e);
     if(!fingers.size)pinch=null;
@@ -2935,7 +2976,11 @@ const A={
    if(cancelled&&A.drag)drop(true);
   }
   for(const name of ['pointerup','pointercancel','lostpointercapture'])svg.addEventListener(name,release,true);
-  window.addEventListener('blur',()=>{fingers.clear();placing=false;pinch=null;lastTap=null;clearCursor()});
+  function resetTouches(){
+   cancelHold();heldId=null;fingers.clear();placing=false;pinch=null;lastTap=null;clearCursor();
+  }
+  window.addEventListener('blur',resetTouches);
+  document.addEventListener('visibilitychange',()=>{if(document.hidden)resetTouches()});
  };
 })();
 

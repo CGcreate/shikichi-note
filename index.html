@@ -265,7 +265,7 @@ button>svg,button>span,button>i,button>b,button>svg *{pointer-events:none}
  .touch #app{--right:238px;--side:194px}
  .touch #drawTools button{padding-inline:3px;min-width:42px}
  .touch .tools select{width:69px;padding-inline:2px}
- .touch #drawTools{min-width:386px}
+ .touch #drawTools{min-width:429px}
  .touch .tools #snap,.touch .tools #ortho,.touch .tools #fit{flex-direction:column;gap:0}
  .touch #panelName{font-size:13px}
  .touch #measure{display:none}
@@ -305,7 +305,7 @@ button>svg,button>span,button>i,button>b,button>svg *{pointer-events:none}
  #app #parts .survey-options button{font-size:11px;gap:3px}
  #parts .survey-options i{margin:0;width:13px}
  #app .tools{overflow-x:auto;justify-content:flex-start}
- #app #drawTools{min-width:360px}
+ #app #drawTools{min-width:409px}
  #app #touchActions button,#app #narrowActions button{font-size:12px;padding-inline:5px}
 }
 @media print{#app,dialog,#palette{display:none!important}#printHost{display:block}#printHost svg{display:block}html,body{margin:0;padding:0;print-color-adjust:exact;-webkit-print-color-adjust:exact}}
@@ -530,7 +530,7 @@ button>svg,button>span,button>i,button>b,button>svg *{pointer-events:none}
     pivot = point(pivot || { x: 0, y: 0 });
     if (Array.isArray(shape.pts)) shape.pts = shape.pts.map(p => rotatePoint(point(p), degrees, pivot));
     if (shape.p) shape.p = rotatePoint(point(shape.p), degrees, pivot);
-    if (shape.type === 'text' || shape.type === 'symbol') shape.angle = (num(shape.angle) + num(degrees)) % 360;
+    if (['text','symbol','ellipse'].includes(shape.type)) shape.angle = (num(shape.angle) + num(degrees)) % 360;
     return shape;
   };
   function symbolTransform(p, symbol, def) {
@@ -646,6 +646,10 @@ button>svg,button>span,button>i,button>b,button>svg *{pointer-events:none}
       if (Array.isArray(s.pts)) s.pts = s.pts.map(p => symbolTransform(point(p), symbol, def));
       if (s.p) s.p = symbolTransform(point(s.p), symbol, def);
       if (s.type === 'circle') s.radius = Math.max(0, num(s.radius) * Math.sqrt(Math.abs(sx * sy)));
+      if (s.type === 'ellipse') {
+        s.width *= Math.abs(sx);
+        s.height *= Math.abs(sy);
+      }
       if (s.type === 'band') {
         s.width = Math.max(0, num(s.width) * Math.sqrt(Math.abs(sx * sy)));
         s.joint = num(s.joint) * Math.sqrt(Math.abs(sx * sy));
@@ -655,7 +659,7 @@ button>svg,button>span,button>i,button>b,button>svg *{pointer-events:none}
       const resizeFactor = Math.sqrt(Math.abs(sx * sy));
       if (s.comment) s.commentSize = CAD.commentSize(s) * paperFactor * resizeFactor;
       if (Number.isFinite(Number(s.size))) s.size = num(s.size) * paperFactor * resizeFactor;
-      if (s.type === 'text') s.angle = (num(s.angle) + num(symbol.angle)) % 360;
+      if (s.type === 'text' || s.type === 'ellipse') s.angle = (num(s.angle) + num(symbol.angle)) % 360;
       result.push(s);
     }
     if (includeNotes) result.push(...CAD.symbolNotes(symbol, scale).map(note => note.shape));
@@ -809,6 +813,26 @@ button>svg,button>span,button>i,button>b,button>svg *{pointer-events:none}
     if (CAD.hasArrow(shape, 'end')) addHead(pts.length - 1, pts.length - 2);
     return heads;
   };
+  // Convert the rotated ellipse to a unit circle for selection and snapping.
+  CAD.ellipseLocal = function (s, p) {
+    const q = sub(rotatePoint(p, -num(s.angle), s.p), s.p);
+    return {x:2 * q.x / s.width, y:2 * q.y / s.height};
+  };
+  CAD.ellipseWorld = function (s, q) {
+    return rotatePoint(add(s.p, {x:q.x * s.width / 2, y:q.y * s.height / 2}), s.angle, s.p);
+  };
+  function ellipseHitsBox(s, box, pad) {
+    const rect = {x:box.x-pad, y:box.y-pad, w:box.w+2*pad, h:box.h+2*pad};
+    const vertices = corners(rect).map(p => CAD.ellipseLocal(s, p));
+    // An empty interior is selectable only when the box reaches the rim.
+    const filled = (s.fill && s.fill !== 'none') || (s.hatch && s.hatch !== 'none');
+    if (!filled && vertices.every(p => Math.hypot(p.x, p.y) < 1-1e-9)) return false;
+    if (isInside(s.p, rect)) return true;
+    return segmentsOf(vertices, true).some(([a,b]) => {
+      const v = sub(b, a), t = Math.max(0, Math.min(1, -(a.x*v.x + a.y*v.y) / (v.x*v.x + v.y*v.y || 1)));
+      return Math.hypot(a.x + t*v.x, a.y + t*v.y) <= 1+1e-9;
+    });
+  }
   CAD.bounds = function (shape, scale) {
     if (!shape) return { x: 0, y: 0, w: 0, h: 0 };
     scale = Math.max(0.001, num(scale, 1));
@@ -827,6 +851,12 @@ button>svg,button>span,button>i,button>b,button>svg *{pointer-events:none}
       return rectFromPoints(boxes.flatMap(corners), 0);
     }
     if (shape.type === 'text') return textBounds(shape, scale);
+    if (shape.type === 'ellipse') {
+      const angle = num(shape.angle) * Math.PI / 180, c = Math.cos(angle), s = Math.sin(angle);
+      const x = Math.hypot(shape.width*c, shape.height*s) / 2 + pad;
+      const y = Math.hypot(shape.width*s, shape.height*c) / 2 + pad;
+      return {x:shape.p.x-x, y:shape.p.y-y, w:x*2, h:y*2};
+    }
     if (shape.type === 'circle') {
       const p = point(shape.p), r = Math.max(0, num(shape.radius)) + pad;
       return { x: p.x - r, y: p.y - r, w: r * 2, h: r * 2 };
@@ -870,6 +900,11 @@ button>svg,button>span,button>i,button>b,button>svg *{pointer-events:none}
       [{ x: p.x + r, y: p.y }, { x: p.x - r, y: p.y }, { x: p.x, y: p.y + r }, { x: p.x, y: p.y - r }].forEach(q => addPoint(q, 'end'));
       return { points, segments };
     }
+    if (shape.type === 'ellipse') {
+      addPoint(point(shape.p), 'center');
+      for (const [x,y] of [[1,0],[-1,0],[0,1],[0,-1]]) addPoint(CAD.ellipseWorld(shape,{x,y}), 'end');
+      return { points, segments };
+    }
     if (shape.type === 'text') { addPoint(point(shape.p), 'base'); return { points, segments }; }
     pts.forEach(p => addPoint(p, 'end'));
     const closed = shape.type === 'polygon';
@@ -891,6 +926,7 @@ button>svg,button>span,button>i,button>b,button>svg *{pointer-events:none}
     if (b.x > box.x + box.w || b.x + b.w < box.x || b.y > box.y + box.h || b.y + b.h < box.y) return false;
     const comment = CAD.pathComment(shape, scale);
     if (comment && CAD.intersects(comment, box, scale)) return true;
+    if (shape.type === 'ellipse') return ellipseHitsBox(shape, box, Math.max(0, num(shape.weight, 0.18) * num(scale, 1) / 2));
     if (shape.type === 'text' || shape.type === 'symbol') {
       if (shape.type === 'symbol') return CAD.explode(shape, scale).some(child => CAD.intersects(child, box, scale));
       return true;
@@ -1088,10 +1124,15 @@ button>svg,button>span,button>i,button>b,button>svg *{pointer-events:none}
         return hatchId(shape) ? base + polygon(values, `stroke="none" fill="url(#${hatchId(shape)})"`) : base;
       }
       case 'band': return band(shape, scale) + comment;
-      case 'circle': {
-        const geo = `cx="${fmt(p(shape.p).x)}" cy="${fmt(p(shape.p).y)}" r="${fmt(Math.max(0, n(shape.radius)))}"`;
-        const base = `<circle ${geo} ${stroke(shape, scale)} fill="${fill(shape.fill)}"/>`;
-        return hatchId(shape) ? base + `<circle ${geo} stroke="none" fill="url(#${hatchId(shape)})"/>` : base;
+      case 'circle':
+      case 'ellipse': {
+        const tag = shape.type, cx = fmt(p(shape.p).x), cy = fmt(p(shape.p).y);
+        const radii = tag === 'ellipse'
+          ? `rx="${fmt(n(shape.width) / 2)}" ry="${fmt(n(shape.height) / 2)}" transform="rotate(${fmt(shape.angle)} ${cx} ${cy})"`
+          : `r="${fmt(Math.max(0, n(shape.radius)))}"`;
+        const geo = `cx="${cx}" cy="${cy}" ${radii}`;
+        const base = `<${tag} ${geo} ${stroke(shape, scale)} fill="${fill(shape.fill)}"/>`;
+        return hatchId(shape) ? base + `<${tag} ${geo} stroke="none" fill="url(#${hatchId(shape)})"/>` : base;
       }
       case 'dim': return dimension(shape, scale);
       case 'leader': return leader(shape, scale);
@@ -1141,6 +1182,7 @@ const icons={
  line:'M7 17 17 7M3 17h4v4H3zM17 3h4v4h-4z',band:'M3 16 16 3M8 21 21 8',
  rect:'M3 5h18v14H3z',polygon:'M12 2 2 10l4 11h12l4-11z',
  circle:'M21 12a9 9 0 1 1-18 0 9 9 0 1 1 18 0M12 12h.2',
+ ellipse:'M22 12a10 6 0 1 1-20 0 10 6 0 1 1 20 0M12 12h.2',
  dim:'M3 5v14M21 5v14M3 12h18M7 8l-4 4 4 4M17 8l4 4-4 4',
  text:'M5 7V4h14v3M12 4v16M8 20h8',
  leader:'M3 19 13 9h8M3 13v6h6M14 5h7',
@@ -1166,7 +1208,7 @@ const icons={
 function icon(name){
  return '<svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="'+icons[name]+'" '+(['grip','more'].includes(name)?'stroke-width="3"':'')+'/></svg>';
 }
-const toolsList={select:['選択','V'],line:['直線','L'],band:['二重線','W'],rect:['四角','B'],polygon:['多角形','P'],circle:['円','C'],dim:['寸法','D'],text:['文字','T'],leader:['引出し','A']};
+const toolsList={select:['選択','V'],line:['直線','L'],band:['二重線','W'],rect:['四角','B'],polygon:['多角形','P'],circle:['円','C'],ellipse:['楕円','E'],dim:['寸法','D'],text:['文字','T'],leader:['引出し','A']};
 const scaleList=[50,100,200,250,300,500], weights=[0.13,0.18,0.25,0.35,0.5,0.7];
 const colors={'黒':'#202b30','赤':CAD.boundaryRed,'青':'#236caa','茶':'#80503e','灰':'#77858b'};
 const surveyStyles={
@@ -1248,7 +1290,7 @@ const A={
   if(d.kind==='band')requireValid(Number.isFinite(d.joint)&&d.joint>=0);
  }
  function validShape(s,child=false){
-  requireValid(s&&['line','band','circle','polygon','dim','text','leader','symbol'].includes(s.type));
+  requireValid(s&&['line','band','circle','ellipse','polygon','dim','text','leader','symbol'].includes(s.type));
   if(!child)requireValid(typeof s.id==='string'&&s.id.length>0);
   for(const key of ['text','partName','label','parent','comment','nameTextId'])if(s[key]!=null)requireValid(typeof s[key]==='string');
   for(const key of ['weight','size','angle','joint'])if(s[key]!=null)requireValid(Number.isFinite(s[key]));
@@ -1261,13 +1303,14 @@ const A={
   if(s.arrow!=null)requireValid(s.type==='line'&&['none','start','end','both'].includes(s.arrow));
   if(s.fill!=null)requireValid(s.fill==='none'||validColor(s.fill));
   if(s.pts!=null)requireValid(Array.isArray(s.pts)&&s.pts.length<30000&&s.pts.every(point));
-  if(['circle','symbol','text'].includes(s.type))requireValid(point(s.p));
+  if(['circle','ellipse','symbol','text'].includes(s.type))requireValid(point(s.p));
   else requireValid(s.pts?.length>=({polygon:3,dim:3}[s.type]||2));
   if(s.type==='symbol'){requireValid(!child&&positive(s.width)&&positive(s.height));validDef(s.def)}
   if(s.rectangle)requireValid(s.type==='polygon'&&s.pts.length===4);
   if(s.parent)requireValid(s.type==='leader');
   if(s.leaderSymbolId!=null)requireValid(!child&&s.type==='text'&&typeof s.leaderSymbolId==='string');
   if(s.type==='circle')requireValid(positive(s.radius));
+  if(s.type==='ellipse')requireValid(positive(s.width)&&positive(s.height));
   if(s.type==='band')requireValid(positive(s.width));
  }
  function validateDoc(d){
@@ -1501,6 +1544,7 @@ const A={
   '<p>文字だけをドラッグして移動できます。文字を選び、回転矢印で角度、斜めの両矢印でサイズを調整します。右側で数値を指定することもできます。以前の注記や口径もドラッグで切り離せます。</p>'+
   '<p>マイクで新しく入力する文字の標準サイズは、アイコンや線の注記で2.4mm、何も選ばずに入れる音声コメントで3mmです。個別に変更したサイズはそのまま使えます。</p>'+
   '<p>「直径170、深さ680」は「170φ 深680」に整形されます。原文を使うときは「図面用に自動整形」を外します。</p>'+
+  '<p>「楕円」は中心を選び、斜めに離れた位置で外枠の角を指定します。中心を決めてから <kbd>4000,2000</kbd> と入力し、Enter で幅4,000 mm、高さ2,000 mm にできます。描いた後も輪郭を選ぶと回転やサイズ変更ができます。</p>'+
   '<p>左の「敷地境界」「建物」「隣地」は頂点を順にクリックし、ダブルクリックで閉じます。「道路」は線を引いて右クリックで終了します。道路やCB塀の注記には幅員や高さを、メーターの口径には直径を mm で入力できます。</p>'+
   '<p>左の部品を選び、図面をクリックして配置します。続けて配置でき、<kbd>R</kbd> で90°回転、<kbd>Esc</kbd> で終了します。</p>'+
   '<p>右側のスライダーで回転とサイズを調整できます。配置後は選択ツールで部品をクリックし、回転・拡大縮小のつまみをドラッグします。<kbd>Shift</kbd> を押しながら回転すると15°刻みです。</p>'+
@@ -2200,6 +2244,9 @@ const A={
   if(active!==turn)turn.value=Math.round(angle);
   setField('angle',angle);
   if(s.type==='line')return;
+  if(s.type==='ellipse'){
+   setField('width',s.width);setField('height',s.height);return;
+  }
   const size=$('partScale');
   if(isText(s)){
    const mm=s.size??2.5;
@@ -2231,7 +2278,7 @@ const A={
   }
   const pivot=s.p||s.pts[0],delta=angle-rotationAngle(s);
   for(const shape of A.related())CAD.rotate(shape,delta,pivot);
-  if(s.type==='symbol'||s.type==='text')s.angle=degrees(angle);
+  if(['symbol','text','ellipse'].includes(s.type))s.angle=degrees(angle);
  }
  function changeScale(s,value){
   if(isText(s)){s.size=value;return}
@@ -2415,7 +2462,12 @@ const A={
   }
   if(type==='dim')html+=select('unit','表示単位',units,s.unit)+(placed?str('text','表示文字（空欄で自動）',s.text):'');
   if(type==='circle'&&placed)html+=number('radius','半径 (mm)',s.radius,0.01);
-  if(['circle','polygon','rect'].includes(type)){
+  if(type==='ellipse'&&placed){
+   html+=number('width','幅 (mm)',s.width,.01)+number('height','高さ (mm)',s.height,.01)+
+    A.turnControls(number('angle','回転角度 (°)',rotationAngle(s)))+
+    '<p class="muted">右下の丸で幅と高さを変更できます。Shift を押しながら動かすと縦横比を保ちます。</p>';
+  }
+  if(['circle','ellipse','polygon','rect'].includes(type)){
    html+=select('hatch','ハッチング',{none:'なし',fine:'細かい斜線（建物）',diagonal:'斜線',cross:'クロス斜線'},s.hatch)+
     check('filled','塗りつぶし',!!s.fill&&s.fill!=='none')+
     (s.fill&&s.fill!=='none'?field('fill','塗りの色','<input KEY type="color" value="'+esc(s.fill)+'">'):'');
@@ -2435,13 +2487,13 @@ const A={
     A.turnControls(number('angle','回転角度 (°)',rotationAngle(s)))+dragGuide();
   }
   if(placed&&s.rectangle)html+=number('rectW','幅 (mm)',distance(s.pts[0],s.pts[1]),0.01)+number('rectH','高さ (mm)',distance(s.pts[0],s.pts[3]),0.01);
-  if(!part&&placed&&!['circle','line','text'].includes(type))html+=number('angle','角度 (°)',rotationAngle(s));
+  if(!part&&placed&&!['circle','ellipse','line','text'].includes(type))html+=number('angle','角度 (°)',rotationAngle(s));
   if(placed&&s.p)html+=number('x','位置 X',s.p.x)+number('y','位置 Y',s.p.y);
   return html;
  }
  function lockRatio(s){
   const d=s.def||s;
-  return ['sewage','hydrant','road','pin','valve','waterValve','unknown','utilityPole','manhole','traverse'].includes(d.kind)||d.shapes?.some(item=>item.type==='circle'||item.type==='band');
+  return ['sewage','hydrant','road','pin','valve','waterValve','unknown','utilityPole','manhole','traverse'].includes(d.kind)||d.shapes?.some(item=>['circle','ellipse','band'].includes(item.type));
  }
  A.properties=function(){
   const selected=this.selected(),single=selected.length===1?selected[0]:null;
@@ -2662,6 +2714,7 @@ const A={
    case 'select':{
     const type=this.sel.size===1&&this.selected()[0]?.type;
     if(type==='text')return '文字をドラッグで移動　丸いつまみで回転・拡大縮小　Shift で15°刻み';
+    if(type==='ellipse')return '上の丸で回転　右下の丸で幅と高さを調整　Shift で縦横比を固定';
     if(type==='symbol')return '上で回転　右上でコピー　左下でメモと接続　右下でサイズ調整';
     if(type==='line'||type==='band')return '回転矢印で角度調整（Shift で15°刻み）　両端の丸で伸縮　中央で移動';
     return 'クリックで選択　Shift で追加　ドラッグで移動・範囲選択';
@@ -2677,6 +2730,7 @@ const A={
    case 'line':if(this.queuedText)return '直線を描いてから文字の位置をクリック';break;
    case 'leader':return started?'注記を置く位置をクリック':'部品または引出し線の始点をクリック';
    case 'circle':return started?'円周をクリック、または半径を入力して Enter':'円の中心をクリック';
+   case 'ellipse':return started?'楕円を囲む枠の角をクリック　または 幅,高さ を入力して Enter':'楕円の中心をクリック';
    case 'rect':return started?'対角の点をクリック、または幅,高さ → Enter':'四角の始点をクリック';
    case 'polygon':return '頂点をクリック　ダブルクリックまたは Enter で閉じる';
   }
@@ -2717,9 +2771,14 @@ const A={
  };
  A.symbolHandles=function(){
   if(this.tool!=='select'||this.sel.size!==1)return null;
-  const s=this.selected()[0];if(!['symbol','text'].includes(s?.type))return null;
+  const s=this.selected()[0];if(!['symbol','text','ellipse'].includes(s?.type))return null;
   const k=this.view.k,p=s.p,a=(Number(s.angle)||0)*Math.PI/180;
   const rotate=(x,y)=>pt(p.x+x*Math.cos(a)-y*Math.sin(a),p.y+x*Math.sin(a)+y*Math.cos(a));
+  if(s.type==='ellipse'){
+   const w=s.width/2,h=s.height/2,gap=(this.touchMode?24:15)/k;
+   return {frame:{x:p.x-w,y:p.y-h,w:s.width,h:s.height},
+    rotate:rotate(0,-h-1.8*gap),size:rotate(w+gap,h+gap)};
+  }
   if(s.type==='text'){
    // Use the unrotated bounds so the grips follow the glyphs, also for left/right aligned labels.
    const frame=CAD.bounds({...s,angle:0},this.doc.paper.scale);
@@ -2825,6 +2884,11 @@ const A={
   if(c&&(!d||d.kind==='endpoint')&&!$('dialog').open){
    const preview=!d&&this.preview(c);
    if(preview){
+    if(preview.type==='ellipse'){
+     const {p,width,height}=preview;
+     out+=box({x:p.x-width/2,y:p.y-height/2,w:width,h:height},'#078271');
+     out+='<circle cx="'+p.x+'" cy="'+p.y+'" r="'+3/k+'" fill="#078271"/>';
+    }
     const name=preview.type==='symbol'?this.makeSymbolName(preview):null;
     out+='<g opacity="0.7">'+CAD.render(preview,scale)+(name?CAD.render(name,scale):'')+'</g>';
    }
@@ -2850,6 +2914,9 @@ const A={
   if(c)$('xy').textContent='X '+round(c.x,1)+'　Y '+round(c.y,1)+' mm';
   const [start,end]=d?.kind==='endpoint'?(d.index?[d.fixed,c]:[c,d.fixed]):[this.draft.at(-1),c];
   $('measure').textContent=(this.number?'入力 '+this.number+'　':'')+(start&&end?round(distance(start,end))+' mm　'+round(angleOf(start,end),1)+'°':'');
+  if(this.tool==='ellipse'&&start&&end&&!this.number){
+   $('measure').textContent='幅 '+round(2*Math.abs(end.x-start.x))+' × 高さ '+round(2*Math.abs(end.y-start.y))+' mm';
+  }
   if(ends&&d?.kind==='rotate')$('measure').textContent=round(degrees(rotationAngle(d.s)),2)+'°';
  };
  const within=(p,b,r=0)=>p.x>=b.x-r&&p.y>=b.y-r&&p.x<=b.x+b.w+r&&p.y<=b.y+b.h+r;
@@ -2902,6 +2969,7 @@ const A={
     if(within(local,CAD.bounds({...s,angle:0},this.doc.paper.scale),0))return s;
    }
    if(s.type==='circle'&&Math.abs(distance(s.p,p)-s.radius)<near)return s;
+   if(s.type==='ellipse'&&CAD.intersects(s,{x:p.x-near,y:p.y-near,w:2*near,h:2*near},this.doc.paper.scale))return s;
    if(segments.some(seg=>segDistance(p,seg)<=near))return s;
   }
   return target;
@@ -2923,6 +2991,30 @@ const A={
   const u=(d*d+a.radius*a.radius-b.radius*b.radius)/(2*d),h=Math.sqrt(Math.max(0,a.radius*a.radius-u*u)),angle=angleOf(a.p,b.p),q=polar(a.p,u,angle);
   for(const sign of [-1,1])offer(polar(q,h,angle+sign*90),'intersection');
  }
+ // Find nearby crossings of two curves without replacing their outlines with polygons.
+ function ellipseCross(a,b,cursor,tolerance,offer){
+  // Express a(t) in b's unit circle coordinates and solve |a(t)|² = 1.
+  const center=CAD.ellipseLocal(b,a.p);
+  const axis=q=>{
+   const end=CAD.ellipseLocal(b,CAD.ellipseWorld(a,q));
+   return pt(end.x-center.x,end.y-center.y);
+  };
+  const u=axis(pt(1,0)),v=axis(pt(0,1));
+  if(Math.hypot(center.x,center.y)<1e-9&&Math.abs(Math.hypot(u.x,u.y)-1)<1e-9&&
+     Math.abs(Math.hypot(v.x,v.y)-1)<1e-9&&Math.abs(u.x*v.x+u.y*v.y)<1e-9)return;
+  const p=CAD.ellipseLocal(a,cursor),start=Math.atan2(p.y,p.x);
+  const span=Math.min(Math.PI/2,2*tolerance/Math.min(a.width,a.height));
+  for(let t of [start,start-span,start+span]){
+   for(let j=0;j<22;j++){
+    const c=Math.cos(t),s=Math.sin(t),x=center.x+u.x*c+v.x*s,y=center.y+u.y*c+v.y*s;
+    const residual=x*x+y*y-1;
+    if(Math.abs(residual)<1e-12){offer(CAD.ellipseWorld(a,pt(c,s)),'intersection');break}
+    const slope=2*(x*(v.x*c-u.x*s)+y*(v.y*c-u.y*s));
+    if(Math.abs(slope)<1e-14)break;
+    t-=clamp(residual/slope,-.8,.8);
+   }
+  }
+ }
  A.snapPoint=function(p,shift,edit=null,axis=null){
   this.marker=null;
   if(!edit&&['select','pan','paper','connect'].includes(this.tool))return p;
@@ -2935,12 +3027,13 @@ const A={
    if(d<best){best=d;result=pt(q.x,q.y);A.marker=kind}
   }
   if(this.snap){
-   const segments=[],circles=[];
+   const segments=[],circles=[],ellipses=[];
    for(const item of cache()){
     if(item.s===edit?.s||!within(p,item.b,tol))continue;
     for(const q of item.points)if(this.targets[q.kind])offer(q,q.kind);
     if(!this.targets.intersection)continue;
     if(item.s.type==='circle'&&Math.abs(distance(p,item.s.p)-item.s.radius)<tol)circles.push(item.s);
+    if(item.s.type==='ellipse'&&CAD.intersects(item.s,{x:p.x-tol,y:p.y-tol,w:2*tol,h:2*tol},this.doc.paper.scale))ellipses.push(item.s);
     for(const seg of item.segments)if(segDistance(p,seg)<tol)segments.push(seg);
    }
    if(this.targets.end)for(const v of this.draft.slice(0,-1))offer(v,'end');
@@ -2951,15 +3044,23 @@ const A={
    for(let i=0;i<segments.length;i++){
     for(let j=0;j<i;j++){const q=intersect(segments[i],segments[j]);if(q)offer(q,'intersection')}
     for(const circle of circles)lineCircle(segments[i],circle,offer);
+    for(const ellipse of ellipses){
+     const local=segments[i].map(point=>CAD.ellipseLocal(ellipse,point));
+     lineCircle(local,{p:pt(0,0),radius:1},q=>offer(CAD.ellipseWorld(ellipse,q),'intersection'));
+    }
    }
    for(let i=0;i<circles.length;i++)for(let j=0;j<i;j++)circleCircle(circles[i],circles[j],offer);
+   for(let i=0;i<ellipses.length;i++){
+    for(let j=0;j<i;j++)ellipseCross(ellipses[i],ellipses[j],p,tol,offer);
+    for(const circle of circles)ellipseCross(ellipses[i],{p:circle.p,width:circle.radius*2,height:circle.radius*2},p,tol,offer);
+   }
    if(!this.marker&&this.targets.grid){
     const grid=x=>Math.round(x/this.step)*this.step;
     if(edit)offer(pt(grid(p.x),grid(p.y)),'grid');
     else{result=pt(grid(p.x),grid(p.y));this.marker='grid'}
    }
   }
-  if(!axis&&prev&&(this.ortho||shift)&&this.tool!=='rect'&&!(this.tool==='dim'&&this.draft.length===2)){
+  if(!axis&&prev&&(this.ortho||shift)&&!['rect','ellipse'].includes(this.tool)&&!(this.tool==='dim'&&this.draft.length===2)){
    const step=this.ortho?90:45,angle=Math.round(angleOf(prev,result)/step)*step;
    const len=distance(prev,result)*Math.cos((angle-angleOf(prev,result))*Math.PI/180),q=polar(prev,len,angle);
    if(distance(q,result)>0.001)this.marker=null;
@@ -3049,6 +3150,7 @@ const A={
    }
    case 'polygon':return n<3?'頂点をタップ（'+n+' / 3点以上）　長押しで中止':'次の頂点をタップ　長押しで確定';
    case 'circle':return n?'円周をタップ':'中心をタップ';
+   case 'ellipse':return n?'楕円を囲む枠の角をタップ':'楕円の中心をタップ';
    case 'rect':return n?'対角の点をタップ':'最初の角をタップ';
    case 'dim':return ['始点をタップ','終点をタップ','引き出す位置をタップ'][n];
    case 'leader':return n?'文字の位置をタップ':'引出し線の始点をタップ';
@@ -3065,7 +3167,7 @@ const A={
   const t=this.tool,pts=this.draft,n=pts.length,k=this.view.k;
   const path=(t==='band'&&!this.lastLine&&n>=2)||t==='polygon';
   const rotate=t==='symbol'||(t==='text'&&this.pendingText)||
-   (t==='select'&&this.sel.size===1&&['symbol','text','line','band'].includes(this.selected()[0]?.type));
+   (t==='select'&&this.sel.size===1&&['symbol','text','ellipse','line','band'].includes(this.selected()[0]?.type));
   $('touchActions').hidden=t==='select'&&!rotate;
   $('touchRotate').hidden=!rotate;
   $('touchBack').hidden=!((path||t==='dim')&&n>1);
@@ -3745,7 +3847,7 @@ const A={
    this.pen={...this.style,color:CAD.inkColor(textSource),size:CAD.commentSize(textSource),angle:textSource.angle||0};
   }
   // Keep site styles and the next annotation local to the active drawing tool.
-  if(!part&&['line','band','rect','polygon'].includes(tool))this.pen={...this.style,commentSize:CAD.defaultCommentSize};
+  if(!part&&['line','band','rect','polygon','ellipse'].includes(tool))this.pen={...this.style,commentSize:CAD.defaultCommentSize};
   if(surveyType){setSurveyStyle(this.pen,tool,surveyType);this.pen.arrow='none'}
   if(part){
    this.part={...part,angle:0,commentSize:CAD.defaultCommentSize};
@@ -3836,6 +3938,10 @@ const A={
  function style(){
   const {weight,color,dash}=A.pen||A.style;return {color:A.part?.color||color,weight,dash};
  }
+ function ellipse(p,width,height){
+  const {fill,hatch}=A.pen||A.style;
+  return {type:'ellipse',...style(),p,width,height,angle:0,fill,hatch};
+ }
  function create(type,points){
   const {width,joint,hatch,fill,unit,size,angle}=A.pen||A.style;
   const {comment,commentSize,noteSide,noteGap,surveyType}=A.part||A.pen||{};
@@ -3852,6 +3958,7 @@ const A={
    case 'rect':return {...s,type:'polygon',rectangle:true,pts:[a,pt(b.x,a.y),b,pt(a.x,b.y)],fill,hatch};
    case 'polygon':return {...s,pts:points,hatch,fill};
    case 'circle':return {...s,p:a,radius:distance(a,b),fill,hatch};
+   case 'ellipse':return ellipse(a,2*Math.abs(b.x-a.x),2*Math.abs(b.y-a.y));
    case 'dim':return {...s,pts:points,unit,size,text:''};
    case 'leader':return {...s,pts:points,size,text:'',parent:A.anchor||undefined};
    case 'text':return {...s,p:a,angle,size,text:A.pendingText||''};
@@ -3929,6 +4036,9 @@ const A={
    }
    d.push(p);A.overlay();return;
   }
+  if(tool==='ellipse'&&(Math.abs(p.x-d[0].x)<.005||Math.abs(p.y-d[0].y)<.005)){
+   A.toast('中心から斜めに離れた位置を指定してください。');return;
+  }
   if(distance(d.at(-1),p)<0.001)return;
   if(tool==='line'){
    const queued=A.queuedText;
@@ -3988,7 +4098,7 @@ const A={
   for(const {shape,original,art} of d.items){
    const rotated=d.changed?CAD.rotate({...original},delta,d.pivot):original;
    Object.assign(shape,rotated);
-   if((shape.type==='symbol'||shape.type==='text')&&d.changed)shape.angle=degrees(shape.angle);
+   if(['symbol','text','ellipse'].includes(shape.type)&&d.changed)shape.angle=degrees(shape.angle);
    art.innerHTML=CAD.render(shape,A.doc.paper.scale);
   }
   A.paintMemoLinks();A.cache=null;A.syncPartControls();
@@ -4088,6 +4198,12 @@ const A={
    if(s.type==='text'){
     s.size=clamp(round(d.initialSize*ratio,2),0.1,200);
     d.changed=s.size!==d.initialSize;
+   }else if(s.type==='ellipse'&&!e.shiftKey){
+    // The corner grip edits both diameters in the ellipse's local axes.
+    const delta=CAD.geometry.rotatePoint(pt((now.x-d.start.x)/k,(now.y-d.start.y)/k),-s.angle,pt(0,0));
+    s.width=clamp(d.initialWidth+2*delta.x,.01,1e9);
+    s.height=clamp(d.initialHeight+2*delta.y,.01,1e9);
+    d.changed=s.width!==d.initialWidth||s.height!==d.initialHeight;
    }else{
     const factor=clamp(ratio,Math.max(0.01/d.initialWidth,0.01/d.initialHeight),Math.min(1e9/d.initialWidth,1e9/d.initialHeight));
     s.width=d.initialWidth*factor;s.height=d.initialHeight*factor;
@@ -4140,6 +4256,13 @@ const A={
  },{passive:false});
  function enterNumber(){
   const parts=A.number.split(','),len=Number(parts[0]),start=A.draft.at(-1);
+  if(A.tool==='ellipse'){
+   const height=Number(parts[1]);
+   if(parts.length!==2||![len,height].every(n=>Number.isFinite(n)&&n>=.01&&n<=1e9)){
+    A.toast('幅,高さ を正の数で入力してください。例 4000,2000');return;
+   }
+   commit(ellipse(start,len,height));return;
+  }
   if(A.tool==='rect'){
    const height=Number(parts[1]);
    if(parts.length!==2||![len,height].every(n=>Number.isFinite(n)&&Math.abs(n)>0&&Math.abs(n)<=1e9)){A.toast('幅,高さ の順で入力してください。例 6000,4000');return}
@@ -4190,7 +4313,7 @@ const A={
   }
   if(key===' '){e.preventDefault();A.space=true;A.overlay();return}
   if(key==='shift'&&A.raw){A.cursor=A.snapPoint(A.raw,true);A.overlay();return}
-  if(A.draft.length&&['line','band','polygon','circle','dim','rect'].includes(A.tool)){
+  if(A.draft.length&&['line','band','polygon','circle','ellipse','dim','rect'].includes(A.tool)){
    if(/^[0-9.,+-]$/.test(key)){e.preventDefault();A.number+=key;A.overlay();return}
    if(key==='backspace'){e.preventDefault();A.number=A.number.slice(0,-1);A.overlay();return}
    if(key==='enter'){e.preventDefault();if(A.number)enterNumber();else finish();return}

@@ -543,7 +543,7 @@ button>svg,button>span,button>i,button>b,button>svg *{pointer-events:none}
     const def = shape.def || shape;
     if (shape.color || def.color) return shape.color || def.color;
     if (CAD.isBoundary(def)) return CAD.boundaryRed;
-    if (def.kind === 'meter') return CAD.meterBlue;
+    if (def.kind === 'meter' || def.kind === 'waterValve') return CAD.meterBlue;
     if (['utilityPole','manhole','traverse'].includes(def.kind)) return '#000000';
     if (def.kind === 'hydrant') return '#c44949';
     if (def.kind === 'water') return '#347ab0';
@@ -598,7 +598,16 @@ button>svg,button>span,button>i,button>b,button>svg *{pointer-events:none}
       case 'box': result.push(rect(), textShape('?', m * 0.67, 0)); break;
       case 'unknown': result.push(circleShape(m * 0.48), textShape('?', m * 0.67, 0)); break;
       case 'meter': result.push(rect(), textShape('M', h * 0.68, 0)); break;
-      case 'valve': result.push(circleShape(m * 0.48), lineShape({ x: -w * 0.25, y: -h * 0.25 }, { x: w * 0.25, y: h * 0.25 }), lineShape({ x: w * 0.25, y: -h * 0.25 }, { x: -w * 0.25, y: h * 0.25 })); break;
+      case 'valve':
+      case 'waterValve': {
+        // Only the water valve's cross touches the rim, also distinguishing it in monochrome.
+        const radius = m * 0.48, reach = radius * Math.SQRT1_2;
+        const dx = kind === 'waterValve' ? reach : w * 0.25;
+        const dy = kind === 'waterValve' ? reach : h * 0.25;
+        result.push(circleShape(radius), lineShape({ x: -dx, y: -dy }, { x: dx, y: dy }),
+          lineShape({ x: dx, y: -dy }, { x: -dx, y: dy }));
+        break;
+      }
       case 'water': result.push(rect(), textShape('水', m * 0.63, 0)); break;
       case 'grate': result.push(rect('none', 'cross')); break;
       case 'lditch':
@@ -881,6 +890,7 @@ button>svg,button>span,button>i,button>b,button>svg *{pointer-events:none}
     ['unknown', '不明・丸', '設備', 600, 600],
     ['meter', '水道メーター', '設備', 450, 300],
     ['valve', '止水栓', '設備', 600, 600],
+    ['waterValve', 'バルブ', '設備', 600, 600],
     ['water', '水', '設備', 600, 600],
     ['utilityPole', '電柱', '設備', 600, 600],
     ['manhole', 'マンホール', '設備', 600, 600],
@@ -901,7 +911,8 @@ button>svg,button>span,button>i,button>b,button>svg *{pointer-events:none}
       if (def.id === 'uditch') { def.kind = 'band'; def.joint = 600; def.color = '#2f70b7'; }
       if (def.id === 'lditch') { def.kind = 'band'; def.joint = 600; def.color = '#667a87'; }
       if (def.id === 'cb') { def.kind = 'band'; def.joint = 0; def.color = '#9e6262'; def.surveyType = 'cb'; }
-      if (def.kind === 'meter') { def.label = '13mm'; def.color = CAD.meterBlue; }
+      if (def.kind === 'meter') def.label = '13mm';
+      if (def.kind === 'meter' || def.kind === 'waterValve') def.color = CAD.meterBlue;
       return def;
     });
   };
@@ -1176,7 +1187,7 @@ const A={
   requireValid(d&&typeof d.id==='string'&&typeof d.name==='string'&&typeof d.category==='string'&&positive(d.width)&&positive(d.height));
   requireValid(!d.color||validColor(d.color));
   if(!d.color&&CAD.isBoundary(d))d.color=CAD.boundaryRed;
-  if(!d.color&&d.kind==='meter')d.color=CAD.meterBlue;
+  if(!d.color&&(d.kind==='meter'||d.kind==='waterValve'))d.color=CAD.meterBlue;
   if(d.id==='cb'&&d.kind==='band')d.surveyType='cb';
   if(d.kind==='metal'&&d.id==='metal'&&['金属標・斜線','金属標・矢印'].includes(d.name))d.name=builtins.find(b=>b.id===d.id).name;
   if(d.kind==='custom'){
@@ -1217,7 +1228,7 @@ const A={
   if(t)requireValid(point(t)&&positive(t.w)&&positive(t.h)&&Number.isFinite(t.opacity)&&typeof t.url==='string'&&/^data:image\/(jpeg|png|webp);base64,[a-zA-Z0-9+/=]+$/.test(t.url));
   return d;
  }
- const libraryData=parts=>({version:1,builtinVersion:4,parts});
+ const libraryData=parts=>({version:1,builtinVersion:5,parts});
  function validateLib(data){
   const {parts,version,builtinVersion=1}=data;
   requireValid(version===1&&Array.isArray(parts)&&parts.length<3000);
@@ -1227,10 +1238,11 @@ const A={
    const i=parts.findIndex(d=>d.kind==='metal');
    if(i>=0)parts.splice(i,0,clone(builtins.find(d=>d.id==='metalDiagonal')));
   }
-  for(const [id,addedIn] of [['utilityPole',3],['manhole',3],['traverse',4]]){
+  for(const [id,addedIn,after] of [['utilityPole',3],['manhole',3],['traverse',4],['waterValve',5,'valve']]){
    if(builtinVersion>=addedIn||parts.length>=2999||parts.some(d=>d.id===id))continue;
    const def=builtins.find(d=>d.id===id);
-   const i=parts.findLastIndex(d=>d.category===def.category);
+   const anchor=after?parts.findIndex(d=>d.id===after&&d.category===def.category):-1;
+   const i=anchor>=0?anchor:parts.findLastIndex(d=>d.category===def.category);
    parts.splice(i<0?parts.length:i+1,0,clone(def));
   }
   return parts;
@@ -2368,7 +2380,7 @@ const A={
  }
  function lockRatio(s){
   const d=s.def||s;
-  return ['sewage','hydrant','road','pin','valve','unknown','utilityPole','manhole','traverse'].includes(d.kind)||d.shapes?.some(item=>item.type==='circle'||item.type==='band');
+  return ['sewage','hydrant','road','pin','valve','waterValve','unknown','utilityPole','manhole','traverse'].includes(d.kind)||d.shapes?.some(item=>item.type==='circle'||item.type==='band');
  }
  A.properties=function(){
   const selected=this.selected(),single=selected.length===1?selected[0]:null;

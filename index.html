@@ -535,7 +535,7 @@ button>svg,button>span,button>i,button>b,button>svg *{pointer-events:none}
     if (shape.color || def.color) return shape.color || def.color;
     if (CAD.isBoundary(def)) return CAD.boundaryRed;
     if (def.kind === 'meter') return CAD.meterBlue;
-    if (def.kind === 'utilityPole' || def.kind === 'manhole') return '#000000';
+    if (['utilityPole','manhole','traverse'].includes(def.kind)) return '#000000';
     if (def.kind === 'hydrant') return '#c44949';
     if (def.kind === 'water') return '#347ab0';
     if (def.kind === 'custom') return def.shapes?.find(s => s.color)?.color || CAD.defaultInk;
@@ -554,6 +554,12 @@ button>svg,button>span,button>i,button>b,button>svg *{pointer-events:none}
     const result = [];
     switch (kind) {
       case 'road': result.push(circleShape(m * 0.43), circleShape(m * 0.13, c)); break;
+      case 'traverse': {
+        const letter = textShape('T', m * 0.56, 0);
+        letter.p.x = w * 0.33;
+        result.push(circleShape(m * 0.078, c), { ...letter, baseline: 'central' });
+        break;
+      }
       case 'metalDiagonal': {
         // The arrow points up and right inside an upright frame.
         const tip = { x: w * 0.29, y: -h * 0.29 };
@@ -762,6 +768,8 @@ button>svg,button>span,button>i,button>b,button>svg *{pointer-events:none}
     if (!shape) return { points, segments };
     if (shape.type === 'symbol') {
       addPoint(point(shape.p), 'base');
+      // Snap to the survey point, not the dot's perimeter or the letter.
+      if (shape.def?.kind === 'traverse') return { points, segments };
       CAD.explode(shape, scale).forEach(child => {
         const data = CAD.snapData(child, scale); points.push(...data.points); segments.push(...data.segments);
       });
@@ -836,6 +844,7 @@ button>svg,button>span,button>i,button>b,button>svg *{pointer-events:none}
     ['metal', '金属標・横矢印', '境界', 300, 300],
     ['pin', '金属標・点', '境界', 300, 300],
     ['stake', 'コンクリート杭', '境界', 300, 300],
+    ['traverse', 'トラバー', '境界', 600, 600],
     ['sewage', '汚水桝', '設備', 600, 600],
     ['hydrant', '消火栓', '設備', 600, 600],
     ['box', '不明桝', '設備', 600, 600],
@@ -851,13 +860,14 @@ button>svg,button>span,button>i,button>b,button>svg *{pointer-events:none}
     ['cb', 'CB塀', '外構', 120, 600],
     ['north', '方位記号', '外構', 1400, 2000]
   ];
-  const boundaryIds = new Set(PARTS.filter(row => row[2] === '境界').map(row => row[0]));
+  // Traverse points share the boundary palette but are not red boundary markers.
+  const boundaryIds = new Set(PARTS.filter(row => row[2] === '境界' && row[0] !== 'traverse').map(row => row[0]));
   CAD.isBoundary = def => def?.kind !== 'custom' && boundaryIds.has(def?.id || def?.kind);
   CAD.builtins = function () {
     return PARTS.map(function (row) {
       const def = { id: row[0], kind: row[0], name: row[1], category: row[2], width: row[3], height: row[4] };
       if (CAD.isBoundary(def)) def.color = CAD.boundaryRed;
-      if (def.kind === 'utilityPole' || def.kind === 'manhole') def.color = '#000000';
+      if (['utilityPole','manhole','traverse'].includes(def.kind)) def.color = '#000000';
       if (def.id === 'uditch') { def.kind = 'band'; def.joint = 600; def.color = '#2f70b7'; }
       if (def.id === 'lditch') { def.kind = 'band'; def.joint = 600; def.color = '#667a87'; }
       if (def.id === 'cb') { def.kind = 'band'; def.joint = 0; def.color = '#9e6262'; def.surveyType = 'cb'; }
@@ -1173,7 +1183,7 @@ const A={
   if(t)requireValid(point(t)&&positive(t.w)&&positive(t.h)&&Number.isFinite(t.opacity)&&typeof t.url==='string'&&/^data:image\/(jpeg|png|webp);base64,[a-zA-Z0-9+/=]+$/.test(t.url));
   return d;
  }
- const libraryData=parts=>({version:1,builtinVersion:3,parts});
+ const libraryData=parts=>({version:1,builtinVersion:4,parts});
  function validateLib(data){
   const {parts,version,builtinVersion=1}=data;
   requireValid(version===1&&Array.isArray(parts)&&parts.length<3000);
@@ -1183,13 +1193,11 @@ const A={
    const i=parts.findIndex(d=>d.kind==='metal');
    if(i>=0)parts.splice(i,0,clone(builtins.find(d=>d.id==='metalDiagonal')));
   }
-  if(builtinVersion<3){
-   for(const id of ['utilityPole','manhole']){
-    if(parts.length>=2999||parts.some(d=>d.id===id))continue;
-    const def=builtins.find(d=>d.id===id);
-    const i=parts.findLastIndex(d=>d.category===def.category);
-    parts.splice(i<0?parts.length:i+1,0,clone(def));
-   }
+  for(const [id,addedIn] of [['utilityPole',3],['manhole',3],['traverse',4]]){
+   if(builtinVersion>=addedIn||parts.length>=2999||parts.some(d=>d.id===id))continue;
+   const def=builtins.find(d=>d.id===id);
+   const i=parts.findLastIndex(d=>d.category===def.category);
+   parts.splice(i<0?parts.length:i+1,0,clone(def));
   }
   return parts;
  }
@@ -2301,7 +2309,7 @@ const A={
  }
  function lockRatio(s){
   const d=s.def||s;
-  return ['sewage','hydrant','road','pin','valve','unknown','utilityPole','manhole'].includes(d.kind)||d.shapes?.some(item=>item.type==='circle'||item.type==='band');
+  return ['sewage','hydrant','road','pin','valve','unknown','utilityPole','manhole','traverse'].includes(d.kind)||d.shapes?.some(item=>item.type==='circle'||item.type==='band');
  }
  A.properties=function(){
   const selected=this.selected(),single=selected.length===1?selected[0]:null;

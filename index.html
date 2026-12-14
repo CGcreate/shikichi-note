@@ -400,6 +400,7 @@ button>svg,button>span,button>i,button>b,button>svg *{pointer-events:none}
           <image id="trace" preserveAspectRatio="none"/>
           <rect id="grid" fill="url(#dots)"/>
           <g id="art"></g>
+          <g id="memoLinks" pointer-events="none"></g>
           <g id="overlay" pointer-events="none"></g>
         </g>
       </svg>
@@ -723,6 +724,55 @@ button>svg,button>span,button>i,button>b,button>svg *{pointer-events:none}
     const box = { x: shape.align === 'start' ? 0 : shape.align === 'end' ? -width : -width / 2, y: -size * 0.65 - span / 2, w: width, h: size * 1.2 + span };
     return rectFromPoints(corners(box).map(c => add(rotatePoint(c, num(shape.angle), { x: 0, y: 0 }), p)), 0);
   }
+  // The memo stays independent. Resolve both ends again whenever either object moves.
+  CAD.memoLeader = function (symbol, memo, scale) {
+    if (!memo.text?.trim()) return [];
+    const origin = point(symbol.p), turn = num(symbol.angle);
+    const body = {...symbol, angle:0, label:'', comment:''};
+    const primitives = CAD.explode(body, scale, false);
+    if (!primitives.length) return [];
+    const circle = symbol.def.kind !== 'custom' && primitives[0].type === 'circle' ? primitives[0] : null;
+    const box = circle ? null : rectFromPoints(primitives.flatMap(s => corners(CAD.bounds(s, scale))), 0);
+    const center = circle ? circle.p : rotatePoint({x:box.x + box.w / 2, y:box.y + box.h / 2}, turn, origin);
+
+    // Work in the text's axes so a rotated or multiline note keeps a clear margin.
+    const b = textBounds({...memo, angle:0}, scale), angle = num(memo.angle);
+    const source = rotatePoint(center, -angle, memo.p);
+    const toWorld = p => rotatePoint(p, angle, memo.p);
+    const gap = 0.65 * scale;
+    let end, elbow;
+    if (source.x < b.x - gap || source.x > b.x + b.w + gap) {
+      const side = source.x < b.x ? -1 : 1;
+      end = {x:side < 0 ? b.x - gap : b.x + b.w + gap, y:b.y + b.h / 2};
+      const tail = Math.min(3 * scale, Math.abs(source.x - end.x) / 4);
+      elbow = {x:end.x + side * tail, y:end.y};
+    } else if (source.y < b.y || source.y > b.y + b.h) {
+      end = {x:b.x + b.w / 2, y:source.y < b.y ? b.y - gap : b.y + b.h + gap};
+    } else return [];
+
+    const tip = toWorld(end), bend = elbow ? toWorld(elbow) : tip;
+    const v = sub(rotatePoint(bend, -turn, center), center), length = Math.hypot(v.x, v.y);
+    if (length < 0.001) return [];
+    const fraction = circle ? circle.radius / length :
+      Math.min(v.x ? box.w / (2 * Math.abs(v.x)) : Infinity, v.y ? box.h / (2 * Math.abs(v.y)) : Infinity);
+    // Hide the leader while its endpoints overlap, without losing the link.
+    if (fraction >= 1) return [];
+    const start = add(center, {x:(bend.x - center.x) * fraction, y:(bend.y - center.y) * fraction});
+    const color = CAD.inkColor(symbol);
+    return [
+      {type:'line', pts:elbow ? [start,bend,tip] : [start,tip], color, weight:0.18},
+      {type:'circle', p:start, radius:0.32 * scale, color, fill:color, weight:0.01}
+    ];
+  };
+  CAD.memoLinks = function (shapes, scale) {
+    const notes = shapes.filter(s => s.type === 'text' && s.leaderSymbolId);
+    if (!notes.length) return [];
+    const symbols = new Map(shapes.filter(s => s.type === 'symbol').map(s => [s.id, s]));
+    return notes.flatMap(note => {
+      const symbol = symbols.get(note.leaderSymbolId);
+      return symbol ? CAD.memoLeader(symbol, note, scale) : [];
+    });
+  };
   CAD.dimensionLabel = function (shape, scale, a, b, c, d) {
     const dx = b.x - a.x, dy = b.y - a.y, length = dist(a, b);
     const size = Math.max(0.01, num(shape.size, 2.5));
@@ -1054,6 +1104,7 @@ button>svg,button>span,button>i,button>b,button>svg *{pointer-events:none}
       default: return '';
     }
   };
+  CAD.renderMemoLinks = (shapes, scale) => CAD.memoLinks(shapes, scale).map(s => CAD.render(s, scale)).join('');
   CAD.escape = esc;
 })();
 
@@ -1215,6 +1266,7 @@ const A={
   if(s.type==='symbol'){requireValid(!child&&positive(s.width)&&positive(s.height));validDef(s.def)}
   if(s.rectangle)requireValid(s.type==='polygon'&&s.pts.length===4);
   if(s.parent)requireValid(s.type==='leader');
+  if(s.leaderSymbolId!=null)requireValid(!child&&s.type==='text'&&typeof s.leaderSymbolId==='string');
   if(s.type==='circle')requireValid(positive(s.radius));
   if(s.type==='band')requireValid(positive(s.width));
  }
@@ -1224,6 +1276,8 @@ const A={
   requireValid(Array.isArray(d.shapes)&&d.shapes.length<=30000);
   d.shapes.forEach(s=>validShape(s));
   requireValid(new Set(d.shapes.map(s=>s.id)).size===d.shapes.length);
+  const symbols=new Set(d.shapes.filter(s=>s.type==='symbol').map(s=>s.id));
+  for(const s of d.shapes)if(s.leaderSymbolId&&!symbols.has(s.leaderSymbolId))delete s.leaderSymbolId;
   const t=d.trace;
   if(t)requireValid(point(t)&&positive(t.w)&&positive(t.h)&&Number.isFinite(t.opacity)&&typeof t.url==='string'&&/^data:image\/(jpeg|png|webp);base64,[a-zA-Z0-9+/=]+$/.test(t.url));
   return d;
@@ -1318,7 +1372,8 @@ const A={
   const t=A.doc.trace;
   const image=t?.output&&t.visible?'<image href="'+t.url+'" x="'+t.x+'" y="'+t.y+'" width="'+t.w+'" height="'+t.h+'" opacity="'+t.opacity+'"/>':'';
   const w=pixels?pixels.w:p.width+'mm',h=pixels?pixels.h:p.height+'mm';
-  const content=CAD.patterns(p.scale)+'</defs>'+image+A.doc.shapes.map(s=>CAD.render(s,p.scale)).join('');
+  const content=CAD.patterns(p.scale)+'</defs>'+image+A.doc.shapes.map(s=>CAD.render(s,p.scale)).join('')+
+   CAD.renderMemoLinks(A.doc.shapes,p.scale);
   const output=content.replaceAll('id="cad-','id="output-cad-').replaceAll('fill="url(#cad-','fill="url(#output-cad-');
   return '<svg xmlns="http://www.w3.org/2000/svg" width="'+w+'" height="'+h+'" viewBox="'+[p.x,p.y,p.w,p.h].join(' ')+'" overflow="hidden"><defs>'+output+'</svg>';
  }
@@ -1440,6 +1495,7 @@ const A={
    '<p>敷地境界、建物、隣地、多角形は3点以上をタップして「確定」を押します。杭や桝は部品を選んで置く位置をタップします。</p>'+
    '<p>2本指で拡大・縮小と画面移動ができます。文字はダブルタップで編集できます。右のパネルが隠れているときは「設定・編集」をタップします。</p><h3>共通操作とPCの使い方</h3>':'')+
   '<p>アイコンを置くと名前も一緒に入ります。名前は普通の文字なので、単独で移動・編集・削除できます。「音声コメント」では部品名のあとに寸法などを追記できます。</p>'+
+  '<p>アイコンを選び、左下の緑の丸を押して、図面上の文字を選ぶと引出し線でつながります。どちらを動かしても線が追従します。文字を選ぶと「引出し線を外す」で線だけを消せます。</p>'+
   '<p>アイコンや直線、二重線を選び、右の入力欄か「音声コメント」で文字を入力します。Enter で改行し、「決定」か Ctrl＋Enter で確定します。図面をクリックして文字を置きます。折れ線では一番長い区間の向きに合わせます。</p>'+
   '<p>文字だけをドラッグして移動できます。文字を選び、回転矢印で角度、斜めの両矢印でサイズを調整します。右側で数値を指定することもできます。以前の注記や口径もドラッグで切り離せます。</p>'+
   '<p>マイクで新しく入力する文字の標準サイズは、アイコンや線の注記で2.4mm、何も選ばずに入れる音声コメントで3mmです。個別に変更したサイズはそのまま使えます。</p>'+
@@ -1575,9 +1631,10 @@ const A={
  A.registerPart=function(name,base){
   const scale=this.doc.paper.scale,selected=this.related();
   const shapes=selected.flatMap(s=>s.type==='symbol'?CAD.explode(s,scale):[clone(s)]);
+  shapes.push(...CAD.memoLinks(selected,scale));
   if(!shapes.length||shapes.length>1000){this.toast('登録できる図形は 1〜1,000 個です。');this.choose('select');return}
   const b=this.bounds(shapes);
-  shapes.forEach(s=>{delete s.id;delete s.parent;CAD.move(s,-base.x,-base.y)});
+  shapes.forEach(s=>{delete s.id;delete s.parent;delete s.leaderSymbolId;CAD.move(s,-base.x,-base.y)});
   this.lib.unshift({id:uid(),kind:'custom',name,category:'登録部品',shapes,scale,width:Math.max(1,b.w),height:Math.max(1,b.h)});
   $('query').value='';this.saveLib();this.choose('select');$('parts').scrollTop=0;this.toast('「'+name+'」を登録しました。');
  };
@@ -2024,6 +2081,7 @@ const A={
    const previous=symbol&&!target.label&&this.symbolNameText(symbol);
    if(previous){
     shape.id=previous.id;
+    if(previous.leaderSymbolId)shape.leaderSymbolId=previous.leaderSymbolId;
     this.doc.shapes[this.doc.shapes.indexOf(previous)]=shape;
    }else this.add(shape);
    if(symbol&&!target.label)symbol.nameTextId=shape.id;
@@ -2363,6 +2421,7 @@ const A={
   if(placed&&['text','leader'].includes(type))html+=str('text','内容',s.text);
   if(type==='symbol')html+=number('size',CAD.noteKind(s)==='meter'?'口径文字 (mm)':'ラベル (mm)',s.size||2.4,0.1,100);
   if(type==='text'){
+   if(s.leaderSymbolId)html+=btn('unlink','引出し線を外す','close');
    html+='<div class="part-adjustment">'+A.turnControls(number('angle','回転角度 (°)',rotationAngle(s)))+
     '<div class="size-fields">'+number('size','文字サイズ (mm)',s.size||2.5,0.1,200)+
     '<input id="partScale" type="range" min="0.1" step="0.1" aria-label="文字サイズを調整" title="用紙上の文字サイズを変更"></div></div>';
@@ -2390,7 +2449,9 @@ const A={
   $('panelName').innerHTML=icon(selected.length?'settings':'page')+title;
   $('settings').hidden=!selected.length&&!isDrawing;
   let html='';
-  if(selected.length){
+  if(this.tool==='connect'){
+   html=group('引出し線','<p>つなぎたい文字を図面上で選択します。アイコンや文字を動かすと線も追従します。</p>'+btn('cancelLink','中止','close'));
+  }else if(selected.length){
    const name=single?(single.def?.name||single.partName||toolsList[kind]?.[0]):selected.length+' 件を選択';
    let controls=single?attributes(source,kind,true):number('relative','回転 (°)',0);
    if(!single&&selected.every(s=>s.type==='line')){
@@ -2401,7 +2462,7 @@ const A={
    html=group(esc(name),controls);
    if(kind==='line'||kind==='band')html+=group('',btn('along','線に沿って文字','text'));
    if(kind==='band')html+=group('',btn('explode','分解','layers'));
-   if(kind==='symbol')html+=group('',btn('leader','引出し文字を追加','leader')+btn('explode','分解','layers'));
+   if(kind==='symbol')html+=group('',btn('connect','既存の文字とつなぐ','leader')+btn('leader','引出し文字を追加','leader')+btn('explode','分解','layers'));
    html+=group('編集',pair(btn('rotate','90°','rotate'),btn('duplicate','複製','copy'))+btn('delete','削除','trash'));
   }else if(isDrawing){
    html=group(esc(this.part?.name||toolsList[kind]?.[0]),attributes(source,kind,false)+
@@ -2520,10 +2581,16 @@ const A={
     if(s.type==='band'&&s.comment)primitives.push(CAD.pathComment(s,A.paper().scale));
     const list=primitives.map(c=>({...c,id:uid()}));
     A.doc.shapes.splice(A.doc.shapes.indexOf(s),1,...list);
-    A.doc.shapes.forEach(o=>{if(o.parent===s.id)delete o.parent});
+    A.doc.shapes.forEach(o=>{
+     if(o.parent===s.id)delete o.parent;
+     if(o.leaderSymbolId===s.id)delete o.leaderSymbolId;
+    });
     A.sel=new Set(list.map(c=>c.id));
    });break;
    case 'leader':A.choose('leader');A.startLeader(s);break;
+   case 'connect':A.startMemoLink(s);break;
+   case 'cancelLink':A.choose('select');break;
+   case 'unlink':A.edit(()=>delete s.leaderSymbolId);break;
    case 'along':A.editComment(s,'線に沿って文字');break;
   }
  };
@@ -2571,9 +2638,13 @@ const A={
   handle.querySelector('span').textContent=this.doc.paper.size+' '+(p.w>p.h?'横':'縦')+'　1 / '+p.scale;
   $('zoom').textContent=round(k*p.scale*25.4/96*100,1)+'%';this.overlay();
  };
+ A.paintMemoLinks=function(){
+  $('memoLinks').innerHTML=CAD.renderMemoLinks(this.doc.shapes,this.doc.paper.scale);
+ };
  A.paintShapes=function(){
   const scale=this.doc.paper.scale;
   $('art').innerHTML=this.doc.shapes.map((s,i)=>'<g data-shape="'+i+'">'+CAD.render(s,scale)+'</g>').join('');
+  this.paintMemoLinks();
   this.cache=null;
  };
  A.refresh=function(){
@@ -2586,10 +2657,11 @@ const A={
    case 'select':{
     const type=this.sel.size===1&&this.selected()[0]?.type;
     if(type==='text')return '文字をドラッグで移動　丸いつまみで回転・拡大縮小　Shift で15°刻み';
-    if(type==='symbol')return '丸いつまみで回転・拡大縮小　Shift を押しながら回転で15°刻み';
+    if(type==='symbol')return '上で回転　左下でメモと接続　右下でサイズ調整';
     if(type==='line'||type==='band')return '回転矢印で角度調整（Shift で15°刻み）　両端の丸で伸縮　中央で移動';
     return 'クリックで選択　Shift で追加　ドラッグで移動・範囲選択';
    }
+   case 'connect':return 'つなぐメモをクリック　Esc で中止';
    case 'base':return '部品の基準点をクリック　Esc で中止';
    case 'pan':return 'ドラッグで画面を移動　Esc で選択に戻る';
    case 'paper':return 'ドラッグで用紙枠を移動　Esc で終了';
@@ -2650,22 +2722,18 @@ const A={
    const x=sign*Math.max(20/k,s.align==='start'||s.align==='end'?frame.w:frame.w/2);
    return {frame,rotate:rotate(0,frame.y-p.y-26/k),size:rotate(x+sign*13/k,frame.y+frame.h-p.y+14/k)};
   }
-  const halfW=Math.max(Number(s.width)*k/2,20)/k;
-  const halfH=Math.max(Number(s.height)*k/2,20)/k;
-  const b=CAD.bounds(s,this.doc.paper.scale),margin=14/k;
-  const outside=q=>{
-   const dx=q.x-p.x,dy=q.y-p.y;
-   const tx=dx>0?(b.x+b.w+margin-p.x)/dx:dx<0?(b.x-margin-p.x)/dx:Infinity;
-   const ty=dy>0?(b.y+b.h+margin-p.y)/dy:dy<0?(b.y-margin-p.y)/dy:Infinity;
-   const exit=Math.min(tx>0?tx:Infinity,ty>0?ty:Infinity);
-   const factor=Number.isFinite(exit)?Math.max(1,exit):1;
-   return pt(p.x+dx*factor,p.y+dy*factor);
-  };
-  return {rotate:outside(rotate(0,-halfH-18/k)),size:outside(rotate(halfW+12/k,halfH+12/k))};
+  // Keep the triangle upright even when the selected symbol is rotated.
+  const b=CAD.bounds(s,this.doc.paper.scale),c=center(b),touch=this.touchMode;
+  const dx=Math.max((touch?44:33)/k,b.w/2+(touch?23:16)/k);
+  const dy=Math.max((touch?30:21)/k,b.h/2+(touch?21:14)/k);
+  const up=Math.max((touch?52:38)/k,b.h/2+(touch?29:22)/k);
+  return {rotate:pt(c.x,c.y-up),link:pt(c.x-dx,c.y+dy),size:pt(c.x+dx,c.y+dy)};
  };
  A.symbolHandleAt=function(p,handles=this.symbolHandles()){
   if(!handles||!p)return null;
-  for(const kind of ['rotate','size'])if(distance(p,handles[kind])*this.view.k<=(this.touchMode?17:10))return kind;
+  for(const kind of ['rotate','size','link']){
+   if(handles[kind]&&distance(p,handles[kind])*this.view.k<=(this.touchMode?20:11))return kind;
+  }
   return null;
  };
  A.overlay=function(){
@@ -2710,13 +2778,36 @@ const A={
    if(handles.frame){
     const top=polar(p,p.y-handles.frame.y+4/k,(s.angle||0)-90);
     out+='<path d="M '+top.x+' '+top.y+' L '+handles.rotate.x+' '+handles.rotate.y+'" stroke="#078271" stroke-width="'+1/k+'"/>';
-   }else out+='<path d="M '+p.x+' '+p.y+' L '+handles.rotate.x+' '+handles.rotate.y+' M '+p.x+' '+p.y+' L '+handles.size.x+' '+handles.size.y+'" fill="none" stroke="#078271" stroke-width="'+1/k+'" stroke-dasharray="'+3/k+' '+3/k+'"/>';
+   }else{
+    const b=CAD.bounds(s,scale),q=handles.link;
+    const spoke=(x,y,to)=>'M '+x+' '+y+' L '+to.x+' '+to.y+' ';
+    const path=spoke(b.x+b.w/2,b.y-4/k,handles.rotate)+spoke(b.x-4/k,b.y+b.h+4/k,q)+spoke(b.x+b.w+4/k,b.y+b.h+4/k,handles.size);
+    out+='<path d="'+path+'" fill="none" stroke="#078271" stroke-width="'+1.4/k+'" stroke-dasharray="'+3/k+' '+3/k+'"/>';
+    const z=(this.touchMode?1.4:1)/k;
+    out+='<g data-handle="link" transform="translate('+q.x+' '+q.y+') scale('+z+')"><title>メモとつなぐ</title>'+
+     '<circle r="12" fill="#d3f5e9"/><circle r="10" fill="#007967"/>'+
+     '<path d="M -5 4 L 1 -3 H 6" fill="none" stroke="white" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/>'+
+     '<circle cx="-5" cy="4" r="2" fill="white"/></g>';
+   }
    out+=draw(handles.rotate,turnIcon);
    out+=draw(handles.size,'M -4 4 L 4 -4 M -4 0 L -4 4 L 0 4 M 0 -4 L 4 -4 L 4 0');
    if(d?.kind==='rotate'||d?.kind==='sizeSymbol'){
     const active=handles[d.kind==='rotate'?'rotate':'size'];
     const label=d.kind==='rotate'?round(degrees(s.angle),1)+'°':s.type==='text'?round(s.size,2)+' mm':round(s.width,2)+' × '+round(s.height,2)+' mm';
     out+='<g transform="translate('+active.x+' '+active.y+') scale('+1/k+')"><rect x="13" y="-29" rx="4" width="'+(label.length*7+12)+'" height="21" fill="#173b39"/><text x="19" y="-14" font-size="12" fill="white">'+label+'</text></g>';
+   }
+  }
+  if(this.tool==='connect'){
+   const symbol=this.doc.shapes.find(s=>s.id===this.anchor);
+   if(symbol){
+    out+=box(CAD.bounds(symbol,scale),'#078271',4,'#0d917509');
+    const memo=c&&this.memoAt(c);
+    if(memo){
+     out+=box(CAD.bounds(memo,scale),'#078271',4,'#0d917514');
+     out+=CAD.memoLeader(symbol,memo,scale).map(s=>CAD.render({...s,color:'#078271'},scale)).join('');
+    }else if(c){
+     out+='<line x1="'+symbol.p.x+'" y1="'+symbol.p.y+'" x2="'+c.x+'" y2="'+c.y+'" stroke="#078271" stroke-width="'+1.5/k+'" stroke-dasharray="'+5/k+' '+4/k+'"/>';
+    }
    }
   }
   if(d?.kind==='box'){
@@ -2741,8 +2832,9 @@ const A={
   else if(d?.kind==='sizeSymbol')svg.style.cursor='nwse-resize';
   else if(this.tool==='pan'||this.space||over==='rotate'||this.lineTurnAt(this.raw,turn)||this.endpointAt(this.raw,ends))svg.style.cursor='grab';
   else if(over==='size')svg.style.cursor='nwse-resize';
+  else if(over==='link')svg.style.cursor='pointer';
   else svg.style.cursor=this.tool==='paper'?'move':this.tool==='select'?'default':'crosshair';
-  $('activeTool').textContent=this.part?.name||surveyStyles[this.pen?.surveyType]?.title||toolsList[this.tool]?.[0]||({pan:'画面移動',paper:'用紙移動',base:'基準点'})[this.tool];
+  $('activeTool').textContent=this.part?.name||surveyStyles[this.pen?.surveyType]?.title||toolsList[this.tool]?.[0]||({pan:'画面移動',paper:'用紙移動',base:'基準点',connect:'引出し線'})[this.tool];
   $('hint').textContent=this.hint();
   const guide=$('drawHint');
   if(this.touchMode&&guide&&guide.textContent!==$('hint').textContent)guide.textContent=$('hint').textContent;
@@ -2759,6 +2851,26 @@ const A={
  function cache(){
   return A.cache??=A.doc.shapes.map(s=>({s,b:CAD.bounds(s,A.doc.paper.scale),...CAD.snapData(s,A.doc.paper.scale)}));
  }
+ // Pointer capture on tablets can hide the original text node, so test the
+ // rotated text box too, including the gaps between rows of a multiline memo.
+ A.memoAt=function(p){
+  const r=svg.getBoundingClientRect(),v=this.view;
+  const node=document.elementFromPoint(r.left+v.x+p.x*v.k,r.top+v.y+p.y*v.k)?.closest('[data-shape]');
+  const hit=node&&this.doc.shapes[node.dataset.shape];
+  if(hit?.type==='text'&&hit.text?.trim())return hit;
+  const data=cache(),tol=(this.touchMode?12:5)/this.view.k;
+  let best=null,min=tol;
+  for(let i=data.length-1;i>=0;i--){
+   const {s,b}=data[i];
+   if(s.type!=='text'||!within(p,b,tol)||!s.text?.trim())continue;
+   const q=CAD.geometry.rotatePoint(p,-(s.angle||0),s.p);
+   const frame=s.angle?CAD.bounds({...s,angle:0},this.doc.paper.scale):b;
+   const d=Math.hypot(q.x-clamp(q.x,frame.x,frame.x+frame.w),q.y-clamp(q.y,frame.y,frame.y+frame.h));
+   if(!d)return s;
+   if(d<min){min=d;best=s}
+  }
+  return best;
+ };
  A.hit=function(p,event){
   const near=(this.touchMode?11:5)/this.view.k;
   const direct=event?.target.closest?.('[data-shape]');
@@ -2804,7 +2916,7 @@ const A={
  }
  A.snapPoint=function(p,shift,edit=null,axis=null){
   this.marker=null;
-  if(!edit&&['select','pan','paper'].includes(this.tool))return p;
+  if(!edit&&['select','pan','paper','connect'].includes(this.tool))return p;
   const prev=edit?.fixed||this.draft.at(-1),tol=9/this.view.k;
   let best=tol,result=p;
   function offer(q,kind){
@@ -2912,7 +3024,9 @@ const A={
  A.touchHint=function(){
   const n=this.draft.length;
   switch(this.tool){
+   case 'connect':return 'つなぐメモをタップ　長押しで中止';
    case 'select':
+    if(this.sel.size===1&&this.selected()[0]?.type==='symbol')return '左下の緑の丸でメモと接続';
     if(this.sel.size===1)return 'ドラッグで移動　つまみで調整';
     return 'タップで選択　2本指で拡大・縮小と移動';
    case 'symbol':return this.queuedText?'アイコン、文字の順にタップ　長押しで中止':'タップで連続配置　長押しで終了';
@@ -2945,10 +3059,10 @@ const A={
   $('touchActions').hidden=t==='select'&&!rotate;
   $('touchRotate').hidden=!rotate;
   $('touchBack').hidden=!((path||t==='dim')&&n>1);
-  $('touchCancel').hidden=!((n&&!this.lastLine)||this.queuedText||this.pendingText);
+  $('touchCancel').hidden=!(t==='connect'||(n&&!this.lastLine)||this.queuedText||this.pendingText);
   const finish=$('touchFinish');
   finish.disabled=t==='polygon'&&n<3;
-  finish.hidden=t==='select'||!!this.pendingText||(!path&&n>0&&!this.lastLine);
+  finish.hidden=t==='select'||t==='connect'||!!this.pendingText||(!path&&n>0&&!this.lastLine);
   const label=path?'確定':t==='symbol'?'配置終了':'終了';
   if(finish.lastElementChild.textContent!==label)finish.lastElementChild.textContent=label;
   if(!n)return '';
@@ -3606,6 +3720,7 @@ const A={
 (()=>{
  const svg=$('drawing');
  A.reset=function(){
+  if(this.tool==='connect')$('toast').hidden=true;
   this.pendingText='';this.pen=null;
   this.queuedText=null;this.lastSymbol=null;this.lastLine=null;this.textTarget=null;
   this.draft=[];this.number='';this.marker=null;this.part=null;this.tool='select';this.anchor=null;this.drag=null;this.registration=null;this.previewSymbol=null;
@@ -3636,12 +3751,35 @@ const A={
   this.pen={...this.style,color:CAD.inkColor(symbol),size:6};
   this.draft=[{...symbol.p}];this.refresh();
  };
+ A.startMemoLink=function(symbol){
+  if(!this.doc.shapes.some(s=>s.type==='text'&&s.text?.trim())){
+   this.toast('先に図面に文字を置いてください。');return;
+  }
+  this.reset();this.sel.clear();this.closeInspector();
+  this.tool='connect';this.anchor=symbol.id;this.raw=this.cursor=null;
+  this.refresh();svg.focus({preventScroll:true});
+  this.toast(this.touchMode?'つなぐメモをタップしてください。':'つなぐメモをクリックしてください。',2000);
+ };
+ function connectMemo(p){
+  const note=A.memoAt(p),symbolId=A.anchor;
+  if(!note){
+   A.toast('図面上の文字を選んでください。',1500);return;
+  }
+  A.reset();A.sel.clear();
+  if(note.leaderSymbolId===symbolId){A.refresh();return}
+  A.edit(()=>note.leaderSymbolId=symbolId);
+  const source=A.doc.shapes.find(s=>s.id===symbolId);
+  if(!CAD.memoLeader(source,note,A.doc.paper.scale).length)A.toast('接続しました。文字を離すと線が見えます。');
+ }
  A.remove=function(){
   if(!this.sel.size)return;
   this.edit(()=>{
    const del=new Set(this.related());
    this.doc.shapes=this.doc.shapes.filter(s=>!del.has(s));
-   for(const s of this.doc.shapes)if(s.nameTextId&&this.sel.has(s.nameTextId))delete s.nameTextId;
+   for(const s of this.doc.shapes){
+    if(this.sel.has(s.nameTextId))delete s.nameTextId;
+    if(this.sel.has(s.leaderSymbolId))delete s.leaderSymbolId;
+   }
    this.sel.clear();
   });
  };
@@ -3664,9 +3802,9 @@ const A={
   this.edit(()=>{
    for(const item of src){
     item.id=ids.get(item.id);if(item.parent)item.parent=ids.get(item.parent);
-    if(item.nameTextId){
-     if(ids.has(item.nameTextId))item.nameTextId=ids.get(item.nameTextId);
-     else delete item.nameTextId;
+    for(const key of ['nameTextId','leaderSymbolId']){
+     if(ids.has(item[key]))item[key]=ids.get(item[key]);
+     else delete item[key];
     }
     CAD.move(item,offset.x,offset.y);this.doc.shapes.push(item);
     if(!item.parent)this.sel.add(item.id);
@@ -3744,6 +3882,7 @@ const A={
  function pointClick(p,e){
   const tool=A.tool,d=A.draft;
   A.number='';
+  if(tool==='connect'){connectMemo(p);return}
   if(tool==='base'){A.registerPart(A.registration,p);return}
   if(tool==='symbol'){
    const queued=A.queuedText;
@@ -3830,7 +3969,7 @@ const A={
    if((shape.type==='symbol'||shape.type==='text')&&d.changed)shape.angle=degrees(shape.angle);
    art.innerHTML=CAD.render(shape,A.doc.paper.scale);
   }
-  A.cache=null;A.syncPartControls();
+  A.paintMemoLinks();A.cache=null;A.syncPartControls();
  }
  function startEndpoint(e,{s,index}){
   const origin=s.pts[index],fixed=s.pts[index?index-1:1],len=distance(fixed,origin);
@@ -3883,7 +4022,8 @@ const A={
   const turn=A.lineTurnHandle(ends),handle=A.lineTurnAt(p,turn)?'rotate':A.symbolHandleAt(p);
   if(handle){
    const s=A.selected()[0];
-   if(handle==='rotate')startRotation(e,s,ends,turn);
+   if(handle==='link')startDrag('link',e,{s});
+   else if(handle==='rotate')startRotation(e,s,ends,turn);
    else startDrag('sizeSymbol',e,{before:A.snapshot(),s,initialWidth:s.width,initialHeight:s.height,initialSize:s.size??2.5,startRadius:distance(s.p,p)});
    A.overlay();return;
   }
@@ -3942,6 +4082,7 @@ const A={
    if(d.kind==='move'&&d.source&&!A.sel.has(d.source.id))A.sel=new Set([d.source.id]);
    A.refresh();return;
   }
+  if(d.kind==='link'&&!d.moved){A.startMemoLink(d.s);return}
   if(d.moved&&d.kind==='box'){
    const b=boxOf(d.a,d.b),scale=A.doc.paper.scale;
    for(const s of A.doc.shapes){

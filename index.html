@@ -404,8 +404,8 @@ button>svg,button>span,button>i,button>b,button>svg *{pointer-events:none}
           <g id="overlay" pointer-events="none"></g>
         </g>
       </svg>
-      <button id="paperHandle" title="ドラッグで用紙枠を移動" data-i="grip"><span></span></button>
-      <div id="view"><button id="pan" data-i="hand" title="画面移動 (Space＋ドラッグ)"></button><i></i><button id="minus" data-i="minus" title="縮小"></button><button id="zoom" title="用紙に合わせる"></button><button id="plus" data-i="plus" title="拡大"></button><i></i><button id="fitPage" data-i="fit" title="用紙に合わせる"></button></div>
+      <button id="paperHandle" title="ドラッグで用紙枠を移動、Ctrl＋ドラッグで画面移動" data-i="grip"><span></span></button>
+      <div id="view"><button id="pan" data-i="hand" title="画面移動（Ctrl または Space を押しながら左ドラッグ）"></button><i></i><button id="minus" data-i="minus" title="縮小"></button><button id="zoom" title="用紙に合わせる"></button><button id="plus" data-i="plus" title="拡大"></button><i></i><button id="fitPage" data-i="fit" title="用紙に合わせる"></button></div>
       <div id="toast" role="status" hidden></div>
     </section>
     <aside id="inspector">
@@ -1504,7 +1504,8 @@ const A={
   '<p>左の部品を選び、図面をクリックして配置します。続けて配置でき、<kbd>R</kbd> で90°回転、<kbd>Esc</kbd> で終了します。</p>'+
   '<p>右側のスライダーで回転とサイズを調整できます。配置後は選択ツールで部品をクリックし、回転・拡大縮小のつまみをドラッグします。<kbd>Shift</kbd> を押しながら回転すると15°刻みです。</p>'+
   '<p>ツールを選んで図面上の点を順に指定します。直線・二重線は始点のあとに <kbd>4000</kbd> または <kbd>4000,30</kbd> と入力して Enter で確定。右が 0°、時計回りが正です。</p>'+
-  '<p><kbd>Shift</kbd> で45°刻み、<kbd>O</kbd> で直交、<kbd>S</kbd> でスナップ。ホイールで拡大縮小、中ボタンか Space ＋ドラッグで画面移動。</p>'+
+  '<p><kbd>Shift</kbd> で45°刻み、<kbd>O</kbd> で直交、<kbd>S</kbd> でスナップ。ホイールで拡大縮小します。</p>'+
+  '<p>作図中も <kbd>Ctrl</kbd> または <kbd>Space</kbd> を押しながら左ドラッグで画面を移動できます。中ボタンのドラッグも使えます。</p>'+
   '<p>選択ツールで左から右に囲むと窓選択、右から左は交差選択。Shift ＋クリックで追加・解除。文字はダブルクリックで編集できます。</p>'+
   '<p>直線や二重線を1本選び、緑の回転矢印をドラッグすると、始点と長さを保って回転します。<kbd>Shift</kbd> で15°刻みです。右のスライダーや数値欄でも角度を指定できます。</p>'+
   '<p>端の丸をドラッグすると線が伸縮します。<kbd>Alt</kbd> で長さと向きを変更し、<kbd>Alt</kbd>＋<kbd>Shift</kbd> で45°刻みにできます。「直交」がオンのときは水平・垂直に動きます。中央をドラッグすると線全体が移動します。</p>'+
@@ -2651,6 +2652,8 @@ const A={
   this.toolbar();this.properties();this.paintShapes();this.paintView();
  };
  A.hint=function(){
+  if(this.drag?.kind==='pan')return '画面を移動中';
+  if(this.ctrlHeld||this.space)return '左ドラッグで画面を移動';
   if(this.touchMode)return this.touchHint();
   const started=!!this.draft.length;
   switch(this.tool){
@@ -2830,7 +2833,7 @@ const A={
   const over=this.symbolHandleAt(this.raw,handles);
   if(d?.kind==='pan'||d?.kind==='rotate'||d?.kind==='endpoint')svg.style.cursor='grabbing';
   else if(d?.kind==='sizeSymbol')svg.style.cursor='nwse-resize';
-  else if(this.tool==='pan'||this.space||over==='rotate'||this.lineTurnAt(this.raw,turn)||this.endpointAt(this.raw,ends))svg.style.cursor='grab';
+  else if(this.tool==='pan'||this.space||this.ctrlHeld||over==='rotate'||this.lineTurnAt(this.raw,turn)||this.endpointAt(this.raw,ends))svg.style.cursor='grab';
   else if(over==='size')svg.style.cursor='nwse-resize';
   else if(over==='link')svg.style.cursor='pointer';
   else svg.style.cursor=this.tool==='paper'?'move':this.tool==='select'?'default':'crosshair';
@@ -3141,11 +3144,12 @@ const A={
     }
     return;
    }
-   if(e.isPrimary&&!this.space){
+   if(this.space||e.ctrlKey)return;
+   if(e.isPrimary){
     hold={id:e.pointerId,x:e.clientX,y:e.clientY,start:e.timeStamp,tool:this.tool,
      draft:this.draft,timer:setTimeout(finishHold,holdMs)};
    }
-   if(['select','paper','pan'].includes(this.tool)||this.space)return;
+   if(['select','paper','pan'].includes(this.tool))return;
    handle(e);svg.focus({preventScroll:true});svg.setPointerCapture(e.pointerId);
    placing=true;updatePointer(e);this.overlay();
   },true);
@@ -4002,17 +4006,18 @@ const A={
   A.syncLineFields(s);
   A.raw=A.world(now);A.cursor=s.pts[index];A.overlay();
  }
- function paperDrag(e){
-  e.preventDefault();svg.focus();startDrag('paper',e,{before:A.snapshot()});A.overlay();
- }
- $('paperHandle').onpointerdown=paperDrag;
  A.setupTouch({finish,pointClick,updatePointer,drop,editLabel});
  svg.oncontextmenu=e=>{e.preventDefault();if(!A.drag&&e.pointerType!=='touch'&&!(performance.now()-A.lastTouch<650))finish()};
- svg.onpointerdown=e=>{
+ $('paperHandle').onpointerdown=svg.onpointerdown=e=>{
   if(e.button===2||A.drag)return;
   e.preventDefault();svg.focus({preventScroll:true});
-  if(e.button===1||A.space||A.tool==='pan'){startDrag('pan',e);A.overlay();return}
-  if(A.tool==='paper'){paperDrag(e);return}
+  // Decide once, before any handle, drawing point or selection can consume the drag.
+  if(e.button===1||(e.button===0&&e.ctrlKey)||A.space||A.tool==='pan'){
+   A.marker=null;startDrag('pan',e);A.overlay();return;
+  }
+  if(A.tool==='paper'||e.currentTarget===$('paperHandle')){
+   startDrag('paper',e,{before:A.snapshot()});A.overlay();return;
+  }
   updatePointer(e);
   const p=A.raw;
   if(A.tool!=='select'){pointClick(A.cursor,e);return}
@@ -4043,7 +4048,7 @@ const A={
  };
  svg.onpointermove=e=>{
   const d=A.drag;
-  if(!d){updatePointer(e);A.overlay();return}
+  if(!d){A.ctrlHeld=e.ctrlKey;updatePointer(e);A.overlay();return}
   const now=A.screen(e);
   if(!d.moved&&distance(now,d.start)<(e.pointerType==='touch'?6:3))return;
   d.moved=true;
@@ -4094,11 +4099,15 @@ const A={
   }else if(d.moved&&d.before&&(!['rotate','sizeSymbol','endpoint'].includes(d.kind)||d.changed))A.changed(d.before);
   else A.overlay();
  }
- svg.onpointerup=()=>drop();svg.onpointercancel=()=>drop(true);
+ svg.onpointerup=e=>{
+  if(A.drag?.kind==='pan')updatePointer(e);
+  drop();
+ };
+ svg.onpointercancel=()=>drop(true);
  svg.onpointerleave=()=>{if(!A.drag){A.cursor=null;A.overlay()}};
  svg.ondblclick=e=>{
   e.preventDefault();
-  if(performance.now()-A.lastTouch<650)return;
+  if(e.ctrlKey||A.space||performance.now()-A.lastTouch<650)return;
   if(['line','polygon','band'].includes(A.tool)){finish();return}
   if(A.tool!=='select')return;
   // Pointer capture can retarget a double click from the text to the outer SVG.
@@ -4138,6 +4147,7 @@ const A={
    return;
   }
   const key=e.key.toLowerCase(),ctrl=e.ctrlKey||e.metaKey;
+  if(key==='control'&&!e.repeat){A.ctrlHeld=true;A.overlay();return}
   if(key==='escape'){
    if(!$('palette').hidden){$('palette').hidden=true;return}
    if(A.drag){drop(true);return}
@@ -4185,10 +4195,14 @@ const A={
   if(key==='o')$('ortho').click();
  });
  window.addEventListener('keyup',e=>{
+  if(e.key==='Control'&&A.ctrlHeld){A.ctrlHeld=e.ctrlKey;A.overlay()}
   if(e.key===' '){A.space=false;A.overlay()}
   if(e.key==='Shift'&&A.raw&&!A.drag){A.cursor=A.snapPoint(A.raw,false);A.overlay()}
  });
- window.addEventListener('blur',()=>{A.space=false;if(A.drag)drop(true)});
+ window.addEventListener('blur',()=>{
+  A.space=A.ctrlHeld=false;
+  if(A.drag)drop(true);else A.overlay();
+ });
  A.load();A.library();A.fit(true);A.refresh();
  new ResizeObserver(()=>A.fitMode?A.fit(A.fitMode==='paper'):A.paintView()).observe($('stage'));
 })();

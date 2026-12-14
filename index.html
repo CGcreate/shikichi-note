@@ -535,6 +535,7 @@ button>svg,button>span,button>i,button>b,button>svg *{pointer-events:none}
     if (shape.color || def.color) return shape.color || def.color;
     if (CAD.isBoundary(def)) return CAD.boundaryRed;
     if (def.kind === 'meter') return CAD.meterBlue;
+    if (def.kind === 'utilityPole' || def.kind === 'manhole') return '#000000';
     if (def.kind === 'hydrant') return '#c44949';
     if (def.kind === 'water') return '#347ab0';
     if (def.kind === 'custom') return def.shapes?.find(s => s.color)?.color || CAD.defaultInk;
@@ -572,6 +573,13 @@ button>svg,button>span,button>i,button>b,button>svg *{pointer-events:none}
       case 'stake': result.push(rect(), lineShape({ x: x + w * 0.2, y: 0 }, { x: x + w * 0.8, y: 0 }), lineShape({ x: 0, y: y + h * 0.2 }, { x: 0, y: y + h * 0.8 })); break;
       case 'sewage': result.push(circleShape(m * 0.48), textShape('汚', m * 0.6, 0)); break;
       case 'hydrant': result.push(circleShape(m * 0.48), textShape('消', m * 0.6, 0)); break;
+      case 'utilityPole':
+      case 'manhole': {
+        const pole = kind === 'utilityPole';
+        const glyph = textShape(pole ? '電' : 'M', m * (pole ? 0.6 : 0.67), 0);
+        result.push(circleShape(m * 0.48), { ...glyph, baseline: 'central' });
+        break;
+      }
       case 'box': result.push(rect(), textShape('?', m * 0.67, 0)); break;
       case 'unknown': result.push(circleShape(m * 0.48), textShape('?', m * 0.67, 0)); break;
       case 'meter': result.push(rect(), textShape('M', h * 0.68, 0)); break;
@@ -814,7 +822,7 @@ button>svg,button>span,button>i,button>b,button>svg *{pointer-events:none}
   const CAD = window.CAD = window.CAD || {};
   CAD.boundaryRed = '#c04c45';
   CAD.meterBlue = '#236caa';
-  CAD.isBasin = def => ['sewage','box','unknown'].includes(def?.kind);
+  CAD.isBasin = def => ['sewage','box','unknown','manhole'].includes(def?.kind);
   CAD.noteSide = symbol => symbol.noteSide || (CAD.isBasin(symbol.def || symbol) ? 'right' : 'bottom');
   // Scale new icons once from the unmodified library definition. Bands use real construction widths.
   CAD.standardSize = function (def) {
@@ -835,6 +843,8 @@ button>svg,button>span,button>i,button>b,button>svg *{pointer-events:none}
     ['meter', '水道メーター', '設備', 450, 300],
     ['valve', '止水栓', '設備', 600, 600],
     ['water', '水', '設備', 600, 600],
+    ['utilityPole', '電柱', '設備', 600, 600],
+    ['manhole', 'マンホール', '設備', 600, 600],
     ['grate', 'グレーチング', '外構', 500, 400],
     ['lditch', 'L型側溝', '外構', 400, 600],
     ['uditch', 'U字溝', '外構', 340, 600],
@@ -847,6 +857,7 @@ button>svg,button>span,button>i,button>b,button>svg *{pointer-events:none}
     return PARTS.map(function (row) {
       const def = { id: row[0], kind: row[0], name: row[1], category: row[2], width: row[3], height: row[4] };
       if (CAD.isBoundary(def)) def.color = CAD.boundaryRed;
+      if (def.kind === 'utilityPole' || def.kind === 'manhole') def.color = '#000000';
       if (def.id === 'uditch') { def.kind = 'band'; def.joint = 600; def.color = '#2f70b7'; }
       if (def.id === 'lditch') { def.kind = 'band'; def.joint = 600; def.color = '#667a87'; }
       if (def.id === 'cb') { def.kind = 'band'; def.joint = 0; def.color = '#9e6262'; def.surveyType = 'cb'; }
@@ -878,7 +889,7 @@ button>svg,button>span,button>i,button>b,button>svg *{pointer-events:none}
   const line = (a, b, attrs) => `<line x1="${fmt(a.x)}" y1="${fmt(a.y)}" x2="${fmt(b.x)}" y2="${fmt(b.y)}" ${attrs}/>`;
   const polyline = (values, attrs) => `<polyline points="${pts(values)}" ${attrs}/>`;
   const polygon = (values, attrs) => `<polygon points="${pts(values)}" ${attrs}/>`;
-  const text = (at, value, size, angle, attrs, align) => `<text x="${fmt(at.x)}" y="${fmt(at.y)}" transform="rotate(${fmt(angle)} ${fmt(at.x)} ${fmt(at.y)})" font-size="${fmt(size)}" text-anchor="${align === 'start' || align === 'end' ? align : 'middle'}" dominant-baseline="middle" font-family="'Yu Gothic','Hiragino Kaku Gothic ProN',Meiryo,sans-serif" ${attrs}>${esc(value)}</text>`;
+  const text = (at, value, size, angle, attrs, align, baseline) => `<text x="${fmt(at.x)}" y="${fmt(at.y)}" transform="rotate(${fmt(angle)} ${fmt(at.x)} ${fmt(at.y)})" font-size="${fmt(size)}" text-anchor="${align === 'start' || align === 'end' ? align : 'middle'}" dominant-baseline="${baseline === 'central' ? 'central' : 'middle'}" font-family="'Yu Gothic','Hiragino Kaku Gothic ProN',Meiryo,sans-serif" ${attrs}>${esc(value)}</text>`;
   CAD.patterns = function (scale) {
     scale = Math.max(0.001, n(scale, 1));
     const side = 2.5 * scale, cross = 1.1 * scale, width = 0.14 * scale;
@@ -979,7 +990,7 @@ button>svg,button>span,button>i,button>b,button>svg *{pointer-events:none}
       }
       case 'dim': return dimension(shape, scale);
       case 'leader': return leader(shape, scale);
-      case 'text': return text(p(shape.p), shape.text, Math.max(0.001, n(shape.size, 2.5)) * scale, n(shape.angle), `fill="${color(shape.color)}" stroke="none"`, shape.align);
+      case 'text': return text(p(shape.p), shape.text, Math.max(0.001, n(shape.size, 2.5)) * scale, n(shape.angle), `fill="${color(shape.color)}" stroke="none"`, shape.align, shape.baseline);
       case 'symbol': {
         const icon = CAD.explode(shape, scale, false).map(s => CAD.render(s, scale)).join('');
         return icon + CAD.symbolNotes(shape,scale).map(({key,shape:note}) =>
@@ -1162,7 +1173,7 @@ const A={
   if(t)requireValid(point(t)&&positive(t.w)&&positive(t.h)&&Number.isFinite(t.opacity)&&typeof t.url==='string'&&/^data:image\/(jpeg|png|webp);base64,[a-zA-Z0-9+/=]+$/.test(t.url));
   return d;
  }
- const libraryData=parts=>({version:1,builtinVersion:2,parts});
+ const libraryData=parts=>({version:1,builtinVersion:3,parts});
  function validateLib(data){
   const {parts,version,builtinVersion=1}=data;
   requireValid(version===1&&Array.isArray(parts)&&parts.length<3000);
@@ -1171,6 +1182,14 @@ const A={
   if(builtinVersion===1&&!parts.some(d=>d.id==='metalDiagonal')&&parts.length<2999){
    const i=parts.findIndex(d=>d.kind==='metal');
    if(i>=0)parts.splice(i,0,clone(builtins.find(d=>d.id==='metalDiagonal')));
+  }
+  if(builtinVersion<3){
+   for(const id of ['utilityPole','manhole']){
+    if(parts.length>=2999||parts.some(d=>d.id===id))continue;
+    const def=builtins.find(d=>d.id===id);
+    const i=parts.findLastIndex(d=>d.category===def.category);
+    parts.splice(i<0?parts.length:i+1,0,clone(def));
+   }
   }
   return parts;
  }
@@ -2282,7 +2301,7 @@ const A={
  }
  function lockRatio(s){
   const d=s.def||s;
-  return ['sewage','hydrant','road','pin','valve','unknown'].includes(d.kind)||d.shapes?.some(item=>item.type==='circle'||item.type==='band');
+  return ['sewage','hydrant','road','pin','valve','unknown','utilityPole','manhole'].includes(d.kind)||d.shapes?.some(item=>item.type==='circle'||item.type==='band');
  }
  A.properties=function(){
   const selected=this.selected(),single=selected.length===1?selected[0]:null;

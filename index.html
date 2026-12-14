@@ -108,7 +108,10 @@ h3{font-size:12px;font-weight:700;letter-spacing:.03em;color:#506368;display:fle
 .inline{gap:6px}
 .inline>*{flex:1;min-width:0}
 .stack{display:grid;gap:5px;font-size:12px;color:#536467}
-.stack input,.stack select{width:100%;color:var(--ink);font-size:13px}
+.stack input,.stack select,.stack textarea{width:100%;color:var(--ink);font-size:13px}
+.stack textarea{height:auto;resize:vertical;line-height:1.5}
+.text-entry>div{display:flex;align-items:center;justify-content:space-between;gap:6px}
+.text-entry button{padding:4px 14px;color:var(--green);background:#eff9f6;border-color:#afd4cd}
 .part-adjustment,.turn-fields,.size-fields{display:grid;gap:7px;min-width:0}
 .part-adjustment{gap:11px}
 .part-mini{display:grid;place-items:center;border:1px solid #dce7e4;border-radius:8px;background-color:#f7faf9;background-image:radial-gradient(#d5e4e1 .8px,transparent .85px);background-size:12px 12px}
@@ -182,12 +185,18 @@ dialog::backdrop{background:#0d202744}
 #actions:empty{display:none}
 #content .choice{justify-content:flex-start;text-align:left;gap:12px;padding:14px;white-space:normal}
 .voice-target{font-size:13px;color:#405955}
-#content:has(.speech-box) input[name=value]{height:40px;font-size:15px}
+#content textarea[name=value]{font-size:15px}
+#form:has(.speech-box) #actions{position:sticky;bottom:0;background:white;padding-block:10px 16px}
+#content:has(.speech-box){padding-bottom:6px}
+@media(max-height:800px){
+ #form:has(.speech-box) .modalHead{padding-block:9px}
+ #content:has(.speech-box){padding-top:12px;gap:10px}
+}
 .note-review{display:grid;gap:8px;border:1px solid #d9e5e3;border-radius:8px;padding:11px 13px}
 .note-review .check{font-size:13px;color:var(--ink);font-weight:600}
 .note-review>div{display:flex;gap:12px;align-items:baseline}
 .note-review span,.note-review small{font-size:12px;color:#546a68;flex:none}
-#notePreview{font-weight:700;color:#000;font-size:20px;overflow-wrap:anywhere;white-space:pre-wrap}
+#notePreview{font-weight:700;color:#000;font-size:20px;overflow-wrap:anywhere;white-space:pre-wrap;max-height:6em;overflow:auto;min-width:0}
 .speech-box{display:flex;align-items:center;gap:12px;padding:12px;border-radius:8px;background:#f1f7f6}
 .speech-box:has([aria-pressed=true]){background:#fff3ed}
 #speechToggle{flex:none;border:none;padding:10px 12px;background:var(--green);color:white}
@@ -242,7 +251,7 @@ button>svg,button>span,button>i,button>b,button>svg *{pointer-events:none}
  .touch #voiceComment{min-width:0;padding:4px 7px}
  .touch #palette button{width:36px;min-height:36px}
  .touch #palette input{height:36px}
- .touch input:is([type=text],[type=search],[type=number],:not([type])),.touch #content:has(.speech-box) input[name=value]{font-size:16px;min-height:39px}
+ .touch input:is([type=text],[type=search],[type=number],:not([type])),.touch .stack textarea,.touch #content textarea[name=value]{font-size:16px;min-height:39px}
  .touch .row>input[type=number]{width:49%}
  .touch .drag-guide,.touch #fields [data-action=finish]{display:none}
  .touch #drawTools button{min-height:44px}
@@ -642,6 +651,12 @@ button>svg,button>span,button>i,button>b,button>svg *{pointer-events:none}
     if (includeNotes) result.push(...CAD.symbolNotes(symbol, scale).map(note => note.shape));
     return result;
   };
+  // The insertion point is the centre of the whole block, even with blank rows.
+  CAD.textLayout = function (value, size) {
+    const lines = String(value ?? '').split(/\r\n?|\n/);
+    const step = 1.4 * size;
+    return {lines, step, span: (lines.length - 1) * step};
+  };
   // Return only labels outside the icon. A text shape can then be detached
   // without taking any built-in or registered drawing primitives with it.
   CAD.symbolNotes = function (symbol, scale) {
@@ -661,17 +676,19 @@ button>svg,button>span,button>i,button>b,button>svg *{pointer-events:none}
     const gap = num(symbol.noteGap) * scale;
     const inset = 0.45 * notes[0].size * scale;
     // Stack separate line boxes so a large comment never covers a smaller label.
-    let cursor = lateral ? -0.7 * notes.reduce((sum,n) => sum + n.size, 0) * scale : 0;
-    for (const note of notes) {
+    const spans = notes.map(note => CAD.textLayout(note.text, note.size * scale).span);
+    let cursor = lateral ? -notes.reduce((sum,n,i) => sum + 1.4 * n.size * scale + spans[i], 0) / 2 : 0;
+    for (const [i, note] of notes.entries()) {
       const em = note.size * scale;
+      const center = cursor + spans[i] / 2;
       const offset = lateral
-        ? { x: (width / 2 + gap + inset) * (side === 'left' ? -1 : 1), y: cursor + 0.7 * em }
-        : { x: 0, y: (height / 2 + gap + cursor + 0.8 * em) * (side === 'top' ? -1 : 1) };
+        ? { x: (width / 2 + gap + inset) * (side === 'left' ? -1 : 1), y: center + 0.7 * em }
+        : { x: 0, y: (height / 2 + gap + center + 0.8 * em) * (side === 'top' ? -1 : 1) };
       const at = add(rotatePoint(offset, num(symbol.angle), { x: 0, y: 0 }), point(symbol.p));
       const align = lateral ? (side === 'left' ? 'end' : 'start') : 'middle';
       const {key,...textProperties}=note;
       result.push({key,shape:{ type: 'text', p: at, ...textProperties, color, align, angle: num(symbol.angle), weight: 0 }});
-      cursor += 1.4 * em;
+      cursor += 1.4 * em + spans[i];
     }
     return result;
   };
@@ -684,17 +701,29 @@ button>svg,button>span,button>i,button>b,button>svg *{pointer-events:none}
     }
     let angle = Math.atan2(b.y - a.y, b.x - a.x) * 180 / Math.PI;
     if (Math.abs(angle) > 90) angle += 180;
-    const size = CAD.commentSize(shape), gap = (shape.type === 'band' ? shape.width / 2 : 0) + (size + num(shape.noteGap)) * scale;
+    const size = CAD.commentSize(shape), span = CAD.textLayout(shape.comment, size * scale).span;
+    const gap = (shape.type === 'band' ? shape.width / 2 : 0) + (size + num(shape.noteGap)) * scale + span / 2;
     const p = add(mid(a, b), rotatePoint({ x: 0, y: shape.noteSide === 'bottom' ? gap : -gap }, angle, { x: 0, y: 0 }));
     return {type:'text', text:shape.comment, size, p, angle, color:CAD.inkColor(shape), weight:0};
   };
   function textBounds(shape, scale) {
     const p = point(shape.p), size = Math.max(0.001, num(shape.size, 2.5) * num(scale, 1));
-    const letters = Array.from(String(shape.text || ''));
-    const width = Math.max(size * 0.6, letters.reduce((n, ch) => n + (ch.charCodeAt(0) < 128 ? 0.56 : 1), 0) * size);
-    const box = { x: shape.align === 'start' ? 0 : shape.align === 'end' ? -width : -width / 2, y: -size * 0.65, w: width, h: size * 1.2 };
+    const {lines, span} = CAD.textLayout(shape.text, size);
+    const units = line => Array.from(line).reduce((n, ch) => n + (ch.charCodeAt(0) < 128 ? 0.56 : 1), 0);
+    const width = lines.reduce((max, line) => Math.max(max, units(line)), 0.6) * size;
+    const box = { x: shape.align === 'start' ? 0 : shape.align === 'end' ? -width : -width / 2, y: -size * 0.65 - span / 2, w: width, h: size * 1.2 + span };
     return rectFromPoints(corners(box).map(c => add(rotatePoint(c, num(shape.angle), { x: 0, y: 0 }), p)), 0);
   }
+  CAD.dimensionLabel = function (shape, scale, a, b, c, d) {
+    const dx = b.x - a.x, dy = b.y - a.y, length = dist(a, b);
+    const size = Math.max(0.01, num(shape.size, 2.5));
+    const text = shape.text || (shape.unit === 'm' ? (length / 1000).toFixed(3) + ' m' : length.toLocaleString('ja-JP',{maximumFractionDigits:2}) + ' mm');
+    const gap = (size * 0.6 + 0.45) * scale + CAD.textLayout(text, size * scale).span / 2;
+    const p = add(mid(c, d), { x: dy / length * gap, y: -dx / length * gap });
+    let angle = Math.atan2(dy, dx) * 180 / Math.PI;
+    if (Math.abs(angle) > 90) angle += 180;
+    return {type: 'text', p, text, size, angle};
+  };
   function builtinBounds(shape) {
     const w = Math.abs(num(shape.width, num(shape.def && shape.def.width))), h = Math.abs(num(shape.height, num(shape.def && shape.def.height)));
     const p = point(shape.p), label = shape.label || (shape.def && shape.def.label), hasBelowLabel = !!label;
@@ -749,7 +778,8 @@ button>svg,button>span,button>i,button>b,button>svg *{pointer-events:none}
     }
     if (shape.type === 'dim' && pts.length >= 2) {
       const dim = dimensionPoints(pts);
-      const label = { type: 'text', p: mid(dim[2], dim[3]), text: shape.text || String(Math.round(dist(pts[0], pts[1]))) + ' mm', size: shape.size || 2.5, angle: Math.atan2(pts[1].y - pts[0].y, pts[1].x - pts[0].x) * 180 / Math.PI };
+      if (dim.length < 4) return rectFromPoints(pts, pad);
+      const label = CAD.dimensionLabel(shape, scale, ...dim);
       const b = textBounds(label, scale);
       return rectFromPoints(dim.concat(corners(b)), pad + 1.5 * scale);
     }
@@ -757,7 +787,7 @@ button>svg,button>span,button>i,button>b,button>svg *{pointer-events:none}
       const end = pts.at(-1), size = shape.size || 2.5;
       const label = textBounds({type:'text',p:end,text:shape.text,size,angle:0},scale);
       label.x=end.x+(end.x>=pts[0].x?size*scale:-size*scale-label.w);
-      label.y=end.y-size*scale*1.55;
+      label.y=end.y-size*scale*1.55-CAD.textLayout(shape.text,size*scale).span;
       return rectFromPoints(pts.concat(corners(label)), pad);
     }
     return rectFromPoints(pts, pad);
@@ -899,7 +929,14 @@ button>svg,button>span,button>i,button>b,button>svg *{pointer-events:none}
   const line = (a, b, attrs) => `<line x1="${fmt(a.x)}" y1="${fmt(a.y)}" x2="${fmt(b.x)}" y2="${fmt(b.y)}" ${attrs}/>`;
   const polyline = (values, attrs) => `<polyline points="${pts(values)}" ${attrs}/>`;
   const polygon = (values, attrs) => `<polygon points="${pts(values)}" ${attrs}/>`;
-  const text = (at, value, size, angle, attrs, align, baseline) => `<text x="${fmt(at.x)}" y="${fmt(at.y)}" transform="rotate(${fmt(angle)} ${fmt(at.x)} ${fmt(at.y)})" font-size="${fmt(size)}" text-anchor="${align === 'start' || align === 'end' ? align : 'middle'}" dominant-baseline="${baseline === 'central' ? 'central' : 'middle'}" font-family="'Yu Gothic','Hiragino Kaku Gothic ProN',Meiryo,sans-serif" ${attrs}>${esc(value)}</text>`;
+  function textRows(at, value, size, above = false) {
+    const {lines, step, span} = CAD.textLayout(value, size);
+    if (lines.length === 1) return esc(value);
+    // Absolute positions keep blank rows intact in the SVG and raster exports.
+    const top = at.y - (above ? span : span / 2);
+    return lines.map((line, i) => `<tspan x="${fmt(at.x)}" y="${fmt(top + step * i)}" xml:space="preserve">${esc(line)}</tspan>`).join('');
+  }
+  const text = (at, value, size, angle, attrs, align, baseline) => `<text x="${fmt(at.x)}" y="${fmt(at.y)}" transform="rotate(${fmt(angle)} ${fmt(at.x)} ${fmt(at.y)})" font-size="${fmt(size)}" text-anchor="${align === 'start' || align === 'end' ? align : 'middle'}" dominant-baseline="${baseline === 'central' ? 'central' : 'middle'}" font-family="'Yu Gothic','Hiragino Kaku Gothic ProN',Meiryo,sans-serif" ${attrs}>${textRows(at, value, size)}</text>`;
   CAD.patterns = function (scale) {
     scale = Math.max(0.001, n(scale, 1));
     const side = 2.5 * scale, cross = 1.1 * scale, width = 0.14 * scale;
@@ -949,12 +986,8 @@ button>svg,button>span,button>i,button>b,button>svg *{pointer-events:none}
     let out = line(a, { x: c.x + nx * ext, y: c.y + ny * ext }, attr) + line(b, { x: d.x + nx * ext, y: d.y + ny * ext }, attr) + line(c, d, attr);
     out += polygon([c, { x: c.x + ux * arrow + nx * wing, y: c.y + uy * arrow + ny * wing }, { x: c.x + ux * arrow - nx * wing, y: c.y + uy * arrow - ny * wing }], `${stroke(shape, scale)} fill="${color(shape.color)}"`);
     out += polygon([d, { x: d.x - ux * arrow + nx * wing, y: d.y - uy * arrow + ny * wing }, { x: d.x - ux * arrow - nx * wing, y: d.y - uy * arrow - ny * wing }], `${stroke(shape, scale)} fill="${color(shape.color)}"`);
-    const label = shape.text ? String(shape.text) : shape.unit === 'm' ? (len / 1000).toFixed(3) + ' m' : len.toLocaleString('ja-JP',{maximumFractionDigits:2}) + ' mm';
-    let angle = Math.atan2(dy, dx) * 180 / Math.PI;
-    if (angle > 90 || angle < -90) angle += 180;
-    const gap = (n(shape.size,2.5) * 0.6 + 0.45) * scale;
-    const q = { x: (c.x + d.x) / 2 - nx * gap, y: (c.y + d.y) / 2 - ny * gap };
-    out += text(q, label, Math.max(0.01, n(shape.size, 2.5)) * scale, angle, `fill="${color(shape.color)}" stroke="none" paint-order="stroke"`);
+    const label = CAD.dimensionLabel(shape, scale, a, b, c, d);
+    out += text(label.p, label.text, label.size * scale, label.angle, `fill="${color(shape.color)}" stroke="none" paint-order="stroke"`);
     return out;
   }
   function leader(shape, scale) {
@@ -969,7 +1002,8 @@ button>svg,button>span,button>i,button>b,button>svg *{pointer-events:none}
     if (shape.text) {
       const size = Math.max(0.01, n(shape.size, 2.5)) * scale;
       const labelX = b.x + (dx >= 0 ? 1 : -1) * size;
-      out += `<text x="${fmt(labelX)}" y="${fmt(b.y - 0.55 * size)}" font-size="${fmt(size)}" text-anchor="${dx >= 0 ? 'start' : 'end'}" font-family="'Yu Gothic',Meiryo,sans-serif" fill="${color(shape.color)}">${esc(shape.text)}</text>`;
+      const at = { x: labelX, y: b.y - 0.55 * size };
+      out += `<text x="${fmt(at.x)}" y="${fmt(at.y)}" font-size="${fmt(size)}" text-anchor="${dx >= 0 ? 'start' : 'end'}" font-family="'Yu Gothic',Meiryo,sans-serif" fill="${color(shape.color)}">${textRows(at, shape.text, size, true)}</text>`;
     }
     return out;
   }
@@ -1362,7 +1396,10 @@ const A={
   const focus=$('content').querySelector('[autofocus]');if(focus){focus.focus();focus.select?.()}
  };
  $('close').onclick=()=>dlg.close();
- dlg.addEventListener('close',()=>{$('drawing').focus({preventScroll:true})});
+ dlg.addEventListener('close',()=>{
+  // The close event can arrive after the user has started editing in the sidebar.
+  if(!dlg.open&&!document.activeElement.matches('input,textarea,select'))$('drawing').focus({preventScroll:true});
+ });
  A.confirm=function(title,msg,callback){this.modal(title,'<p>'+esc(msg)+'</p>','実行',callback)};
  const choice=(id,ico,name,note)=>'<button type="button" class="choice" id="'+id+'">'+icon(ico)+'<span>'+name+'<small>'+note+'</small></span></button>';
  $('new').onclick=()=>{
@@ -1391,7 +1428,7 @@ const A={
    '<p>敷地境界、建物、隣地、多角形は3点以上をタップして「確定」を押します。杭や桝は部品を選んで置く位置をタップします。</p>'+
    '<p>2本指で拡大・縮小と画面移動ができます。文字はダブルタップで編集できます。右のパネルが隠れているときは「設定・編集」をタップします。</p><h3>共通操作とPCの使い方</h3>':'')+
   '<p>アイコンを置くと名前も一緒に入ります。名前は普通の文字なので、単独で移動・編集・削除できます。「音声コメント」では部品名のあとに寸法などを追記できます。</p>'+
-  '<p>アイコンや直線、二重線を選び、右の入力欄に書いて Enter を押すか、「音声コメント」で話して「決定」を押します。図面をクリックして文字を置きます。折れ線では一番長い区間の向きに合わせます。</p>'+
+  '<p>アイコンや直線、二重線を選び、右の入力欄か「音声コメント」で文字を入力します。Enter で改行し、「決定」か Ctrl＋Enter で確定します。図面をクリックして文字を置きます。折れ線では一番長い区間の向きに合わせます。</p>'+
   '<p>文字だけをドラッグして移動できます。文字を選び、回転矢印で角度、斜めの両矢印でサイズを調整します。右側で数値を指定することもできます。以前の注記や口径もドラッグで切り離せます。</p>'+
   '<p>マイクで新しく入力する文字の標準サイズは、アイコンや線の注記で2.4mm、何も選ばずに入れる音声コメントで3mmです。個別に変更したサイズはそのまま使えます。</p>'+
   '<p>「直径170、深さ680」は「170φ 深680」に整形されます。原文を使うときは「図面用に自動整形」を外します。</p>'+
@@ -1662,8 +1699,15 @@ const A={
   if(target.surveyType==='road')return 'road';
   return '';
  };
+ // Keep intentional blank rows, including the first and last, but reject all-blank notes.
+ CAD.noteInput=value=>{
+  const trimmed=value.trim();
+  return trimmed&&value.includes('\n')?value:trimmed;
+ };
  CAD.formatSurveyNote=function(input,kind=''){
   if(typeof input!=='string')return '';
+  // Measurement expressions may contain spaces, but must not cross user-entered rows.
+  if(/[\r\n]/.test(input))return input.split(/\r\n?|\n/).map(line=>CAD.formatSurveyNote(line,kind)).join('\n');
   if(ambiguous.test(input))return input;
   const shortcut=shortcuts.find(item=>item.kind===kind);
   const match=shortcut?.pattern.exec(input.trim());
@@ -1771,7 +1815,7 @@ const A={
       if(result.isFinal)confirmed+=text;else interim+=text;
      }
      finalText=confirmed.trim();draft=(confirmed+interim).trim();
-     input.value=combine(draft);input.scrollLeft=input.scrollWidth;update();
+     input.value=combine(draft);input.scrollTop=input.scrollHeight;update();
     };
     recognition.onerror=e=>finish(e.error||'unknown');
     recognition.onnomatch=()=>finish('no-speech');
@@ -1792,20 +1836,23 @@ const A={
  A.askText=function(title,val,cb,allowBlank=false,note='',kind='',spoken=false,partName=''){
   const example={cb:'高さ1490 → CB 高1490',road:'幅員4メートル → 道路 幅員4000',meter:'口径20ミリ → 20mm'}[kind]||'直径170、深さ680 → 170φ 深680';
   const body=(note?'<p class="voice-target">'+esc(note)+'</p>':'')+
-   '<label class="stack">入力・聞き取り内容<input name="value" autofocus maxlength="300" value="'+esc(val)+'" '+(allowBlank?'':'required')+'></label>'+
+   '<label class="stack">入力・聞き取り内容<textarea name="value" autofocus maxlength="300" rows="3" '+(allowBlank?'':'required')+'>\n'+esc(val)+'</textarea>'+
+   '<span>Enter で改行　Ctrl＋Enter で決定</span></label>'+
    '<div class="note-review"><label class="check"><input type="checkbox" id="noteAuto" checked>図面用に自動整形</label>'+
    '<div><span>図面の表示</span><output id="notePreview" aria-live="polite"></output></div><small>例　'+example+'</small></div>'+
    '<div class="speech-box"><button type="button" id="speechToggle" aria-pressed="false">'+icon('mic')+'音声入力を開始</button>'+
    '<p id="speechStatus" role="status">話した内容を入力欄の末尾に追加します。</p></div>'+
    '<div class="speech-note"><p>'+warning+'</p><p>'+fallback+'</p></div>';
   const display=()=>{
-   const value=input.value.trim();
+   const value=CAD.noteInput(input.value);
    if(!auto.checked)return value;
-   // Format only the added measurement. Registered names can themselves contain numbers.
+   // Only the first line has a name prefix. Preserve newlines between it and any measurements.
    if(partName&&value.startsWith(partName)){
-    let detail=value.slice(partName.length).trim();
+    const [first,...rest]=value.split('\n');
+    let detail=first.slice(partName.length).trim();
     if(spoken&&detail.startsWith(partName))detail=detail.slice(partName.length).trim();
-    return detail?partName+'　'+CAD.formatSurveyNote(detail,kind):partName;
+    const headline=detail?partName+'　'+CAD.formatSurveyNote(detail,kind):partName;
+    return [headline,...rest.map(line=>CAD.formatSurveyNote(line,kind))].join('\n');
    }
    return CAD.formatSurveyNote(value,kind);
   };
@@ -1814,7 +1861,16 @@ const A={
   if(partName)input.setSelectionRange(input.value.length,input.value.length);
   const brush=A.selected()[0]||A.part||A.pen;
   if(brush)preview.style.color=CAD.inkColor(brush);
-  const update=()=>{preview.textContent=display()||'（空欄）'};
+  const update=()=>{
+   const value=display();
+   input.setCustomValidity(!allowBlank&&!value?'文字を入力してください。':'');
+   preview.textContent=value||'（空欄）';
+  };
+  input.addEventListener('keydown',e=>{
+   if(e.key!=='Enter'||e.isComposing||!(e.ctrlKey||e.metaKey))return;
+   e.preventDefault();
+   if(!input.readOnly)$('form').requestSubmit();
+  });
   input.addEventListener('input',event=>{
    if(!input.value.trim())spoken=false;
    else if(event.inputType==='insertFromDictation')spoken=true;
@@ -1975,7 +2031,7 @@ const A={
   this.askText(title,initial,(value,auto,spoken)=>{
    if(first&&value===name){this.queuedText=null;this.refresh();return}
    const detail=value.startsWith(name)?value.slice(name.length).trim():value;
-   const diameter=auto&&kind==='meter'&&/^\d+(?:\.\d+)?mm$/.test(detail);
+   const diameter=auto&&kind==='meter'&&!value.includes('\n')&&/^\d+(?:\.\d+)?mm$/.test(detail);
    this.placeSymbolText(source,diameter?detail:value,diameter?'label':'comment',spoken);
   },false,hint,kind,first&&this.queuedText?.spoken,name);
   if(source===this.part&&this.lastSymbol)$('notePreview').style.color=CAD.inkColor(this.lastSymbol);
@@ -2176,7 +2232,10 @@ const A={
  const field=(name,label,el)=>'<label class="row"><span>'+label+'</span>'+el.replace(' KEY',' data-key="'+name+'"')+'</label>';
  const number=(key,label,value,min=-1e9,max=1e9)=>field(key,label,'<input KEY type="number" value="'+round(value||0,4)+'" step="any" min="'+min+'" max="'+max+'">');
  const check=(key,label,value,sw=false)=>'<label class="'+(sw?'switch':'check')+'">'+(sw?label:'')+'<input data-key="'+key+'" type="checkbox" '+(value?'checked':'')+'>'+(sw?'':label)+'</label>';
- const str=(key,label,value,hint='')=>'<label class="stack">'+label+'<input data-key="'+key+'" maxlength="300" value="'+esc(value)+'" placeholder="'+esc(hint)+'"></label>';
+ const visibleRows=value=>Math.min(5,Math.max(2,String(value??'').split(/\r\n?|\n/).length));
+ const str=(key,label,value,hint='')=>'<div class="stack text-entry"><label class="stack">'+label+
+  '<textarea data-key="'+key+'" rows="'+visibleRows(value)+'" maxlength="300" placeholder="'+esc(hint)+'">\n'+esc(value)+'</textarea></label>'+
+  '<div><span>Enter で改行</span><button type="button" data-action="applyText" title="決定（Ctrl＋Enter）">決定</button></div></div>';
  const select=(key,label,map,val)=>field(key,label,'<select KEY>'+Object.entries(map).map(([k,v])=>'<option value="'+k+'" '+(k==val?'selected':'')+'>'+v+'</option>').join('')+'</select>');
  const group=(title,html)=>'<div class="block">'+(title?'<h3>'+title+'</h3>':'')+html+'</div>';
  const btn=(id,name,i='')=>'<button data-action="'+id+'">'+(i?icon(i):'')+name+'</button>';
@@ -2215,7 +2274,7 @@ const A={
   if(symbol){
    const queued=A.queuedText;
    const before=s===A.part&&!A.lastSymbol;
-   const caption=before?'名前はアイコンと一緒に配置します。追加の文字は、アイコンを置いたあとに位置をクリックします。':'入力後に Enter を押し、追加の文字を置く位置をクリックします。';
+   const caption=before?'名前はアイコンと一緒に配置します。追加の文字は、アイコンを置いたあとに位置をクリックします。':'「決定」のあと、追加の文字を置く位置をクリックします。';
    html+=str('comment','文字を入力',queued?.key==='comment'?queued.value:'',hint)+
     '<p class="muted">'+caption+'</p>'+number('commentSize','文字 (mm)',CAD.commentSize(s),0.1,200);
    if(kind==='meter')html+=str('label','口径',queued?.key==='label'?queued.value:s.label,'例　13mm');
@@ -2223,7 +2282,7 @@ const A={
     html+=btn('detach',s.comment?'注記を通常の文字にする':kind==='meter'?'口径を通常の文字にする':'ラベルを通常の文字にする','text');
    }
   }else{
-   const caption=s.pts||A.lastLine?'入力後に Enter を押し、文字の位置をクリックします。':
+   const caption=s.pts||A.lastLine?'「決定」のあと、文字の位置をクリックします。':
     type==='band'?'線を右クリックで確定したあと、文字の位置をクリックします。':'直線を描いたあと、文字の位置をクリックします。';
    html+=str('comment',label,A.queuedText?.value||'',hint)+
     '<p class="muted">'+caption+'</p>'+number('commentSize','文字 (mm)',CAD.commentSize(s),0.1,200);
@@ -2349,8 +2408,12 @@ const A={
    const p=A.paper();A.doc.paper.x=c.x-p.w/2;A.doc.paper.y=c.y-p.h/2;
   });A.fit(true);
  }
+ $('fields').oninput=e=>{
+  if(e.target.type==='textarea')e.target.rows=visibleRows(e.target.value);
+ };
  $('fields').onchange=e=>{
   const el=e.target,key=el.dataset.key;if(!key)return;
+  if(el.type==='textarea'&&el.value===el.defaultValue)return;
   if(key==='nextLength'&&el.value===''&&!el.validity.badInput){delete A.part.nextLength;A.refresh();return}
   let v=el.type==='checkbox'?el.checked:el.type==='number'?el.valueAsNumber:el.value;
   if(!el.validity.valid||(el.type==='number'&&!Number.isFinite(v))){A.toast('入力できる範囲を確認してください。');A.properties();return}
@@ -2362,13 +2425,13 @@ const A={
   }
   const s=A.selected()[0]||A.part||A.pen||A.style;
   if(key==='comment'&&(s.type||A.tool)!=='symbol'){
-   const value=CAD.formatSurveyNote(v.trim(),CAD.noteKind(s));
+   const value=CAD.formatSurveyNote(CAD.noteInput(v),CAD.noteKind(s));
    if(value)A.placePathText(s,value);
    else{A.queuedText=null;A.refresh()}
    return;
   }
   if((key==='label'||key==='comment')&&(s.type==='symbol'||A.tool==='symbol')){
-   const value=CAD.formatSurveyNote(v.trim(),CAD.noteKind(s));
+   const value=CAD.formatSurveyNote(CAD.noteInput(v),CAD.noteKind(s));
    if(value){
     const diameter=CAD.noteKind(s)==='meter'&&/^\d+(?:\.\d+)?mm$/.test(value);
     A.placeSymbolText(s,value,diameter?'label':key);
@@ -2404,6 +2467,11 @@ const A={
  };
  $('fields').onclick=e=>{
   const b=e.target.closest('button');if(!b)return;
+  // Touch activation can leave focus on the textarea. Blur commits it via onchange.
+  if(b.dataset.action==='applyText'){
+   b.closest('.text-entry').querySelector('textarea').blur();
+   $('drawing').focus({preventScroll:true});return;
+  }
   if(b.dataset.survey){
    const apply=s=>setSurveyStyle(s,s.type||A.tool,b.dataset.survey);
    if(A.sel.size)A.edit(()=>A.selected().forEach(apply));
@@ -2695,6 +2763,11 @@ const A={
    const {s,b,segments}=data[i];
    if(s===target)return s;
    if(!within(p,b,near))continue;
+   // The spaces between rows are part of the same draggable text object.
+   if(s.type==='text'&&/[\r\n]/.test(s.text)){
+    const local=CAD.geometry.rotatePoint(p,-(s.angle||0),s.p);
+    if(within(local,CAD.bounds({...s,angle:0},this.doc.paper.scale),0))return s;
+   }
    if(s.type==='circle'&&Math.abs(distance(s.p,p)-s.radius)<near)return s;
    if(segments.some(seg=>segDistance(p,seg)<=near))return s;
   }
@@ -3901,7 +3974,13 @@ const A={
  window.addEventListener('keydown',e=>{
   if($('dialog').open||e.isComposing)return;
   if(e.target.matches('input,select,textarea,[contenteditable]')){
-   if(e.key==='Escape'&&e.target.matches('[data-key="comment"],[data-key="label"]'))e.target.value=e.target.defaultValue;
+   if(e.target.matches('textarea')){
+    if(e.key==='Enter'&&!e.ctrlKey&&!e.metaKey)return;
+    if(e.key==='Escape'){
+     e.target.value=e.target.defaultValue;
+     e.target.dispatchEvent(new Event('input',{bubbles:true}));
+    }
+   }
    if(['Enter','Escape'].includes(e.key)){e.preventDefault();e.target.blur();svg.focus()}
    return;
   }

@@ -1332,6 +1332,7 @@ const A={
   if(['circle','ellipse','symbol','text'].includes(s.type))requireValid(point(s.p));
   else requireValid(s.pts?.length>=({polygon:3,dim:3}[s.type]||2));
   if(s.type==='symbol'){requireValid(!child&&positive(s.width)&&positive(s.height));validDef(s.def)}
+  if(s.traverseNo!=null)requireValid(s.type==='symbol'&&s.def.kind==='traverse'&&Number.isSafeInteger(s.traverseNo)&&s.traverseNo>0);
   if(s.rectangle)requireValid(s.type==='polygon'&&s.pts.length===4);
   if(s.parent)requireValid(s.type==='leader');
   if(s.leaderSymbolId!=null)requireValid(!child&&s.type==='text'&&typeof s.leaderSymbolId==='string');
@@ -1343,7 +1344,11 @@ const A={
   const p=d?.paper;
   requireValid(d?.version===1&&typeof d.name==='string'&&point(p)&&['A4','A3'].includes(p.size)&&['landscape','portrait'].includes(p.orientation)&&scaleList.includes(p.scale));
   requireValid(Array.isArray(d.shapes)&&d.shapes.length<=30000);
-  d.shapes.forEach(s=>validShape(s));
+  if(d.lastTraverseNo!=null)requireValid(Number.isSafeInteger(d.lastTraverseNo)&&d.lastTraverseNo>=0);
+  for(const s of d.shapes){
+   validShape(s);
+   if(s.traverseNo>(d.lastTraverseNo||0))d.lastTraverseNo=s.traverseNo;
+  }
   requireValid(new Set(d.shapes.map(s=>s.id)).size===d.shapes.length);
   const sources=new Set(d.shapes.filter(CAD.canLinkMemo).map(s=>s.id));
   for(const s of d.shapes)if(s.leaderSymbolId&&!sources.has(s.leaderSymbolId))delete s.leaderSymbolId;
@@ -1564,6 +1569,7 @@ const A={
    '<p>敷地境界、建物、隣地、多角形は3点以上をタップして「確定」を押します。杭や桝は部品を選んで置く位置をタップします。</p>'+
    '<p>2本指で拡大・縮小と画面移動ができます。文字はダブルタップで編集できます。右のパネルが隠れているときは「設定・編集」をタップします。</p><h3>共通操作とPCの使い方</h3>':'')+
   '<p>アイコンを置くと名前も一緒に入ります。名前は普通の文字なので、単独で移動・編集・削除できます。「音声コメント」では部品名のあとに寸法などを追記できます。</p>'+
+  '<p>トラバーには、図面ごとに「1」「2」「3」…と測点番号が付きます。コピーして置くときも、続きの番号が付きます。</p>'+
   '<p>アイコンの右上の青い丸を押すと、同じ色・サイズ・角度で何度でも貼り付けられます。置きたい場所を順に押します。長押し、右クリック、Esc で終了します。</p>'+
   '<p>直線・二重線・側溝・CB塀を選んで青い丸を押すと、長さと折れ方を保ってコピーできます。貼り付けたい場所で始点を指定します。長押し、右クリック、Esc で終了します。</p>'+
   '<p>アイコンや線を選び、緑の折れ線ボタンを押して、図面上の文字を選ぶと引出し線でつながります。どちらを動かしても線が追従します。文字を選ぶと「引出し線を外す」で線だけを消せます。</p>'+
@@ -2011,7 +2017,7 @@ const A={
    if(!auto.checked)return value;
    if(kind==='diameter'&&!spoken)return CAD.formatSurveyNote(value,kind,partName);
    // Only the first line has a name prefix. Preserve newlines between it and any measurements.
-   if(partName&&value.startsWith(partName)){
+   if(partName&&kind!=='traverse'&&value.startsWith(partName)){
     const [first,...rest]=value.split('\n');
     let detail=first.slice(partName.length).trim();
     if(spoken&&detail.startsWith(partName))detail=detail.slice(partName.length).trim();
@@ -2079,10 +2085,43 @@ const A={
 <script>
 'use strict';
 (()=>{
+ // Previews and the voice dialog can show the next number without reserving it.
+ A.nextTraverseNo=function(){return (this.doc.lastTraverseNo||0)+1};
+ A.symbolCaption=function(symbol){
+  const def=symbol.def||symbol;
+  if(def.kind==='traverse'){
+   if(symbol.traverseNo)return String(symbol.traverseNo);
+   if(!symbol.def||!symbol.id)return String(this.nextTraverseNo());
+  }
+  return def.name.trim();
+ };
+ function hasCaption(value,name,numbered){
+  if(!name||!value?.startsWith(name))return false;
+  // A separate note such as “100” does not replace point “1”.
+  return !numbered||!/^[\d０-９.．]/.test(value.slice(name.length));
+ }
+ A.addSymbolName=function(symbol,copied){
+  if(symbol.def.kind==='traverse'){
+   const number=this.nextTraverseNo();
+   // Group paste already has a movable text object. Keep its style, offset and memo.
+   if(copied){
+    const old=this.symbolCaption(symbol);
+    const suffix=hasCaption(copied.text,old,symbol.traverseNo)?copied.text.slice(old.length):
+     (copied.text||'').replace(/^[0-9０-９]+(?=\s|$)/,'');
+    copied.text=String(number)+(suffix&&!/^\s/.test(suffix)?'　':'')+suffix;
+   }
+   symbol.traverseNo=number;
+   this.doc.lastTraverseNo=number;
+   if(copied)return;
+  }
+  const name=this.makeSymbolName(symbol);
+  if(name)symbol.nameTextId=this.add(name).id;
+ };
+
  // Name and icon are two ordinary, independently selectable shapes. The optional
  // ID on the icon lets a later voice annotation reuse its own name, even after a move.
  A.makeSymbolName=function(symbol){
-  const name=symbol.def.name.trim();
+  const name=this.symbolCaption(symbol);
   if(!name)return null;
   const paper=this.paper(),scale=paper.scale;
   const size=CAD.newTextSize(CAD.commentSize(symbol),CAD.defaultCommentSize,true);
@@ -2112,7 +2151,8 @@ const A={
 
  A.symbolNameText=function(symbol){
   if(!symbol?.nameTextId)return;
-  return this.doc.shapes.find(s=>s.id===symbol.nameTextId&&s.type==='text'&&s.text?.startsWith(symbol.def.name.trim()));
+  const name=this.symbolCaption(symbol);
+  return this.doc.shapes.find(s=>s.id===symbol.nameTextId&&s.type==='text'&&hasCaption(s.text,name,symbol.traverseNo));
  };
 
  // Use existing links when editing a name or leader; never guess from nearby text.
@@ -2151,8 +2191,8 @@ const A={
   // Continuous placement still shows the library item after the first click.
   const symbol=beforePlacement?this.lastSymbol:source;
   const label=key==='label';
-  const name=symbol.def.name.trim();
-  const named=!label&&name&&value.startsWith(name);
+  const name=this.symbolCaption(symbol);
+  const named=!label&&hasCaption(value,name,symbol.traverseNo);
   const previous=named&&this.symbolNameText(symbol);
   if(previous&&previous.text===value)return;
   const size=label?source.size||2.4:CAD.commentSize(source);
@@ -2203,11 +2243,12 @@ const A={
 
  A.askSymbolText=function(source,title='文字を入力'){
   const symbol=source===this.part?this.lastSymbol:source;
-  const first=!symbol,name=(source.def||source).name.trim();
+  const first=!symbol,name=this.symbolCaption(symbol||source);
   const previous=this.symbolNameText(symbol);
   const initial=(first&&this.queuedText?.value)||previous?.text||name;
-  const kind=CAD.noteKind(source);
-  let hint='名前だけならアイコンを置くだけで完了します。'+(first?
+  const numbered=first?source.kind==='traverse':!!symbol.traverseNo;
+  const kind=numbered?'traverse':CAD.noteKind(source);
+  let hint=(numbered?'測点番号は自動で付きます。':'名前だけならアイコンを置くだけで完了します。')+(first?
    '追記したらアイコン、文字の順に位置をクリックします。':'追記したら「決定」のあと、文字を置く位置をクリックします。');
   if(kind==='meter')hint+=' 口径だけを入力すると、配置時に元の口径を置き換えます。';
   this.askText(title,initial,(value,auto,spoken)=>{
@@ -2460,7 +2501,8 @@ const A={
   if(symbol){
    const queued=A.queuedText;
    const before=s===A.part&&!A.lastSymbol;
-   const caption=before?'名前はアイコンと一緒に配置します。追加の文字は、アイコンを置いたあとに位置をクリックします。':'「決定」のあと、追加の文字を置く位置をクリックします。';
+   const caption=s.kind==='traverse'?'次の測点番号は「'+A.nextTraverseNo()+'」です。配置するたびに番号が増えます。':
+    before?'名前はアイコンと一緒に配置します。追加の文字は、アイコンを置いたあとに位置をクリックします。':'「決定」のあと、追加の文字を置く位置をクリックします。';
    html+=str('comment','文字を入力',queued?.key==='comment'?queued.value:'',hint)+
     '<p class="muted">'+caption+'</p>'+number('commentSize','文字 (mm)',CAD.commentSize(s),0.1,200);
    if(kind==='meter')html+=str('label','口径',queued?.key==='label'?queued.value:s.label,'例　13mm');
@@ -2785,6 +2827,9 @@ const A={
  A.hint=function(){
   if(this.drag?.kind==='pan')return '画面を移動中';
   if(this.ctrlHeld||this.space)return '左ドラッグで画面を移動';
+  if(this.part?.kind==='traverse'&&!this.queuedText){
+   return '次の測点 '+this.nextTraverseNo()+(this.touchMode?'　タップで配置　長押しで終了':'　クリックで配置　R で90°回転　右クリックか Esc で終了');
+  }
   if(this.touchMode)return this.touchHint();
   if(this.copyingSymbol&&!this.queuedText)return 'クリックで連続貼り付け　R で90°回転　右クリックか Esc で終了';
   const started=!!this.draft.length;
@@ -3005,7 +3050,9 @@ const A={
    const forward=d.a.x<=d.b.x;out+=box(boxOf(d.a,d.b),forward?'#2474bf':'#138472',0,forward?'#2474bf14':'#13847214');
   }
   if(c&&(!d||d.kind==='endpoint')&&!$('dialog').open){
-   const preview=!d&&this.preview(c);
+   // While the pointer is still on the placed point, leave its number unobscured.
+   const onLastPoint=this.lastSymbol?.traverseNo&&distance(c,this.lastSymbol.p)<.001;
+   const preview=!d&&!onLastPoint&&this.preview(c);
    if(preview){
     if(preview.type==='ellipse'){
      const {p,width,height}=preview;
@@ -4069,15 +4116,18 @@ const A={
  A.paste=function(list,offset){
   if(!list.length)return;
   const src=clone(list),ids=new Map(src.map(s=>[s.id,uid()]));
+  const textById=new Map(src.filter(s=>s.type==='text').map(s=>[s.id,s]));
   this.reset();this.sel.clear();
   this.edit(()=>{
    for(const item of src){
+    const copiedName=textById.get(item.nameTextId);
     item.id=ids.get(item.id);if(item.parent)item.parent=ids.get(item.parent);
     for(const key of ['nameTextId','leaderSymbolId']){
      if(ids.has(item[key]))item[key]=ids.get(item[key]);
      else delete item[key];
     }
     CAD.move(item,offset.x,offset.y);this.doc.shapes.push(item);
+    if(item.type==='symbol'&&item.def.kind==='traverse')this.addSymbolName(item,copiedName);
     if(!item.parent)this.sel.add(item.id);
    }
   });
@@ -4132,10 +4182,7 @@ const A={
   if(A.pen)delete A.pen.comment;
   A.edit(()=>{
    A.add(s);
-   if(s.type==='symbol'){
-    const name=A.makeSymbolName(s);
-    if(name)s.nameTextId=A.add(name).id;
-   }
+   if(s.type==='symbol')A.addSymbolName(s);
   });
  }
  function finish(complete=true){

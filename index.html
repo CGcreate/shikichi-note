@@ -1570,7 +1570,7 @@ const A={
   '<p>アイコンや直線、二重線を選び、右の入力欄か「音声コメント」で文字を入力します。Enter で改行し、「決定」か Ctrl＋Enter で確定します。図面をクリックして文字を置きます。折れ線では一番長い区間の向きに合わせます。</p>'+
   '<p>文字だけをドラッグして移動できます。文字を選び、回転矢印で角度、斜めの両矢印でサイズを調整します。右側で数値を指定することもできます。以前の注記や口径もドラッグで切り離せます。</p>'+
   '<p>マイクで新しく入力する文字の標準サイズは、アイコンや線の注記で2.4mm、何も選ばずに入れる音声コメントで3mmです。個別に変更したサイズはそのまま使えます。</p>'+
-  '<p>「直径170、深さ680」は「170φ 深680」に整形されます。原文を使うときは「図面用に自動整形」を外します。</p>'+
+  '<p>汚水桝・消火栓・不明・丸（丸い？）・止水栓・バルブ・マンホールでは、数字だけで直径を入力できます。「600」は「600Φ」、「直径170、深さ680」は「170Φ 深680」になります。原文を使うときは「図面用に自動整形」を外します。</p>'+
   '<p>「楕円」は中心を選び、斜めに離れた位置で外枠の角を指定します。中心を決めてから <kbd>4000,2000</kbd> と入力し、Enter で幅4,000 mm、高さ2,000 mm にできます。描いた後も輪郭を選ぶと回転やサイズ変更ができます。</p>'+
   '<p>左の「敷地境界」「建物」「隣地」は頂点を順にクリックし、ダブルクリックで閉じます。「道路」は線を引いて右クリックで終了します。道路やCB塀の注記には幅員や高さを、メーターの口径には直径を mm で入力できます。</p>'+
   '<p>左の部品を選び、図面をクリックして配置します。続けて配置でき、<kbd>R</kbd> で90°回転、<kbd>Esc</kbd> で終了します。</p>'+
@@ -1735,6 +1735,11 @@ const A={
  const trailing='(?=\\s*(?:$|[。、）\\n]|[，,](?![0-9０-９])|以上|以下|未満))';
  const pairEnd='(?![ァ-ヶーa-zA-Z尺])';
  const afterName='\\s*(?:は\\s*)?';
+ const diameterParts=new Set(['sewage','hydrant','unknown','valve','waterValve','manhole']);
+ // A bare value is a diameter only for these fittings. Match a whole measurement
+ // so identifiers, free text and a depth by itself never acquire a diameter sign.
+ const diameterMeasure=new RegExp('^(?:(?:直径|口径)'+afterName+')?('+number+')\\s*('+unit+'|'+diameterWord+')?'+
+  '(?:[。、,，\\s]*深(?:さ)?'+afterName+'('+number+')\\s*('+unit+')?)?(?:です)?。?$','u');
  const ambiguous=new RegExp('(?:直径|深さ|口径|幅員|高さ)'+afterName+number+'\\s*'+unit+'?\\s*(?:インチ|フィート|ヤード|尺|キロ|から|[〜～~－-])','u');
  const digit=ch=>{
   if(ch==='〇'||ch==='零')return 0;
@@ -1762,7 +1767,7 @@ const A={
    replace:(match,n,u)=>format('',n,diameterUnit(u),'φ','',match)
   },{
    pattern:new RegExp('('+number+')\\s*'+diameterWord+pairEnd+trailing,'gu'),
-   replace:(match,n)=>format('',n,'mm','φ','',match)
+   replace:(match,n)=>format('',n,'mm',match.endsWith('Φ')?'Φ':'φ','',match)
   },{
    pattern:new RegExp('深さ'+afterName+'('+number+')\\s*('+unit+')?'+pairEnd+trailing,'gu'),
    replace:(match,n,u)=>format('深',n,u,'','',match)
@@ -1822,9 +1827,9 @@ const A={
  function diameterUnit(unitValue){
   return !unitValue||/^(?:パイ|ぱい|φ|Φ|ファイ)$/.test(unitValue)?'mm':unitValue;
  }
- function combine(d,du,h,hu,fallback){
+ function combine(d,du,h,hu,fallback,sign='φ'){
   const diameter=millimetres(d,diameterUnit(du)),depth=millimetres(h,hu);
-  return diameter===null||depth===null?fallback:diameter+'φ 深'+depth;
+  return diameter===null||depth===null?fallback:diameter+sign+' 深'+depth;
  }
  // Use a short number only when the target makes the measured quantity unambiguous.
  const shortcuts=[
@@ -1834,8 +1839,10 @@ const A={
  ].map(([kind,start,prefix,suffix])=>({
   kind,prefix,suffix,pattern:new RegExp('^'+start+'('+number+')\\s*('+unit+')?'+(kind==='road'?'\\s*(以上|以下|未満)?':'')+'。?$','u')
  }));
+ CAD.diameterNoteKind=target=>diameterParts.has((target?.def||target)?.kind)?'diameter':'';
  CAD.noteKind=function(target){
   if(!target)return '';
+  if(CAD.diameterNoteKind(target))return 'diameter';
   if((target.def||target).kind==='meter')return 'meter';
   if(target.id==='cb'||target.partName==='CB塀'||target.surveyType==='cb')return 'cb';
   if(target.surveyType==='road')return 'road';
@@ -1846,18 +1853,31 @@ const A={
   const trimmed=value.trim();
   return trimmed&&value.includes('\n')?value:trimmed;
  };
- CAD.formatSurveyNote=function(input,kind=''){
+ CAD.formatSurveyNote=function(input,kind='',partName=''){
   if(typeof input!=='string')return '';
   // Measurement expressions may contain spaces, but must not cross user-entered rows.
-  if(/[\r\n]/.test(input))return input.split(/\r\n?|\n/).map(line=>CAD.formatSurveyNote(line,kind)).join('\n');
+  if(/[\r\n]/.test(input))return input.split(/\r\n?|\n/).map((line,i)=>CAD.formatSurveyNote(line,kind,i?'':partName)).join('\n');
   if(ambiguous.test(input))return input;
+  if(kind==='diameter'){
+   if(partName&&input.startsWith(partName)){
+    const detail=input.slice(partName.length).trim();
+    const formatted=CAD.formatSurveyNote(detail,kind);
+    return detail===formatted?input:partName+'　'+formatted;
+   }
+   const measurement=diameterMeasure.exec(input.trim());
+   if(measurement){
+    const [,d,du,h,hu]=measurement;
+    return h?combine(d,du,h,hu,input,'Φ'):format('',d,diameterUnit(du),'Φ','',input);
+   }
+  }
   const shortcut=shortcuts.find(item=>item.kind===kind);
   const match=shortcut?.pattern.exec(input.trim());
   if(match)return format(shortcut.prefix,match[1],match[2],shortcut.suffix,match[3]||'',input);
   let result=input;
   for(const {pattern,replace} of rules)result=result.replace(pattern,replace);
+  if(kind==='diameter')result=result.replace(/(\d)φ/gu,'$1Φ');
   // Speech engines sometimes add a final full stop to an otherwise complete dimension.
-  return result!==input?result.replace(/(φ|mm|深[\d.]+|(?:幅員|高)[\d.]+(?:以上|以下|未満)?)。$/u,'$1'):result;
+  return result!==input?result.replace(/(φ|Φ|mm|深[\d.]+|(?:幅員|高)[\d.]+(?:以上|以下|未満)?)。$/u,'$1'):result;
  };
 })();
 
@@ -1976,7 +1996,8 @@ const A={
  // Only a new, dictated annotation uses the smaller default. Respect custom sizes and edits.
  CAD.newTextSize=(size,standard,spoken)=>spoken&&size===standard?size/2:size;
  A.askText=function(title,val,cb,allowBlank=false,note='',kind='',spoken=false,partName=''){
-  const example={cb:'高さ1490 → CB 高1490',road:'幅員4メートル → 道路 幅員4000',meter:'口径20ミリ → 20mm'}[kind]||'直径170、深さ680 → 170φ 深680';
+  const example={cb:'高さ1490 → CB 高1490',road:'幅員4メートル → 道路 幅員4000',meter:'口径20ミリ → 20mm',
+   diameter:'600 → 600Φ　直径170、深さ680 → 170Φ 深680'}[kind]||'直径170、深さ680 → 170φ 深680';
   const body=(note?'<p class="voice-target">'+esc(note)+'</p>':'')+
    '<label class="stack">入力・聞き取り内容<textarea name="value" autofocus maxlength="300" rows="3" '+(allowBlank?'':'required')+'>\n'+esc(val)+'</textarea>'+
    '<span>Enter で改行　Ctrl＋Enter で決定</span></label>'+
@@ -1988,6 +2009,7 @@ const A={
   const display=()=>{
    const value=CAD.noteInput(input.value);
    if(!auto.checked)return value;
+   if(kind==='diameter'&&!spoken)return CAD.formatSurveyNote(value,kind,partName);
    // Only the first line has a name prefix. Preserve newlines between it and any measurements.
    if(partName&&value.startsWith(partName)){
     const [first,...rest]=value.split('\n');
@@ -2041,15 +2063,15 @@ const A={
    return;
   }
   if(selected&&['text','leader'].includes(selected.type)){
-   A.askText('文字を編集',selected.text,value=>A.edit(()=>{selected.text=value;delete selected.scaleLabel}));
+   A.editDrawingText(selected);
    return;
   }
   if(A.draft.length||A.tool==='base'){A.toast('今の作図を終えてからコメントを追加してください。');return}
   A.askText('音声コメント',A.pendingText||'',(value,auto,spoken)=>{
    if(!value)return;
    if(A.pendingText){A.pendingText=value;A.refresh();return}
-   A.beginText(value,{color:'#000000',size:spoken?3:6});
-  },false,'「決定」の後、図面をクリックしてコメントを置きます。');
+   A.beginText(value,{color:'#000000',size:spoken?3:6,noteKind:A.pen?.noteKind});
+  },false,'「決定」の後、図面をクリックしてコメントを置きます。',A.pen?.noteKind);
  };
 })();
 
@@ -2093,6 +2115,20 @@ const A={
   return this.doc.shapes.find(s=>s.id===symbol.nameTextId&&s.type==='text'&&s.text?.startsWith(symbol.def.name.trim()));
  };
 
+ // Use existing links when editing a name or leader; never guess from nearby text.
+ A.textNoteContext=function(text){
+  if(!['text','leader'].includes(text.type))return {};
+  const owner=this.doc.shapes.find(s=>s.type==='symbol'&&s.nameTextId&&s.nameTextId===text.id)
+   ||this.doc.shapes.find(s=>s.type==='symbol'&&s.id===(text.parent||text.leaderSymbolId));
+  if(CAD.diameterNoteKind(owner))return {kind:'diameter',name:owner.def.name.trim()};
+  return text.noteKind==='diameter'?{kind:'diameter'}:{};
+ };
+ A.editDrawingText=function(s){
+  const {kind,name}=this.textNoteContext(s);
+  this.askText('文字を編集',s.text,value=>this.edit(()=>{s.text=value;delete s.scaleLabel}),
+   s.type==='dim','',kind,false,name);
+ };
+
  A.beginText=function(value,style,target=null){
   this.choose('text');
   this.pen={...this.style,...style};
@@ -2122,6 +2158,7 @@ const A={
   const size=label?source.size||2.4:CAD.commentSize(source);
   const keepStyle=previous&&size===CAD.defaultCommentSize;
   this.beginText(value,{
+   noteKind:CAD.diameterNoteKind(symbol),
    color:previous?previous.color:CAD.inkColor(symbol),angle:(previous||symbol).angle||0,
    size:keepStyle?previous.size:CAD.newTextSize(size,label?2.4:CAD.defaultCommentSize,spoken)
   },label||named?{id:symbol.id,label}:null);
@@ -2146,6 +2183,8 @@ const A={
 
  A.commitText=function(shape){
   const target=this.textTarget;
+  // Keep the formatting hint when editing a freestanding note, without linking its position.
+  if(this.pen?.noteKind==='diameter')shape.noteKind='diameter';
   this.reset();
   this.edit(()=>{
    // Wait for a real click. Escape retains the original name or diameter.
@@ -2206,7 +2245,8 @@ const A={
     else if(key==='label')source.label='';
     else delete source.comment;
    });
-  },true,'決定すると、この位置で通常の文字になります。空欄で削除できます。',key==='label'||source.type!=='symbol'?CAD.noteKind(source):'');
+  },true,'決定すると、この位置で通常の文字になります。空欄で削除できます。',
+   key==='label'||source.type!=='symbol'?CAD.noteKind(source):CAD.diameterNoteKind(source));
  };
 })();
 
@@ -2413,9 +2453,9 @@ const A={
   return '<div class="survey-options" role="group" aria-label="図形の用途">'+buttons.join('')+'</div>';
  }
  function noteOptions(s,type){
-  const kind=CAD.noteKind(s),symbol=type==='symbol',basin=CAD.isBasin(s.def||s);
+  const kind=CAD.noteKind(s),symbol=type==='symbol';
   const label=kind==='road'?'道路幅員・注記':kind==='cb'?'CB塀の高さ・注記':'線に沿う注記';
-  const hint=kind==='road'?'4000 → 道路 幅員4000':kind==='cb'?'1490 → CB 高1490':basin?'例　170φ 深680':'文字または音声コメント';
+  const hint=kind==='road'?'4000 → 道路 幅員4000':kind==='cb'?'1490 → CB 高1490':kind==='diameter'?'600 → 600Φ':'文字または音声コメント';
   let html='';
   if(symbol){
    const queued=A.queuedText;
@@ -2590,7 +2630,7 @@ const A={
    return;
   }
   if((key==='label'||key==='comment')&&(s.type==='symbol'||A.tool==='symbol')){
-   const value=CAD.formatSurveyNote(CAD.noteInput(v),CAD.noteKind(s));
+   const value=CAD.formatSurveyNote(CAD.noteInput(v),CAD.noteKind(s),(s.def||s).name);
    if(value){
     const diameter=CAD.noteKind(s)==='meter'&&/^\d+(?:\.\d+)?mm$/.test(value);
     A.placeSymbolText(s,value,diameter?'label':key);
@@ -2615,7 +2655,11 @@ const A={
    else if((key==='width'||key==='height')&&lockRatio(s)){
     const other=key==='width'?'height':'width';s[other]*=v/s[key];s[key]=v;
    }
-   else if(key==='text'){s.text=v;delete s.scaleLabel}
+   else if(key==='text'){
+    const {kind,name}=A.textNoteContext(s);
+    s.text=kind?CAD.formatSurveyNote(v,kind,name):v;
+    delete s.scaleLabel;
+   }
    else if(key==='x'||key==='y'){
     const delta=v-s.p[key];A.related().forEach(o=>CAD.move(o,key==='x'?delta:0,key==='y'?delta:0));
    }
@@ -3934,6 +3978,7 @@ const A={
   this.reset();this.tool=tool;this.sel.clear();
   if(textSource&&(textSource.type==='symbol'||textSource.kind)){
    this.pen={...this.style,color:CAD.inkColor(textSource),size:CAD.commentSize(textSource),angle:textSource.angle||0};
+   this.pen.noteKind=CAD.diameterNoteKind(textSource);
   }
   // Keep site styles and the next annotation local to the active drawing tool.
   if(!part&&['line','band','rect','polygon','ellipse'].includes(tool))this.pen={...this.style,commentSize:CAD.defaultCommentSize};
@@ -3960,7 +4005,7 @@ const A={
  };
  A.startLeader=function(symbol){
   this.anchor=symbol.id;
-  this.pen={...this.style,color:CAD.inkColor(symbol),size:6};
+  this.pen={...this.style,color:CAD.inkColor(symbol),size:6,noteKind:CAD.diameterNoteKind(symbol)};
   this.draft=[{...symbol.p}];this.refresh();
  };
  A.startCopy=function(source){
@@ -4113,7 +4158,7 @@ const A={
    return;
   }
   if(s.comment&&['line','band'].includes(s.type)){A.editAttachedNote(s,'comment');return}
-  A.askText('文字を編集',s.text,val=>A.edit(()=>{s.text=val;delete s.scaleLabel}),s.type==='dim');
+  A.editDrawingText(s);
  }
  function pointClick(p,e){
   const tool=A.tool,d=A.draft;
@@ -4135,7 +4180,7 @@ const A={
    A.askText('文字を入力','',(text,auto,spoken)=>{
     s.text=text;s.size=CAD.newTextSize(s.size,A.pen?CAD.defaultCommentSize:3,spoken);
     A.commitText(s);
-   });return;
+   },false,'',A.pen?.noteKind);return;
   }
   if(!d.length){
    if(tool==='leader'){
@@ -4174,7 +4219,7 @@ const A={
    A.askText('引出し文字','',(text,auto,spoken)=>{
     s.text=text;s.size=CAD.newTextSize(s.size,A.anchor?6:3,spoken);
     commit(s);
-   });
+   },false,'',A.pen?.noteKind);
   }else{
    if(tool==='rect'&&(p.x===d[0].x||p.y===d[0].y))return;
    commit(create(tool,[...d,p]));

@@ -141,6 +141,8 @@ h3{font-size:12px;font-weight:700;letter-spacing:.03em;color:#506368;display:fle
 .drag-guide small{margin-left:auto;color:#56706b;font-size:11px;font-weight:500}
 .drag-guide strong:not(:first-child){border-top:1px solid #dce9e6;margin-top:3px;padding-top:7px}
 .drag-guide i{width:11px;height:11px;margin:0 2px;border:2px solid #078271;background:white;border-radius:50%}
+.align-hint{display:flex;align-items:center;gap:6px}
+.align-hint::before{content:"";width:16px;border-top:2px dashed #e22c38}
 .drag-guide .ico{width:15px;height:15px;border-radius:50%;color:white;background:#078271;padding:2px;stroke-width:2.7}
 .drag-key{display:grid;grid-template-columns:75px 14px 1fr;gap:4px;align-items:center}
 .drag-key span:first-child{display:flex;align-items:center;white-space:nowrap;font-size:11px}
@@ -907,6 +909,45 @@ button>svg,button>span,button>i,button>b,button>svg *{pointer-events:none}
     }
     return rectFromPoints(pts, pad);
   };
+  // Moving a length grip has one degree of freedom. Measure the adjustment along
+  // its axis, so even a nearly horizontal segment cannot jump to a distant crossing.
+  CAD.endpointAlignment = function (p, fixed, references, constrained, tolerance) {
+    const length = dist(p, fixed), epsilon = 1e-6;
+    if (length <= .01) return null;
+    const axis = constrained ? {x:(p.x-fixed.x)/length, y:(p.y-fixed.y)/length} : null;
+    function nearest(key, other) {
+      const component = axis ? axis[key] : 1;
+      if (Math.abs(component) < 1e-10) return null;
+      let best = null;
+      for (const ref of references) {
+        const delta = (ref[key]-p[key])/component, gap = Math.abs(delta);
+        if (gap > tolerance || (axis && (length+delta < .01 || length+delta > 1e9))) continue;
+        const span = Math.abs(ref[other]-p[other]);
+        if (!best || gap < best.gap || (gap === best.gap && span < best.span)) {
+          best = {ref, delta, gap, span};
+        }
+      }
+      return best;
+    }
+    let x = nearest('x','y'), y = nearest('y','x');
+    if (!x && !y) return null;
+    const end = point(p);
+    if (axis) {
+      if (x && y && Math.abs(x.delta-y.delta) > epsilon) {
+        if (x.gap <= y.gap) y = null;
+        else x = null;
+      }
+      const delta = (x || y).delta;
+      end.x += axis.x*delta;
+      end.y += axis.y*delta;
+    }
+    if (x) end.x = x.ref.x;
+    if (y) end.y = y.ref.y;
+    if (dist(end, fixed) < .01) return null;
+    // A shared endpoint gets a short cross even if one coordinate was already fixed.
+    const joint = [x?.ref,y?.ref].find(q=>q && dist(q,end) < epsilon);
+    return {end, x:joint || x?.ref, y:joint || y?.ref, joint:!!joint};
+  };
   CAD.snapData = function (shape, scale) {
     const points = [], segments = [], pts = Array.isArray(shape && shape.pts) ? shape.pts.map(point) : [];
     const addPoint = (p, kind) => points.push({ x: p.x, y: p.y, kind });
@@ -1587,6 +1628,7 @@ const A={
   '<p>選択ツールで左から右に囲むと窓選択、右から左は交差選択。Shift ＋クリックで追加・解除。文字はダブルクリックで編集できます。</p>'+
   '<p>直線や二重線を1本選び、緑の回転矢印をドラッグすると、始点と長さを保って回転します。<kbd>Shift</kbd> で15°刻みです。右のスライダーや数値欄でも角度を指定できます。</p>'+
   '<p>端の丸をドラッグすると線が伸縮します。<kbd>Alt</kbd> で長さと向きを変更し、<kbd>Alt</kbd>＋<kbd>Shift</kbd> で45°刻みにできます。「直交」がオンのときは水平・垂直に動きます。中央をドラッグすると線全体が移動します。</p>'+
+  '<p>スナップと「端点」をオンにして端の丸をドラッグします。ほかの端点や折れ点と左右の位置がそろうと縦、高さがそろうと横に赤い破線が出ます。端点が重なると赤い十字になります。そのまま離すと位置が決まります。</p>'+
   '<p>直線を選び、右の「矢印」で「先端」を押すと終点に矢印が付きます。右の「敷地境界」で線と矢印を赤にできます。複数の直線もまとめて設定できます。</p>'+
   '<p>複製 Ctrl+D ／ コピー・貼り付け Ctrl+C・V ／ 元に戻す Ctrl+Z ／ やり直し Ctrl+Y ／ 削除 Delete</p>'+
   '<p class="muted">'+Object.values(toolsList).map(([label,key])=>key+' '+label).join('　')+'　F 全体表示</p>');
@@ -2478,6 +2520,7 @@ const A={
   const row=(keys,action)=>'<div class="drag-key"><span>'+keys.map(key=>'<kbd>'+key+'</kbd>').join('＋')+'</span><span aria-hidden="true">→</span><span>'+action+'</span></div>';
   return '<div class="drag-guide" role="group" aria-label="線のドラッグ操作">'+
    '<strong><i aria-hidden="true"></i>端の丸をドラッグ<small>伸縮</small></strong>'+
+   (A.snap&&A.targets.end?'<span class="align-hint">赤い破線で端点の位置を合わせる</span>':'<span>スナップと端点をオンにすると赤いガイドが出ます</span>')+
    row(['Alt'],free)+row(['Alt','Shift'],step)+
    '<strong>'+icon('rotate')+'回転矢印をドラッグ<small>始点固定</small></strong>'+
    row(['Shift'],'15°刻みで回転')+'</div>';
@@ -2826,6 +2869,11 @@ const A={
  };
  A.hint=function(){
   if(this.drag?.kind==='pan')return '画面を移動中';
+  if(this.drag?.kind==='endpoint'){
+   const a=this.drag.alignment;
+   if(a)return a.joint?'端点が重なりました':a.x&&a.y?'左右の位置と高さがそろいました':a.x?'左右の位置がそろいました':'高さがそろいました';
+   if(this.snap&&this.targets.end)return 'ほかの端点と位置がそろうと赤いガイドが出ます';
+  }
   if(this.ctrlHeld||this.space)return '左ドラッグで画面を移動';
   if(this.part?.kind==='traverse'&&!this.queuedText){
    return '次の測点 '+this.nextTraverseNo()+(this.touchMode?'　タップで配置　長押しで終了':'　クリックで配置　R で90°回転　右クリックか Esc で終了');
@@ -2960,6 +3008,23 @@ const A={
   }
   return null;
  };
+ const guideRed='#e22c38';
+ function alignmentGuides(a,k){
+  const {end,joint}=a,pad=(joint?22:14)/k;
+  let out='';
+  for(const key of ['x','y']){
+   const q=a[key];
+   if(!q)continue;
+   const vertical=key==='x';
+   const x1=vertical?end.x:Math.min(q.x,end.x)-pad,x2=vertical?end.x:Math.max(q.x,end.x)+pad;
+   const y1=vertical?Math.min(q.y,end.y)-pad:end.y,y2=vertical?Math.max(q.y,end.y)+pad:end.y;
+   const line='<line x1="'+x1+'" y1="'+y1+'" x2="'+x2+'" y2="'+y2+'"';
+   out+=line+' stroke="white" stroke-opacity=".8" stroke-width="'+3.5/k+'"/>'+
+    line+' data-align-guide="'+key+'" stroke="'+guideRed+'" stroke-width="'+1.6/k+'" stroke-dasharray="'+5/k+' '+3/k+'"/>';
+   if(!joint)out+='<circle cx="'+q.x+'" cy="'+q.y+'" r="'+3.5/k+'" fill="white" stroke="'+guideRed+'" stroke-width="'+1.8/k+'"/>';
+  }
+  return out+'<circle cx="'+end.x+'" cy="'+end.y+'" r="'+8/k+'" fill="none" stroke="'+guideRed+'" stroke-width="'+1.5/k+'"/>';
+ }
  A.overlay=function(){
   const {k}=this.view,c=this.cursor,d=this.drag,scale=this.doc.paper.scale;
   let out='';
@@ -2970,6 +3035,7 @@ const A={
   if(ends){
    const pts=ends[0].s.pts;
    out+='<polyline points="'+pts.map(p=>p.x+','+p.y).join(' ')+'" fill="none" stroke="#078271" stroke-opacity=".20" stroke-width="'+8/k+'" stroke-linejoin="round"/>';
+   if(d?.alignment)out+=alignmentGuides(d.alignment,k);
    if(d?.kind!=='endpoint'){
     const q=ends[1].p;
     out+='<path d="M '+q.x+' '+q.y+' L '+turn.x+' '+turn.y+'" stroke="#078271" stroke-width="'+1.5/k+'" stroke-dasharray="'+3/k+' '+3/k+'"/>'+
@@ -2979,7 +3045,8 @@ const A={
    for(const {p,index} of ends){
     const end=pts[index],active=d?.kind==='endpoint'&&d.index===index;
     if(distance(p,end)>.001)out+='<path d="M '+end.x+' '+end.y+' L '+p.x+' '+p.y+'" stroke="#078271" stroke-width="'+1.5/k+'" stroke-dasharray="'+3/k+' '+2/k+'"/>';
-    out+='<circle data-endpoint="'+index+'" cx="'+p.x+'" cy="'+p.y+'" r="'+5.5/k+'" stroke="#078271" stroke-width="'+2/k+'" fill="'+(active?'#078271':'white')+'"/>';
+    const ink=active&&d.alignment?guideRed:'#078271';
+    out+='<circle data-endpoint="'+index+'" cx="'+p.x+'" cy="'+p.y+'" r="'+5.5/k+'" stroke="'+ink+'" stroke-width="'+2/k+'" fill="'+(active?ink:'white')+'"/>';
    }
    if(d?.kind==='rotate')out+='<circle cx="'+pts[0].x+'" cy="'+pts[0].y+'" r="'+2.5/k+'" fill="#078271"/>';
    if((d?.kind==='endpoint'||d?.kind==='rotate')&&d.moved){
@@ -3063,7 +3130,7 @@ const A={
     out+='<g opacity="0.7">'+CAD.render(preview,scale)+(name?CAD.render(name,scale):'')+'</g>';
     if(this.tool==='copyPath')out+='<circle cx="'+c.x+'" cy="'+c.y+'" r="'+4/k+'" fill="#236caa" stroke="white" stroke-width="'+1/k+'"/>';
    }
-   if(this.marker){
+   if(this.marker&&!d?.alignment?.joint){
     const label={end:'端点',mid:'中点',intersection:'交点',base:'基準点',center:'中心',grid:'格子'}[this.marker];
     out+='<g transform="translate('+c.x+' '+c.y+') scale('+1/k+')"><rect x="-5" y="-5" width="10" height="10" fill="#ffffff90" stroke="#e07829" stroke-width="2"/><text x="9" y="'+(d?5:-10)+'" font-size="12" fill="#9c5214">'+label+'</text></g>';
    }
@@ -3188,12 +3255,22 @@ const A={
  }
  A.snapPoint=function(p,shift,edit=null,axis=null){
   this.marker=null;
+  if(edit)edit.alignment=null;
   if(!edit&&['select','pan','paper','connect'].includes(this.tool))return p;
   const prev=edit?.fixed||this.draft.at(-1),tol=9/this.view.k;
   let best=tol,result=p;
+  const lockAngle=!axis&&prev&&(this.ortho||shift)&&!['rect','ellipse'].includes(this.tool)&&!(this.tool==='dim'&&this.draft.length===2);
+  const constrain=q=>{
+   if(!lockAngle)return q;
+   const step=this.ortho?90:45,raw=angleOf(prev,q),angle=Math.round(raw/step)*step;
+   const end=polar(prev,distance(prev,q)*Math.cos((angle-raw)*Math.PI/180),angle);
+   if(distance(end,q)>.001)this.marker=null;
+   return end;
+  };
   function offer(q,kind){
    if(edit&&distance(q,prev)<.01)return;
-   if(axis&&Math.abs((q.x-p.x)*axis.y-(q.y-p.y)*axis.x)>.001)return;
+   if(axis&&(Math.abs((q.x-p.x)*axis.y-(q.y-p.y)*axis.x)>.001||
+    (q.x-prev.x)*axis.x+(q.y-prev.y)*axis.y<.01))return;
    const d=distance(q,p);
    if(d<best){best=d;result=pt(q.x,q.y);A.marker=kind}
   }
@@ -3225,19 +3302,20 @@ const A={
     for(let j=0;j<i;j++)ellipseCross(ellipses[i],ellipses[j],p,tol,offer);
     for(const circle of circles)ellipseCross(ellipses[i],{p:circle.p,width:circle.radius*2,height:circle.radius*2},p,tol,offer);
    }
+   // Existing point snaps take precedence, followed by endpoint alignment, then grid.
+   if(edit?.references?.length&&this.targets.end){
+    const end=constrain(result),range=this.marker?1e-6:(this.touchMode?9:6)/this.view.k;
+    edit.alignment=CAD.endpointAlignment(end,prev,edit.references,!!axis||lockAngle,range);
+    if(edit.alignment)return edit.alignment.end;
+    if(this.marker||!this.targets.grid)return end;
+   }
    if(!this.marker&&this.targets.grid){
     const grid=x=>Math.round(x/this.step)*this.step;
     if(edit)offer(pt(grid(p.x),grid(p.y)),'grid');
     else{result=pt(grid(p.x),grid(p.y));this.marker='grid'}
    }
   }
-  if(!axis&&prev&&(this.ortho||shift)&&!['rect','ellipse'].includes(this.tool)&&!(this.tool==='dim'&&this.draft.length===2)){
-   const step=this.ortho?90:45,angle=Math.round(angleOf(prev,result)/step)*step;
-   const len=distance(prev,result)*Math.cos((angle-angleOf(prev,result))*Math.PI/180),q=polar(prev,len,angle);
-   if(distance(q,result)>0.001)this.marker=null;
-   result=q;
-  }
-  return this.bandPoint(result);
+  return this.bandPoint(constrain(result));
  };
 })();
 
@@ -4307,7 +4385,13 @@ const A={
   const origin=s.pts[index],fixed=s.pts[index?index-1:1],len=distance(fixed,origin);
   const axis=len?pt((origin.x-fixed.x)/len,(origin.y-fixed.y)/len):pt(index?1:-1,0);
   const art=$('art').children[A.doc.shapes.indexOf(s)];
-  startDrag('endpoint',e,{before:A.snapshot(),s,index,origin,fixed,axis,art});
+  // Keep only real vertices. Do not align to the moving grip, text or symbol artwork.
+  const references=[];
+  if(A.snap&&A.targets.end)for(const shape of A.doc.shapes){
+   if(!CAD.isPath(shape)&&shape.type!=='polygon')continue;
+   shape.pts.forEach((q,i)=>{if(shape!==s||i!==index)references.push(q)});
+  }
+  startDrag('endpoint',e,{before:A.snapshot(),s,index,origin,fixed,axis,art,references});
   A.cursor=origin;A.overlay();
  }
  function moveEndpoint(d,now,e){
@@ -4324,7 +4408,7 @@ const A={
    if(distance(fixed,end)<.01){end=project(fixed);A.marker=null}
   }else{
    const snapped=A.snapPoint(project(p),false,d,axis);
-   end=project(snapped);
+   end=d.alignment?snapped:project(snapped);
    if(distance(snapped,end)>.001)A.marker=null;
   }
   d.changed=distance(origin,end)>1e-6;

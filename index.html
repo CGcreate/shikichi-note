@@ -216,6 +216,71 @@ dialog::backdrop{background:#0d202744}
 .management button{flex:none;padding:4px 8px}
 kbd{font-family:inherit;color:var(--green);background:var(--subtle);padding:2px 5px;border:1px solid var(--border);border-radius:4px;font-weight:600}
 #printHost{display:none}
+/* Local draft library */
+nav #drafts{background:var(--mint);color:var(--green);border-color:#bfdfd6;margin-right:4px}
+nav #drafts:hover{background:#ceebe1}
+#saved[data-state=error],#saved[data-state=error] svg{color:#b0352d}
+#saved[data-state=busy] svg{color:#7d8e92}
+#draftDialog{width:min(974px,96vw);max-width:96vw;max-height:92dvh}
+#draftDialog[open]{display:flex;flex-direction:column}
+#draftDialog .modalHead{padding-block:12px;flex-shrink:0}
+#draftTitle{font-size:18px}
+#draftTitle svg{color:var(--green);width:22px;height:22px}
+#draftCount{font-size:12px;font-weight:600;color:var(--green);background:var(--mint);border-radius:16px;padding:2px 11px}
+#draftCount:empty{display:none}
+.draft-tools,.draft-footer,.draft-footer>div,#draftPages,#deleteDraftDialog>div,.draft-card>div{display:flex;align-items:center;gap:8px}
+.draft-tools{padding:15px 20px;flex-shrink:0}
+.draft-tools .search{margin:0;flex:1;min-width:0;min-height:38px}
+.draft-tools input{width:100%;min-width:0}
+.draft-tools button,.draft-footer button{min-height:38px}
+#draftList{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:14px;overflow-y:auto;overscroll-behavior:contain;padding:2px 20px 18px;min-height:130px;scrollbar-width:thin}
+.draft-card{min-width:0;border-radius:10px;border:1px solid #d7e1e1;overflow:hidden;background:white;align-self:start}
+.draft-card:hover{border-color:#76aba3}
+.draft-card.current{border-color:#218679;box-shadow:0 0 0 1px #218679}
+.draft-card button{border:0;border-radius:0}
+.draft-card button:focus-visible{outline-offset:-3px}
+[data-draft-open]{display:block;width:100%;text-align:left;padding:0 0 10px}
+.draft-thumb{display:grid;place-items:center;position:relative;padding:10px;aspect-ratio:1.82;background:#f5f8f8;border-bottom:1px solid #e7ecec}
+.draft-thumb svg{position:absolute;width:94%;height:91%;inset:4.5% 3%;background:white;border-radius:4px}
+.draft-thumb svg [stroke]:not([stroke=none]){vector-effect:non-scaling-stroke;stroke-width:.85px}
+.draft-thumb svg [stroke-dasharray]{stroke-dasharray:3px 2px}
+.draft-thumb b{position:absolute;top:8px;left:8px;border-radius:4px;background:#08695e;color:white;padding:2px 7px;font-size:11px}
+.draft-name,.draft-card time{display:block;overflow:hidden;text-overflow:ellipsis;padding:0 12px}
+.draft-name{margin:10px 0 2px;font-size:14px;font-weight:700}
+.draft-card time{font-size:11px;font-weight:500;color:#53696a;font-variant-numeric:tabular-nums}
+.draft-card>div{border-top:1px solid #e4ebeb;gap:0}
+.draft-card>div button{flex:1;font-size:12px}
+.draft-card>div button+button{border-left:1px solid #e4ebeb}
+.draft-card>div svg{width:15px;height:15px}
+.draft-card button.danger:hover,#confirmDelete:hover{color:#ac2929;background:#fff2f2}
+.draft-empty{grid-column:1/-1;text-align:center;display:grid;place-items:center;align-content:center;gap:7px;min-height:150px;color:var(--muted)}
+.draft-empty strong{font-size:15px;color:var(--ink)}
+.draft-empty svg{width:30px;height:30px;color:var(--green)}
+#draftPages{justify-content:center;padding:0 0 12px;gap:16px}
+#draftMessage{margin:0 20px 12px;background:#e9f7f2;border-radius:6px;padding:9px 12px;color:#08695e;font-size:12px}
+#draftMessage.error{color:#9d3227;background:#fff1eb}
+.draft-footer{justify-content:space-between;flex-wrap:wrap;border-top:1px solid var(--border);padding:14px 20px;background:#f8fafa}
+.draft-footer p{color:#52686a;font-size:12px}
+#deleteDraftDialog{padding:22px}
+#deleteNote{margin:15px 0 22px;overflow-wrap:anywhere}
+#deleteDraftDialog>div{justify-content:flex-end}
+#draftDialog[aria-busy=true]{cursor:progress}
+#draftDialog[aria-busy=true] button{pointer-events:none}
+@media screen and (max-width:990px){
+ #draftList{grid-template-columns:repeat(3,minmax(0,1fr))}
+}
+@media screen and (max-width:710px){
+ #draftList{grid-template-columns:repeat(2,minmax(0,1fr));padding:2px 12px 14px;gap:9px}
+ .draft-tools,.draft-footer{padding:10px 12px;gap:5px}
+ .draft-footer>div{width:100%}
+ .draft-footer button{flex:1}
+ .draft-tools button,.draft-tools button.primary,.draft-footer button{padding:5px 8px;font-size:12px}
+ .draft-tools .search{padding:0 5px}
+ .draft-tools .ico{display:none}
+ .draft-name,.draft-card time{padding:0 8px}
+ .draft-card>div button{padding:4px;gap:3px}
+ .draft-card time{font-size:10px}
+}
 @media(max-width:1450px){.tools button{padding:6px}.tools i{margin:0 4px}#drawTools{gap:1px}}
 @media(max-width:1320px){#drawTools button{flex-direction:column;gap:1px;font-size:11px;line-height:1.25;padding:4px 7px}#saved{font-size:0}#app{grid-template-rows:57px 55px 1fr 30px}nav button{padding:6px}}
 @media(max-width:1150px){:root{--side:190px;--right:210px}.tools{gap:1px;padding:0 6px}#drawTools button{padding:4px 5px}.tools i{margin:0 2px}.tools button{font-size:11px;gap:3px;padding:4px}.block{padding:13px}.tiles button{font-size:10.5px}#parts{padding:0 8px 10px}.tools select{font-size:11px;padding:3px}header{gap:8px}.project{padding-left:6px}}
@@ -310,6 +375,21 @@ button>svg,button>span,button>i,button>b,button>svg *{pointer-events:none}
  #app #drawTools{min-width:409px}
  #app #touchActions button,#app #narrowActions button{font-size:12px;padding-inline:5px}
 }
+@media screen and (max-width:1090px){
+ #app nav button:not(#help):not(#drafts) .ico{display:none}
+ #app #name{width:100%;min-width:0}
+}
+@media screen and (max-width:835px){
+ #app .brand{display:none}
+ #app nav button{padding-inline:6px}
+}
+#app .project #saved{display:flex;font-size:11px}
+@media screen and (max-width:630px){
+ #app,.touch #app{grid-template-rows:90px 96px minmax(0,1fr) 54px}
+ header{display:grid;grid-template-columns:minmax(0,1fr);gap:0}
+ #app nav{max-width:100%;overflow-x:auto;scrollbar-width:thin}
+ #app nav button{flex-shrink:0}
+}
 @media print{#app,dialog,#palette{display:none!important}#printHost{display:block}#printHost svg{display:block}html,body{margin:0;padding:0;print-color-adjust:exact;-webkit-print-color-adjust:exact}}
 
 #extractSketch{border:1px solid #a8cec4;color:#06675c;background:#f0f9f6}
@@ -363,6 +443,7 @@ button>svg,button>span,button>i,button>b,button>svg *{pointer-events:none}
     </div>
     <div class="project"><input id="name" aria-label="図面名" title="図面名を編集" maxlength="60"><span id="saved" role="status"></span></div>
     <nav>
+      <button id="drafts" data-i="folder" aria-haspopup="dialog" title="この端末の下書き一覧">下書き一覧</button>
       <button id="new" data-i="new">新規</button>
       <button id="open" data-i="open">開く</button>
       <button id="save" data-i="save" title="編集用の図面を保存 (Ctrl+S)">保存</button>
@@ -431,6 +512,30 @@ button>svg,button>span,button>i,button>b,button>svg *{pointer-events:none}
 </div>
 <div id="palette" hidden></div>
 <dialog id="dialog"><form id="form"><div class="modalHead"><h2 id="modalTitle"></h2><button type="button" id="close" title="閉じる" data-i="close"></button></div><div id="content"></div><div id="actions"></div></form></dialog>
+<dialog id="draftDialog" aria-labelledby="draftTitle">
+  <div class="modalHead">
+    <h2 id="draftTitle" data-i="folder">下書き一覧 <span id="draftCount"></span></h2>
+    <button id="closeDrafts" title="閉じる" data-i="close"></button>
+  </div>
+  <div class="draft-tools">
+    <label class="search" data-i="search"><input type="search" id="draftSearch" placeholder="現場名で検索" aria-label="下書きを現場名で検索"></label>
+    <button id="draftToday" aria-pressed="false">今日の更新</button>
+    <button id="draftNew" class="primary" data-i="plus">新規作成</button>
+  </div>
+  <p id="draftMessage" role="status" hidden></p>
+  <div id="draftList" aria-label="保存した現場"></div>
+  <div id="draftPages" hidden><button id="draftPrev">前へ</button><span id="draftPage"></span><button id="draftNext">次へ</button></div>
+  <div class="draft-footer">
+    <p>この端末のブラウザに保存します。<br>別の端末へはバックアップ用のJSONで移せます。</p>
+    <div><button id="backupDrafts" data-i="download">一括バックアップ</button><button id="restoreDrafts" data-i="open">一括読み込み</button></div>
+  </div>
+  <input id="backupFile" type="file" accept="application/json,.json" hidden>
+</dialog>
+<dialog id="deleteDraftDialog" aria-labelledby="deleteTitle">
+  <h2 id="deleteTitle">下書きを削除</h2>
+  <p id="deleteNote"></p>
+  <div><button id="cancelDelete" autofocus>キャンセル</button><button id="confirmDelete" class="danger" data-i="trash">削除する</button></div>
+</dialog>
 <input id="jsonFile" type="file" accept="application/json,.json" hidden>
 <input id="partsFile" type="file" accept="application/json,.json" hidden>
 <input id="imageFile" type="file" accept="image/jpeg,image/png,image/webp" hidden>
@@ -1238,6 +1343,7 @@ const union = boxes=>{
   return {x,y,w:Math.max(...boxes.map(b=>b.x+b.w))-x,h:Math.max(...boxes.map(b=>b.y+b.h))-y};
 };
 const icons={
+ folder:'M2.5 6a2 2 0 0 1 2-2H10l2.5 3h7a2 2 0 0 1 2 2v9a2 2 0 0 1-2 2h-15a2 2 0 0 1-2-2zM3 10h18',
  new:'M5 3h10l4 4v14H5zM14 3v5h5M12 11v7M8.5 14.5h7',
  open:'M3 18V5h7l2 3h9v3M3 19h16l3-8H6z',
  save:'M4 3h13l4 4v14H3V3zM7 3v6h9V3M7 21v-8h10v8',
@@ -1416,7 +1522,9 @@ const A={
   }
   return parts;
  }
- A.load=function(){
+ CAD.validateDoc=validateDoc;
+ A.drawingKey=docKey;
+ A.loadLibrary=function(){
   try{
    const l=localStorage.getItem(libKey);
    if(l){
@@ -1424,19 +1532,6 @@ const A={
     this.lib=validateLib(Array.isArray(saved)?{version:1,parts:saved}:saved);
    }
   }catch{this.toast('部品の復元に失敗しました。初期部品を使います。')}
-  try{
-   const d=localStorage.getItem(docKey);
-   this.doc=d?validateDoc(JSON.parse(d)):this.example?.()??blank();
-   this.savedStatus(d?'自動保存済み':this.example?'サンプル':'新規図面');
-  }catch{
-   this.doc=this.example?.()??blank();this.savedStatus('復元できません');
-   this.toast('保存データを復元できません。保存した図面があれば「開く」から読み込んでください。',6000);
-  }
- };
- A.savedStatus=function(msg){$('saved').innerHTML=icon('done')+esc(msg)};
- A.autosave=function(){
-  try{localStorage.setItem(docKey,JSON.stringify(this.doc));this.savedStatus('自動保存済み')}
-  catch{this.savedStatus('未保存');this.toast('自動保存できません。上の「保存」でJSONを保存してください。',6000)}
  };
  A.saveLib=function(){
   try{localStorage.setItem(libKey,JSON.stringify(libraryData(this.lib)))}
@@ -1452,9 +1547,7 @@ const A={
   const data=lib?libraryData(this.lib):this.doc;
   download(new Blob([JSON.stringify(data,null,2)],{type:'application/json'}),lib?'敷地ノート_部品.json':this.doc.name+'.json');
  };
- A.replace=function(doc){
-  this.reset();this.sel.clear();this.edit(()=>this.doc=doc);this.fit(true);
- };
+ A.downloadFile=download;
  function readInput(id,handler){
   $(id).onchange=async e=>{
    const file=e.target.files[0];e.target.value='';if(!file)return;
@@ -1462,8 +1555,10 @@ const A={
   };
  }
  readInput('jsonFile',async file=>{
-  const d=validateDoc(JSON.parse(await file.text()));
-  A.replace(d);A.toast('図面を開きました。元に戻す操作で前の図面に戻れます。');
+  const data=JSON.parse(await file.text());
+  if(data?.format==='shikichi-note-drafts'){await A.restoreDrafts(data);return}
+  const d=validateDoc(data);
+  if(await A.newDrawing(d))A.toast('別の下書きとして開きました。');
  });
  readInput('partsFile',async file=>{
   const parts=validateLib(JSON.parse(await file.text()));
@@ -1564,6 +1659,451 @@ const A={
 <script>
 'use strict';
 (()=>{
+ // Only the catalog is read in full for the list. Large drawings and photos are
+ // fetched for the visible cards, or when the user requests a full backup.
+ CAD.openDraftStore=function(name){
+  return new Promise((resolve,reject)=>{
+   const req=indexedDB.open(name,1);
+   req.onupgradeneeded=()=>{
+    const db=req.result;
+    db.createObjectStore('drawings',{keyPath:'id'});
+    db.createObjectStore('catalog',{keyPath:'id'});
+    db.createObjectStore('settings');
+   };
+   req.onerror=()=>reject(req.error);
+   req.onsuccess=()=>{
+    const db=req.result;
+    db.onversionchange=()=>db.close();
+    resolve(repository(db));
+   };
+  });
+ };
+ function repository(db){
+  // Queue requests inside IDB callbacks. Only report success after the transaction
+  // commits, including both the catalog and the last-opened document pointer.
+  function run(mode,body){
+   return new Promise((resolve,reject)=>{
+    const tx=db.transaction(['drawings','catalog','settings'],mode);
+    const drawings=tx.objectStore('drawings'),catalog=tx.objectStore('catalog'),settings=tx.objectStore('settings');
+    let result,failure;
+    tx.oncomplete=()=>resolve(result);
+    tx.onabort=()=>reject(failure||tx.error||Error('下書きの処理を中止しました。'));
+    function attempt(fn){
+     try{fn()}catch(error){failure=error;tx.abort()}
+    }
+    function read(req,fn){req.onsuccess=()=>attempt(()=>fn(req.result))}
+    function put(record){
+     const {doc,...info}=record;
+     drawings.put(record);
+     catalog.put({...info,name:doc.name});
+    }
+    attempt(()=>body({drawings,catalog,settings,read,put,done:value=>{result=value}}));
+   });
+  }
+  const fresh=(doc,id=uid(),updatedAt=Date.now())=>({doc,id,updatedAt,revision:uid()});
+  return {
+   start(legacy){
+    return run('readwrite',({drawings,settings,read,put,done})=>{
+     read(settings.get('migrated'),migrated=>{
+      if(!migrated){
+       settings.put(true,'migrated');
+       if(legacy){
+        const record=fresh(legacy);
+        put(record);settings.put(record.id,'active');
+        done({record,migrated:true});return;
+       }
+      }
+      read(settings.get('active'),id=>{
+       if(id)read(drawings.get(id),record=>done({record}));
+       else done({});
+      });
+     });
+    });
+   },
+   save(current,doc,writer){
+    return run('readwrite',({catalog,settings,read,put,done})=>{
+     read(catalog.get(current.id),previous=>{
+      // An older tab must not overwrite another tab's newer edit or resurrect a deletion.
+      const conflict=previous?.revision!==current.revision;
+      const record=fresh(doc,conflict?uid():current.id);
+      record.writer=writer;
+      if(!conflict&&previous?.sourceId){
+       record.sourceId=previous.sourceId;record.sourceRevision=previous.sourceRevision;
+      }
+      put(record);settings.put(record.id,'active');
+      done({id:record.id,revision:record.revision,conflict});
+     });
+    });
+   },
+   list(){
+    return run('readonly',({catalog,read,done})=>read(catalog.getAll(),done));
+   },
+   page(ids){
+    return run('readonly',({drawings,read,done})=>{
+     const rows=[];done(rows);
+     for(const id of ids)read(drawings.get(id),row=>{if(row)rows.push(row)});
+    });
+   },
+   open(id,copy=false){
+    return run('readwrite',({drawings,settings,read,put,done})=>{
+     read(drawings.get(id),entry=>{
+      if(!entry)throw Error('下書きが見つかりません。一覧を開き直してください。');
+      const doc=CAD.validateDoc(entry.doc);
+      if(copy){
+       doc.name=doc.name.slice(0,55)+' のコピー';
+       entry=fresh(doc);put(entry);
+      }
+      settings.put(entry.id,'active');done(entry);
+     });
+    });
+   },
+   remove(id,revision){
+    return run('readwrite',({drawings,catalog,settings,read})=>{
+     read(catalog.get(id),item=>{
+      if(item?.revision!==revision)throw Error('ほかの画面で変更されました。一覧を開き直してください。');
+      catalog.delete(id);drawings.delete(id);
+      read(settings.get('active'),active=>{if(active===id)settings.delete('active')});
+     });
+    });
+   },
+   all(){
+    return run('readonly',({drawings,read,done})=>read(drawings.getAll(),done));
+   },
+   restore(data){
+    const list=data?.drafts;
+    if(data?.format!=='shikichi-note-drafts'||data.version!==1||!Array.isArray(list)||!list.length)
+     throw Error('一括バックアップのJSONを選んでください。図面1件は「開く」から読み込めます。');
+    const ids=new Set();
+    for(const row of list){
+     if(!row||typeof row.id!=='string'||!row.id||ids.has(row.id)||
+        !Number.isSafeInteger(row.updatedAt)||row.updatedAt<0||row.updatedAt>8640000000000000)
+      throw Error('バックアップの識別番号または更新日時が正しくありません。');
+     ids.add(row.id);
+     CAD.validateDoc(row.doc);
+    }
+    // Validate the whole file first. A quota failure rolls back every insertion.
+    return run('readwrite',({drawings,catalog,read,put,done})=>{
+     const stats={added:0,skipped:0,conflicts:0};done(stats);
+     read(catalog.getAll(),items=>{
+      const groups=new Map();
+      for(const item of items){
+       for(const id of new Set([item.id,item.sourceId])){
+        if(!ids.has(id))continue;
+        if(!groups.has(id))groups.set(id,[]);
+        groups.get(id).push(item);
+       }
+      }
+      for(const row of list){
+       const matches=groups.get(row.id)||[];
+       // Re-importing a previously received revision must not undo local edits.
+       const revision=typeof row.revision==='string'?row.revision:'';
+       if(revision&&matches.some(item=>item.sourceId===row.id&&item.sourceRevision===revision)){
+        stats.skipped++;continue;
+       }
+       const insert=()=>{
+        const record=fresh(row.doc,matches.length?uid():row.id,row.updatedAt);
+        record.sourceId=row.id;record.sourceRevision=revision;
+        if(matches.length)stats.conflicts++;
+        put(record);stats.added++;
+       };
+       if(!matches.length){insert();continue}
+       const contents=JSON.stringify(row.doc);
+       let remaining=matches.length,same=false;
+       for(const {id} of matches)read(drawings.get(id),old=>{
+        if(!same&&JSON.stringify(CAD.validateDoc(old.doc))===contents)same=true;
+        if(--remaining===0){if(same)stats.skipped++;else insert()}
+       });
+      }
+     });
+    });
+   }
+  };
+ }
+})();
+
+</script>
+<script>
+'use strict';
+(()=>{
+ const dlg=$('draftDialog'),list=$('draftList'),notice=$('draftMessage'),confirm=$('deleteDraftDialog');
+ const pageSize=8;
+ const writer=uid(),recoveryKey=A.drawingKey+'.recovery';
+ let store,current,pending=Promise.resolve(true),saving=0,unsaved=false;
+ let catalog=[],page=0,renderId=0,busy=false,activity=Promise.resolve();
+ let latest,recoveryWritten=false;
+ const stamp=time=>new Date(time).toLocaleString('ja-JP',{year:'numeric',month:'2-digit',day:'2-digit',hour:'2-digit',minute:'2-digit',hour12:false});
+ function status(text,state='ok'){
+  const saved=$('saved');
+  saved.dataset.state=state;saved.title=text;saved.setAttribute('aria-label',text);
+  saved.innerHTML=icon(state==='ok'?'done':state==='error'?'close':'save')+esc(text);
+ }
+ function message(text='',error=false){
+  notice.textContent=text;notice.hidden=!text;notice.classList.toggle('error',error);
+ }
+ function failure(error){
+  if(error?.name==='QuotaExceededError')return '端末の保存容量が足りません。';
+  if(error instanceof SyntaxError)return 'JSONを読み取れません。ファイルを確認してください。';
+  return error instanceof Error&&/[ぁ-んァ-ヶ一-龥]/.test(error.message)?error.message:'下書きを処理できませんでした。ブラウザの保存設定と空き容量を確認してください。';
+ }
+ function activate(entry){
+  current=entry?{id:entry.id,revision:entry.revision}:null;
+  A.reset();A.sel.clear();A.undo=[];A.redo=[];
+  A.doc=entry?.doc||blank();
+  unsaved=false;
+  status(entry?'自動保存済み':'新規図面');
+  A.closeInspector();A.fit(true);A.refresh();
+ }
+ // IDB commits are asynchronous. On a quick reload keep a temporary copy of
+ // the last complete edit in this tab only, never a partially dragged shape.
+ function rememberPending(){
+  if(!latest||!store)return;
+  try{
+   sessionStorage.setItem(recoveryKey,JSON.stringify({...latest.token,writer,doc:latest.doc}));
+   recoveryWritten=true;
+  }catch{} // Large photos may exceed session storage. The save status stays pending.
+ }
+ function clearRecovery(){
+  if(recoveryWritten)try{sessionStorage.removeItem(recoveryKey);recoveryWritten=false}catch{}
+ }
+ document.addEventListener('visibilitychange',()=>{if(document.hidden)rememberPending()});
+ window.addEventListener('pagehide',rememberPending);
+ async function recover(record){
+  let raw;
+  try{raw=sessionStorage.getItem(recoveryKey)}catch{}
+  if(!raw)return record;
+  const saved=JSON.parse(raw),doc=CAD.validateDoc(saved.doc);
+  if(!saved.id||typeof saved.id!=='string')throw Error();
+  recoveryWritten=true;
+  if(record?.id===saved.id&&record.writer===saved.writer)saved.revision=record.revision;
+  if(record?.id!==saved.id||JSON.stringify(CAD.validateDoc(record.doc))!==JSON.stringify(doc)){
+   const info=await store.save(saved,doc,writer);
+   record={...info,doc};
+  }
+  clearRecovery();
+  return record;
+ }
+ A.loadDrafts=async function(){
+  status('読込中','busy');
+  let raw,legacy,warning='';
+  try{
+   raw=localStorage.getItem(this.drawingKey);
+   if(raw)legacy=CAD.validateDoc(JSON.parse(raw));
+  }catch{warning='以前の保存データを読み取れませんでした。元のデータは残しています。'}
+  try{
+   store=await CAD.openDraftStore(this.drawingKey+'.drafts');
+   let {record,migrated}=await store.start(legacy);
+   try{record=await recover(record)}catch{warning='保存中だった変更を復元できませんでした。最後に保存できた図面を開きます。'}
+   if(record){
+    this.doc=CAD.validateDoc(record.doc);
+    current={id:record.id,revision:record.revision};
+    status('自動保存済み');
+   }else{
+    this.doc=this.initialDrawing?.()??this.example?.()??blank();
+    status(this.example?'サンプル':'新規図面');
+   }
+   // Release the old localStorage slot only after the indexedDB transaction committed.
+   if(migrated){
+    try{if(localStorage.getItem(this.drawingKey)===raw)localStorage.removeItem(this.drawingKey)}catch{}
+    warning='以前の図面を「下書き一覧」に引き継ぎました。';
+   }
+  }catch{
+   store=null;this.doc=legacy||this.initialDrawing?.()||this.example?.()||blank();
+   status('自動保存不可','error');
+   warning='このブラウザで下書きを開けません。上の「保存」で図面のJSONを保管してください。';
+  }
+  if(warning)this.toast(warning,6500);
+ };
+ A.autosave=function(){
+  const token=current??={id:uid()},doc=this.snapshot();
+  latest={token,doc};
+  status('保存中','busy');saving++;
+  // Serialize writes for rapid edits. The snapshot and its destination stay paired
+  // even if the user switches drawings immediately after a drag.
+  pending=pending.then(async()=>{
+   try{
+    if(!store)throw Error('このブラウザでは自動保存を利用できません。');
+    const saved=await store.save(token,doc,writer);
+    token.id=saved.id;token.revision=saved.revision;
+    if(saved.conflict)this.toast('別の画面で変更があったため、別の下書きに保存しました。',6000);
+    if(token===current){
+     unsaved=false;
+     if(saving===1){latest=null;clearRecovery();status('自動保存済み')}
+    }
+    return true;
+   }catch(error){
+    if(token===current){
+     unsaved=true;status('未保存','error');
+     this.toast(failure(error)+' 上の「保存」で図面のJSONを保管してください。',7000);
+    }
+    return false;
+   }finally{saving--}
+  });
+  return pending;
+ };
+ window.addEventListener('beforeunload',event=>{
+  if(unsaved||saving){event.preventDefault();event.returnValue=true}
+ });
+ A.replace=function(doc){
+  activate({id:uid(),doc});
+  return this.autosave();
+ };
+ A.newDrawing=async function(doc){
+  if(!store){
+   if(unsaved&&!window.confirm('自動保存できていません。手元に図面のJSONを保存してから切り替えてください。図面を切り替えますか？'))return false;
+   activate({id:uid(),doc});unsaved=true;status('未保存','error');return false;
+  }
+  $('app').inert=true;
+  try{
+   if(!await pending&&!await this.autosave())return false;
+   return await this.replace(doc);
+  }finally{$('app').inert=false}
+ };
+
+ function thumbnail(doc,i){
+  const scale=doc.paper.scale,t=doc.trace;
+  const boxes=doc.shapes.map(s=>CAD.bounds(s,scale));
+  if(t?.visible)boxes.push(t);
+  if(!boxes.length)return '<svg viewBox="0 0 160 80" aria-hidden="true"><text x="80" y="45" text-anchor="middle" font-size="12" fill="#8b999b">白紙</text></svg>';
+  const b=union(boxes),pad=Math.max(b.w,b.h,1)*.08;
+  const art=CAD.patterns(scale)+'</defs>'+doc.shapes.map(s=>CAD.render(s,scale)).join('')+CAD.renderMemoLinks(doc.shapes,scale);
+  const photo=t?.visible?'<image href="'+esc(t.url)+'" x="'+t.x+'" y="'+t.y+'" width="'+t.w+'" height="'+t.h+'" opacity="'+t.opacity+'"/>':'';
+  const prefix='draft'+i+'-';
+  return '<svg aria-hidden="true" viewBox="'+[b.x-pad,b.y-pad,b.w+pad*2,b.h+pad*2].join(' ')+'">'+
+   '<defs>'+art.replace('</defs>','</defs>'+photo).replaceAll('id="cad-','id="'+prefix).replaceAll('url(#cad-','url(#'+prefix)+'</svg>';
+ }
+ function card(row,i){
+  const {doc,id,updatedAt}=row,name=esc(doc.name||'無題'),active=current?.id===id;
+  return '<article class="draft-card'+(active?' current':'')+'" data-draft-id="'+esc(id)+'">'+
+   '<button data-draft-open title="'+name+'を開く"><span class="draft-thumb">'+thumbnail(doc,i)+
+   (active?'<b>編集中</b>':'')+'</span><span class="draft-name">'+name+'</span>'+
+   '<time datetime="'+new Date(updatedAt).toISOString()+'">'+stamp(updatedAt)+' 更新</time></button>'+
+   '<div><button data-draft-copy>'+icon('copy')+'複製</button><button data-draft-delete class="danger">'+icon('trash')+'削除</button></div></article>';
+ }
+ function filters(){
+  page=0;$('draftSearch').value='';$('draftToday').setAttribute('aria-pressed','false');
+ }
+ async function draw(){
+  const generation=++renderId;
+  const term=$('draftSearch').value.trim().toLocaleLowerCase(),today=$('draftToday').getAttribute('aria-pressed')==='true';
+  const day=new Date().toDateString();
+  const filtered=catalog.filter(s=>(!today||new Date(s.updatedAt).toDateString()===day)&&s.name.toLocaleLowerCase().includes(term));
+  const pages=Math.max(1,Math.ceil(filtered.length/pageSize));
+  page=clamp(page,0,pages-1);
+  const slice=filtered.slice(page*pageSize,(page+1)*pageSize);
+  const rows=await store.page(slice.map(s=>s.id));
+  if(generation!==renderId||!dlg.open)return;
+  $('draftCount').textContent=(term||today?filtered.length+' / ':'')+catalog.length+'件';
+  $('draftPages').hidden=pages===1;
+  $('draftPage').textContent=(page+1)+' / '+pages;
+  $('draftPrev').disabled=page===0;$('draftNext').disabled=page>=pages-1;
+  $('backupDrafts').disabled=!catalog.length;
+  list.innerHTML=rows.length?rows.map(card).join(''):
+   '<div class="draft-empty">'+icon('folder')+'<strong>'+(catalog.length?'条件に合う下書きがありません':'まだ下書きがありません')+'</strong>'+
+   (catalog.length?'現場名や更新日の条件を変更してください。':'新規作成や作図をすると、ここに自動で保存されます。')+'</div>';
+  list.scrollTop=0;
+ }
+ async function refresh(){
+  catalog=(await store.list()).sort((a,b)=>b.updatedAt-a.updatedAt);
+  await draw();
+ }
+ function action(fn){
+  busy=true;dlg.setAttribute('aria-busy','true');
+  const task=activity.then(fn).catch(error=>message(failure(error),true)).finally(()=>{
+   if(task===activity){busy=false;dlg.removeAttribute('aria-busy')}
+  });
+  activity=task;
+  return task;
+ }
+ function show(){
+  filters();message();list.replaceChildren();
+  $('draftCount').textContent='';$('draftPages').hidden=true;
+  if(!dlg.open)dlg.showModal();
+ }
+ $('drafts').onclick=()=>{
+  if(!store){A.toast('下書きを開けません。「保存」で図面を個別に書き出してください。',5000);return}
+  show();
+  action(async()=>{
+   if(!await pending)message('編集中の変更は未保存です。閉じて「保存」からJSONを書き出してください。',true);
+   await refresh();
+  });
+ };
+ $('closeDrafts').onclick=()=>dlg.close();
+ dlg.oncancel=e=>{if(busy)e.preventDefault()};
+ dlg.onclose=()=>{
+  if(dlg.open)return;
+  renderId++;list.replaceChildren();catalog=[];
+  if(!$('dialog').open&&!document.activeElement.matches('input,textarea,select'))$('drawing').focus({preventScroll:true});
+ };
+ $('draftNew').onclick=()=>{dlg.close();$('new').click()};
+ function redraw(){draw().catch(error=>message(failure(error),true))}
+ $('draftSearch').oninput=()=>{page=0;redraw()};
+ $('draftToday').onclick=e=>{
+  const b=e.currentTarget;b.setAttribute('aria-pressed',b.getAttribute('aria-pressed')!=='true');
+  page=0;redraw();
+ };
+ $('draftPrev').onclick=()=>{page--;redraw()};
+ $('draftNext').onclick=()=>{page++;redraw()};
+ list.onclick=e=>{
+  const b=e.target.closest('button'),id=b?.closest('[data-draft-id]')?.dataset.draftId;
+  if(!id||busy)return;
+  const item=catalog.find(s=>s.id===id);
+  if(!item)return;
+  if(b.hasAttribute('data-draft-delete')){
+   $('deleteNote').textContent='「'+item.name+'」をこの端末から削除します。削除は取り消せません。';
+   $('confirmDelete').onclick=()=>{
+    confirm.close();
+    action(async()=>{
+     await store.remove(id,item.revision);
+     if(current?.id===id)activate(null);
+     await refresh();message('下書きを削除しました。');
+    });
+   };
+   confirm.showModal();return;
+  }
+  action(async()=>{
+   if(unsaved&&!await A.autosave()){message('編集中の変更を保存できません。先に図面のJSONを保存してください。',true);return}
+   const copy=b.hasAttribute('data-draft-copy');
+   const entry=await store.open(id,copy);
+   if(current?.id!==entry.id||current?.revision!==entry.revision)activate(entry);
+   dlg.close();
+   if(copy)A.toast('複製した図面を開きました。上部で現場名を変更できます。');
+  });
+ };
+ $('cancelDelete').onclick=()=>confirm.close();
+ $('backupDrafts').onclick=()=>action(async()=>{
+  const drafts=await store.all();
+  if(!drafts.length){message('保存済みの下書きがありません。');return}
+  const exportedAt=Date.now(),parts=['{"format":"shikichi-note-drafts","version":1,"exportedAt":'+exportedAt+',"drafts":['];
+  drafts.forEach(({id,revision,updatedAt,doc},i)=>{
+   if(i)parts.push(',');
+   parts.push(JSON.stringify({id,revision,updatedAt,doc}));
+  });
+  parts.push(']}');
+  A.downloadFile(new Blob(parts,{type:'application/json'}),'敷地ノート_全現場_'+stamp(exportedAt).replace(/\D/g,'')+'.json');
+  message('保存済みの全'+drafts.length+'件を書き出しました。'+(unsaved?' 未保存の変更は含まれません。':''),unsaved);
+ });
+ async function restore(data){
+  if(!await pending)throw Error('未保存の変更があります。図面のJSONを保管してください。');
+  const stats=await store.restore(data);
+  filters();await refresh();
+  message(stats.added+'件を追加しました。'+(stats.skipped?' 同じデータ'+stats.skipped+'件をスキップしました。':'')+
+   (stats.conflicts?' 変更が異なる'+stats.conflicts+'件は別の下書きとして残しました。':''));
+ }
+ A.restoreDrafts=async data=>{
+  if(!store)throw Error('一括読み込みには端末内の保存機能が必要です。');
+  show();await action(async()=>{await refresh();await restore(data)});
+ };
+ $('restoreDrafts').onclick=()=>$('backupFile').click();
+ $('backupFile').onchange=e=>{
+  const file=e.target.files[0];e.target.value='';
+  if(file)action(async()=>{message('バックアップを確認中…');await restore(JSON.parse(await file.text()))});
+ };
+})();
+
+</script>
+<script>
+'use strict';
+(()=>{
  const dlg=$('dialog');
  document.querySelectorAll('[data-i]').forEach(el=>{
   el.insertAdjacentHTML('afterbegin',icon(el.dataset.i));
@@ -1587,10 +2127,17 @@ const A={
  $('new').onclick=()=>{
   const examples=(A.example?choice('sample','landscape','角地と側溝のサンプル','斜めの道路・U字溝・境界杭・寸法線'):'')+
    (A.portraitExample?choice('portraitExample','portrait','建物と境界のサンプル','縦長の敷地・隣地・水路・桝・メーター'):'');
-  A.modal('新しい図面',choice('empty','new','白紙から作成','A4 横・縮尺 1/100 で開始')+examples+'<p class="muted">現在の図面は置き換わります。必要な図面は先に「保存」で書き出してください。</p>');
-  $('empty').onclick=()=>{dlg.close();A.replace(blank())};
-  if(A.example)$('sample').onclick=()=>{dlg.close();A.replace(A.example())};
-  if(A.portraitExample)$('portraitExample').onclick=()=>{dlg.close();A.replace(A.portraitExample())};
+  A.modal('新しい図面','<label class="stack">現場名（任意）<input id="siteName" autofocus maxlength="60" placeholder="例　山田様邸"></label>'+
+   choice('empty','new','白紙から作成','A4 横・縮尺 1/100 で開始')+examples+
+   '<p class="muted">現場ごとに下書きが残ります。名前はあとから画面上部でも変更できます。</p>');
+  const start=doc=>{
+   doc.name=$('siteName').value.trim()||doc.name;
+   dlg.close();A.newDrawing(doc);
+  };
+  $('empty').onclick=()=>start(blank());
+  $('siteName').onkeydown=e=>{if(e.key==='Enter'&&!e.isComposing){e.preventDefault();$('empty').click()}};
+  if(A.example)$('sample').onclick=()=>start(A.example());
+  if(A.portraitExample)$('portraitExample').onclick=()=>start(A.portraitExample());
  };
  $('export').onclick=()=>{
   const {size,orientation,scale}=A.doc.paper;
@@ -1598,13 +2145,15 @@ const A={
    choice('pdf','page','PDF','印刷・提出用　300 dpi')+
    choice('jpeg','image','JPEG','白背景の画像　共有・メール添付用')+
    choice('png','image','PNG','細線や文字を保つ可逆圧縮画像')+
-   '<p class="muted">編集を続けるには「保存」で図面の JSON を書き出してください。</p>');
+   '<p class="muted">この図面は「保存」で、全現場は「下書き一覧」から編集用のJSONに書き出せます。</p>');
   for(const f of ['pdf','jpeg','png'])$(f).onclick=()=>{dlg.close();A.output(f)};
  };
  $('open').onclick=()=>$('jsonFile').click();
  $('save').onclick=()=>A.save();
  $('print').onclick=()=>{A.preparePrint();window.print()};
  $('help').onclick=()=>A.modal('操作ガイド',
+  '<h3>下書きとバックアップ</h3><p>「新規」で現場名を入れ、白紙から作成します。下書きはこの端末のブラウザに自動保存されます。上部の現場名はいつでも変更できます。「下書き一覧」で図面を選ぶと続きから編集できます。</p>'+
+  '<p>「一括バックアップ」で全現場をJSONに書き出せます。別の端末では「下書き一覧」から「一括読み込み」を選びます。端末間の自動同期はありません。ブラウザのデータ削除や空き容量の不足に備え、こまめに書き出してください。</p>'+
   (A.touchMode?'<h3>タップで作図</h3><p>図面を1本指で約0.5秒長押しすると、PCの右クリックと同じ操作になります。連続配置や線を終了し、始点だけなら取り消します。多角形は3点以上で閉じます。</p>'+
    '<p>直線・道路・二重線・側溝・CB塀は、1点目に緑の丸が付き、2点目で線が確定します。続けてタップすると延長できます。「終了」でも選択に戻ります。</p>'+
    '<p>敷地境界、建物、隣地、多角形は3点以上をタップして「確定」を押します。杭や桝は部品を選んで置く位置をタップします。</p>'+
@@ -1633,6 +2182,7 @@ const A={
   '<p>複製 Ctrl+D ／ コピー・貼り付け Ctrl+C・V ／ 元に戻す Ctrl+Z ／ やり直し Ctrl+Y ／ 削除 Delete</p>'+
   '<p class="muted">'+Object.values(toolsList).map(([label,key])=>key+' '+label).join('　')+'　F 全体表示</p>');
  $('name').onchange=e=>A.edit(()=>A.doc.name=e.target.value.trim()||'無題の現況調査図');
+ $('name').onkeydown=e=>{if(e.key==='Enter'&&!e.isComposing){e.preventDefault();e.target.blur()}};
  $('undo').onclick=()=>A.history(true);$('redo').onclick=()=>A.history(false);
  $('weight').innerHTML=weights.map(w=>'<option value="'+w+'">'+w+' mm</option>').join('');
  $('drawTools').innerHTML=Object.entries(toolsList).map(([t,[label,key]])=>'<button data-tool="'+t+'" title="'+label+' ('+key+')">'+icon(t)+label+'</button>').join('');
@@ -3913,7 +4463,7 @@ const A={
   }
   return out.filter(([a,b])=>distance(a,b)>1).map(pts=>({pts,keep:true}));
  }
- function accept(lines,name){
+ async function accept(lines,name){
   const chosen=lines.filter(l=>l.keep&&distance(...l.pts)>0.5);
   if(!chosen.length)return;
   const b=union(chosen.map(l=>boxOf(...l.pts))),append=$('scanTarget').value==='append';
@@ -3928,7 +4478,7 @@ const A={
    pts:l.pts.map(q=>pt(round(to.x+(q.x-from.x)*scale,3),round(to.y+(q.y-from.y)*scale,3)))}));
   if(append){
    A.reset();A.sel.clear();A.edit(()=>doc.shapes.push(...shapes));A.fit(true);
-  }else{doc.shapes=shapes;A.replace(doc)}
+  }else{doc.shapes=shapes;if(!await A.newDrawing(doc))return}
   A.toast(shapes.length+' 本を取り込みました。線を選ぶと実寸に合わせられます。',4200);
  }
  function openPreview(canvas,ctx,name){
@@ -4077,7 +4627,7 @@ const A={
   $('scanRun').onclick=()=>run();
   $('scanAll').onclick=()=>run({...full});
   $('scanTarget').onchange=()=>{
-   $('scanNotice').textContent=$('scanTarget').value==='append'?'現在の用紙の中央に追加します。':'今の図面を置き換えます。取り込み直後は Ctrl+Z で戻せます。';
+   $('scanNotice').textContent=$('scanTarget').value==='append'?'現在の用紙の中央に追加します。':'別の下書きに取り込みます。今の図面は下書き一覧に残ります。';
   };
   $('scanTarget').onchange();
   const observer=new ResizeObserver(redraw);observer.observe(svg);
@@ -4562,7 +5112,7 @@ const A={
   const p=polar(start,len,angle);A.cursor=p;A.marker=null;pointClick(p);
  }
  window.addEventListener('keydown',e=>{
-  if($('dialog').open||e.isComposing)return;
+  if($('app').inert||document.querySelector('dialog[open]')||e.isComposing)return;
   if(e.target.matches('input,select,textarea,[contenteditable]')){
    if(e.target.matches('textarea')){
     if(e.key==='Enter'&&!e.ctrlKey&&!e.metaKey)return;
@@ -4632,8 +5182,12 @@ const A={
   A.space=A.ctrlHeld=false;
   if(A.drag)drop(true);else A.overlay();
  });
- A.load();A.library();A.fit(true);A.refresh();
- new ResizeObserver(()=>A.fitMode?A.fit(A.fitMode==='paper'):A.paintView()).observe($('stage'));
+ $('app').inert=true;
+ A.loadLibrary();
+ A.ready=A.loadDrafts().finally(()=>{
+  $('app').inert=false;A.library();A.fit(true);A.refresh();
+  new ResizeObserver(()=>A.fitMode?A.fit(A.fitMode==='paper'):A.paintView()).observe($('stage'));
+ });
 })();
 
 </script>

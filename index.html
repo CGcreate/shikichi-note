@@ -1076,6 +1076,54 @@ button>svg,button>span,button>i,button>b,button>svg *{pointer-events:none}
     const joint = [x?.ref,y?.ref].find(q=>q && dist(q,end) < epsilon);
     return {end, x:joint || x?.ref, y:joint || y?.ref, joint:!!joint};
   };
+  // The whole path has one translation. A point snap fixes both axes, otherwise
+  // the two ends can independently supply the closest horizontal and vertical guides.
+  CAD.pathMoveAlignment = function (pts, offset, references, tolerance, snapAt) {
+    const ends = [0,pts.length-1].map(index => {
+      const origin = pts[index], raw = add(origin,offset);
+      return {index,origin,raw,snap:snapAt(raw)};
+    });
+    let shift = point(offset), target = null, grid = null;
+    for (const e of ends) {
+      if (!e.snap) continue;
+      e.gap = dist(e.snap,e.raw);
+      if (e.snap.kind === 'grid') {
+        if (!grid || e.gap < grid.gap) grid = e;
+      } else if (!target || e.gap < target.gap) target = e;
+    }
+    if (target) {
+      shift = sub(target.snap,target.origin);
+    } else {
+      const gaps = {x:Infinity,y:Infinity};
+      for (const e of ends) {
+        const guide = CAD.endpointAlignment(e.raw,null,references,false,tolerance);
+        for (const key of ['x','y']) {
+          if (!guide?.[key]) continue;
+          const gap = Math.abs(guide.end[key]-e.raw[key]);
+          if (gap < gaps[key]) {
+            shift[key] = guide.end[key]-e.origin[key];
+            gaps[key] = gap;
+          }
+        }
+      }
+      if (gaps.x===Infinity && gaps.y===Infinity) {
+        if (!grid) return {shift,guides:[]};
+        shift = sub(grid.snap,grid.origin);
+      }
+    }
+    // Show only matches that still hold after resolving competing ends.
+    const guides = [];
+    for (const {index,origin,snap} of ends) {
+      const end = add(origin,shift);
+      if (snap && dist(end,snap)<1e-6) {
+        guides.push({index,end,x:snap,y:snap,joint:true});
+      } else {
+        const guide = CAD.endpointAlignment(end,null,references,false,1e-6);
+        if (guide) guides.push({index,...guide});
+      }
+    }
+    return {shift,guides};
+  };
   CAD.snapData = function (shape, scale) {
     const points = [], segments = [], pts = Array.isArray(shape && shape.pts) ? shape.pts.map(point) : [];
     const addPoint = (p, kind) => points.push({ x: p.x, y: p.y, kind });
@@ -2210,7 +2258,8 @@ const A={
   '<p>作図中も <kbd>Ctrl</kbd> または <kbd>Space</kbd> を押しながら左ドラッグで画面を移動できます。中ボタンのドラッグも使えます。</p>'+
   '<p>選択ツールで左から右に囲むと窓選択、右から左は交差選択。Shift ＋クリックで追加・解除。文字はダブルクリックで編集できます。</p>'+
   '<p>直線や二重線を1本選び、緑の回転矢印をドラッグすると、始点と長さを保って回転します。<kbd>Shift</kbd> で15°刻みです。右のスライダーや数値欄でも角度を指定できます。</p>'+
-  '<p>端の丸をドラッグすると線が伸縮します。<kbd>Alt</kbd> で長さと向きを変更し、<kbd>Alt</kbd>＋<kbd>Shift</kbd> で45°刻みにできます。「直交」がオンのときは水平・垂直に動きます。中央をドラッグすると線全体が移動します。</p>'+
+  '<p>端の丸をドラッグすると線が伸縮します。<kbd>Alt</kbd> で長さと向きを変更し、<kbd>Alt</kbd>＋<kbd>Shift</kbd> で45°刻みにできます。「直交」がオンのときは水平・垂直に動きます。</p>'+
+  '<p>線を1本選んで中央をドラッグすると、長さや角度を保って移動します。スナップがオンなら始点・終点の両方に赤いガイドが出ます。始点で左右の位置、終点で高さを合わせることもできます。</p>'+
   '<p>スナップをオンにして直線・二重線・多角形を描くと、始点から水平・垂直にそろう位置に赤い破線が出ます。線の端を伸ばすときも同じです。斜めの線の中点は△、四角形の中心は◇、点に直接重なると赤い十字で示します。図面設定で「端点」「中点」「図形の中心」を切り替えられます。</p>'+
   '<p>直線を選び、右の「矢印」で「先端」を押すと終点に矢印が付きます。右の「敷地境界」で線と矢印を赤にできます。複数の直線もまとめて設定できます。</p>'+
   '<p>複製 Ctrl+D ／ コピー・貼り付け Ctrl+C・V ／ 元に戻す Ctrl+Z ／ やり直し Ctrl+Y ／ 削除 Delete</p>'+
@@ -3115,6 +3164,8 @@ const A={
    '<strong><i aria-hidden="true"></i>端の丸をドラッグ<small>伸縮</small></strong>'+
    (A.snap?'<span class="align-hint">水平・垂直や中点を赤い破線で表示</span>':'<span>スナップをオンにすると赤いガイドが出ます</span>')+
    row(['Alt'],free)+row(['Alt','Shift'],step)+
+   '<strong>'+icon('hand')+'線の中央をドラッグ<small>全体移動</small></strong>'+
+   '<span>スナップがオンなら、始点と終点に赤いガイドが出ます。</span>'+
    '<strong>'+icon('rotate')+'回転矢印をドラッグ<small>始点固定</small></strong>'+
    row(['Shift'],'15°刻みで回転')+'</div>';
  }
@@ -3463,6 +3514,17 @@ const A={
  };
  A.hint=function(){
   if(this.drag?.kind==='pan')return '画面を移動中';
+  if(this.drag?.kind==='move'&&this.drag.s&&this.drag.moved){
+   if(!this.snap)return '線全体を移動中';
+   const guides=this.drag.guides;
+   if(!guides?.length)return '線全体を移動中　始点と終点を赤いガイドに合わせられます';
+   if(guides.length===2){
+    if(guides.every(a=>a.x&&!a.y))return '両端の左右の位置がそろいました';
+    if(guides.every(a=>a.y&&!a.x))return '両端の高さがそろいました';
+   }
+   return guides.map(a=>(a.index===0?'始点':'終点')+'を'+
+    (a.joint?jointName(a.x.kind)+'に合わせました':a.x&&a.y?'縦横に整列':a.x?'縦に整列':'横に整列')).join('　');
+  }
   if(this.drag?.kind==='endpoint'){
    const a=visibleAlignment();
    if(a?.joint)return (guideKinds[a.x.kind]||'端点')+'に合いました';
@@ -3671,6 +3733,7 @@ const A={
  };
  const guideRed='#e22c38';
  const guideKinds={mid:'中点',center:'中心',intersection:'交点'};
+ const jointName=kind=>guideKinds[kind]||({base:'基準点',grid:'格子'})[kind]||'端点';
  function visibleAlignment(){
   const {drag,cursor:end}=A;
   if(!A.snap||!end||(drag?drag.kind!=='endpoint'||!drag.moved:!drawingPath()))return null;
@@ -3689,7 +3752,7 @@ const A={
   }
   return a;
  }
- function alignmentGuides(a,k){
+ function alignmentGuides(a,k,other=null){
   const {end,joint,direction,fixed}=a,pad=(joint?22:14)/k;
   let out='',labels='';
   const label=(p,value)=>{
@@ -3703,7 +3766,10 @@ const A={
   for(const key of ['x','y']){
    const q=a[key];
    if(!q)continue;
-   const vertical=key==='x',start=direction===key?fixed:q;
+   // If both ends share a reference, draw one continuous dash pattern through both.
+   const shared=!joint&&other&&!other.joint&&other[key]===q;
+   if(shared&&a.index!==0)continue;
+   const vertical=key==='x',start=shared?other.end:direction===key?fixed:q;
    const x1=vertical?end.x:Math.min(start.x,q.x,end.x)-pad,x2=vertical?end.x:Math.max(start.x,q.x,end.x)+pad;
    const y1=vertical?Math.min(start.y,q.y,end.y)-pad:end.y,y2=vertical?Math.max(start.y,q.y,end.y)+pad:end.y;
    const line='<line x1="'+x1+'" y1="'+y1+'" x2="'+x2+'" y2="'+y2+'"';
@@ -3715,7 +3781,7 @@ const A={
     if(guideKinds[q.kind])labels+=label(q,guideKinds[q.kind]);
    }
   }
-  if(joint)labels+=label(end,guideKinds[a.x.kind]||'端点');
+  if(joint)labels+=label(end,jointName(a.x.kind));
   else if(direction)labels+=label(end,direction==='x'?'垂直':'水平');
   return out+labels+'<circle cx="'+end.x+'" cy="'+end.y+'" r="'+8/k+'" fill="none" stroke="'+guideRed+'" stroke-width="'+1.5/k+'"/>';
  }
@@ -3726,21 +3792,24 @@ const A={
   const box=(b,color,pad=0,fill='none')=>'<rect x="'+(b.x-pad/k)+'" y="'+(b.y-pad/k)+'" width="'+(b.w+2*pad/k)+'" height="'+(b.h+2*pad/k)+'" fill="'+fill+'" stroke="'+color+'" stroke-width="'+1.4/k+'" stroke-dasharray="'+4/k+' '+2/k+'"/>';
   const turnIcon='M 4 -3 A 5 5 0 1 0 5 2 M 5 -2 L 5 2 L 1 2';
   const ends=this.endpoints(),turn=this.lineTurnHandle(ends),handles=this.symbolHandles();
-  const actions=ends?this.lineActionHandles(ends,turn):handles;
+  const moving=d?.kind==='move'&&d.s&&d.moved;
+  const actions=moving?null:ends?this.lineActionHandles(ends,turn):handles;
   if(ends){
    const pts=ends[0].s.pts;
    out+='<polyline points="'+pts.map(p=>p.x+','+p.y).join(' ')+'" fill="none" stroke="#078271" stroke-opacity=".20" stroke-width="'+8/k+'" stroke-linejoin="round"/>';
    if(alignment)out+=alignmentGuides(alignment,k);
-   if(d?.kind!=='endpoint'){
+   if(moving)d.guides.forEach((guide,i)=>{out+=alignmentGuides(guide,k,d.guides[1-i])});
+   if(!moving&&d?.kind!=='endpoint'){
     const q=ends[1].p;
     out+='<path d="M '+q.x+' '+q.y+' L '+turn.x+' '+turn.y+'" stroke="#078271" stroke-width="'+1.5/k+'" stroke-dasharray="'+3/k+' '+3/k+'"/>'+
      '<g transform="translate('+turn.x+' '+turn.y+') scale('+1/k+')"><circle data-line-rotate="" r="11" fill="#078271" stroke="white" stroke-width="1.5"/>'+
      '<path d="'+turnIcon+'" fill="none" stroke="white" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></g>';
    }
-   for(const {p,index} of ends){
-    const end=pts[index],active=d?.kind==='endpoint'&&d.index===index;
+   for(const {p:grip,index} of ends){
+    const end=pts[index],p=moving?end:grip;
+    const active=moving?d.guides.some(a=>a.index===index):d?.kind==='endpoint'&&d.index===index;
     if(distance(p,end)>.001)out+='<path d="M '+end.x+' '+end.y+' L '+p.x+' '+p.y+'" stroke="#078271" stroke-width="'+1.5/k+'" stroke-dasharray="'+3/k+' '+2/k+'"/>';
-    const ink=active&&alignment?guideRed:'#078271';
+    const ink=active&&(moving||alignment)?guideRed:'#078271';
     out+='<circle data-endpoint="'+index+'" cx="'+p.x+'" cy="'+p.y+'" r="'+5.5/k+'" stroke="'+ink+'" stroke-width="'+2/k+'" fill="'+(active?ink:'white')+'"/>';
    }
    if(d?.kind==='rotate')out+='<circle cx="'+pts[0].x+'" cy="'+pts[0].y+'" r="'+2.5/k+'" fill="#078271"/>';
@@ -3928,8 +3997,10 @@ const A={
   }
   // A moving segment's own midpoint would follow the cursor. Only the static
   // part of that path, or the confirmed portion of a new path, is a reference.
-  const pts=edit?edit.s.pts.filter((_,i)=>i!==edit.index):A.draft;
-  collect(CAD.snapData({type:'line',pts}).points);
+  if(edit?.kind!=='move'){
+   const pts=edit?edit.s.pts.filter((_,i)=>i!==edit.index):A.draft;
+   collect(CAD.snapData({type:'line',pts}).points);
+  }
   if(edit)edit.references=refs;
   else A.guideRefs=refs;
   return refs;
@@ -3969,6 +4040,56 @@ const A={
    }
   }
  }
+ function snapCandidates(p,tol,ignore,axis,offer){
+  const segments=[],circles=[],ellipses=[];
+  for(const item of cache()){
+   if(item.s===ignore||!within(p,item.b,tol))continue;
+   for(const q of item.points)if(A.targets[q.kind])offer(q,q.kind);
+   if(!A.targets.intersection)continue;
+   if(item.s.type==='circle'&&Math.abs(distance(p,item.s.p)-item.s.radius)<tol)circles.push(item.s);
+   if(item.s.type==='ellipse'&&CAD.intersects(item.s,{x:p.x-tol,y:p.y-tol,w:2*tol,h:2*tol},A.doc.paper.scale))ellipses.push(item.s);
+   for(const seg of item.segments)if(segDistance(p,seg)<tol)segments.push(seg);
+  }
+  if(A.targets.end)for(const v of A.draft.slice(0,-1))offer(v,'end');
+  if(axis&&A.targets.intersection){
+   const along=t=>pt(p.x+t*axis.x,p.y+t*axis.y);
+   segments.push([along(-tol),along(tol)]);
+  }
+  for(let i=0;i<segments.length;i++){
+   for(let j=0;j<i;j++){const q=CAD.segmentIntersection(segments[i],segments[j]);if(q)offer(q,'intersection')}
+   for(const circle of circles)lineCircle(segments[i],circle,offer);
+   for(const ellipse of ellipses){
+    const local=segments[i].map(point=>CAD.ellipseLocal(ellipse,point));
+    lineCircle(local,{p:pt(0,0),radius:1},q=>offer(CAD.ellipseWorld(ellipse,q),'intersection'));
+   }
+  }
+  for(let i=0;i<circles.length;i++)for(let j=0;j<i;j++)circleCircle(circles[i],circles[j],offer);
+  for(let i=0;i<ellipses.length;i++){
+   for(let j=0;j<i;j++)ellipseCross(ellipses[i],ellipses[j],p,tol,offer);
+   for(const circle of circles)ellipseCross(ellipses[i],{p:circle.p,width:circle.radius*2,height:circle.radius*2},p,tol,offer);
+  }
+ }
+ A.snapPathMove=function(d,offset){
+  d.guides=[];
+  if(!this.snap)return offset;
+  const k=this.view.k,tol=9/k;
+  const snapAt=p=>{
+   let nearest=null,best=tol;
+   const offer=(q,kind)=>{
+    const gap=distance(p,q);
+    if(gap<best){nearest={x:q.x,y:q.y,kind};best=gap}
+   };
+   snapCandidates(p,tol,d.s,null,offer);
+   if(!nearest&&this.targets.grid){
+    const grid=x=>Math.round(x/this.step)*this.step;
+    offer(pt(grid(p.x),grid(p.y)),'grid');
+   }
+   return nearest;
+  };
+  const result=CAD.pathMoveAlignment(d.original.pts,offset,guideReferences(d),(this.touchMode?9:6)/k,snapAt);
+  d.guides=result.guides;
+  return result.shift;
+ };
  A.snapPoint=function(p,shift,edit=null,axis=null){
   this.marker=null;this.alignment=null;
   if(edit)edit.alignment=null;
@@ -3991,33 +4112,7 @@ const A={
    if(d<best){best=d;result=pt(q.x,q.y);A.marker=kind}
   }
   if(this.snap){
-   const segments=[],circles=[],ellipses=[];
-   for(const item of cache()){
-    if(item.s===edit?.s||!within(p,item.b,tol))continue;
-    for(const q of item.points)if(this.targets[q.kind])offer(q,q.kind);
-    if(!this.targets.intersection)continue;
-    if(item.s.type==='circle'&&Math.abs(distance(p,item.s.p)-item.s.radius)<tol)circles.push(item.s);
-    if(item.s.type==='ellipse'&&CAD.intersects(item.s,{x:p.x-tol,y:p.y-tol,w:2*tol,h:2*tol},this.doc.paper.scale))ellipses.push(item.s);
-    for(const seg of item.segments)if(segDistance(p,seg)<tol)segments.push(seg);
-   }
-   if(this.targets.end)for(const v of this.draft.slice(0,-1))offer(v,'end');
-   if(axis&&this.targets.intersection){
-    const along=t=>pt(p.x+t*axis.x,p.y+t*axis.y);
-    segments.push([along(-tol),along(tol)]);
-   }
-   for(let i=0;i<segments.length;i++){
-    for(let j=0;j<i;j++){const q=CAD.segmentIntersection(segments[i],segments[j]);if(q)offer(q,'intersection')}
-    for(const circle of circles)lineCircle(segments[i],circle,offer);
-    for(const ellipse of ellipses){
-     const local=segments[i].map(point=>CAD.ellipseLocal(ellipse,point));
-     lineCircle(local,{p:pt(0,0),radius:1},q=>offer(CAD.ellipseWorld(ellipse,q),'intersection'));
-    }
-   }
-   for(let i=0;i<circles.length;i++)for(let j=0;j<i;j++)circleCircle(circles[i],circles[j],offer);
-   for(let i=0;i<ellipses.length;i++){
-    for(let j=0;j<i;j++)ellipseCross(ellipses[i],ellipses[j],p,tol,offer);
-    for(const circle of circles)ellipseCross(ellipses[i],{p:circle.p,width:circle.radius*2,height:circle.radius*2},p,tol,offer);
-   }
+   snapCandidates(p,tol,edit?.s,axis,offer);
    // Exact snaps and entered lengths take priority, followed by alignment, then grid.
    if(edit||drawingPath()){
     const owner=edit||this,band=this.tool==='band'&&this.part;
@@ -4927,6 +5022,15 @@ const A={
    s.pts[1].x+=dx;s.pts[1].y+=dy;
   }else CAD.move(s,dx,dy);
  }
+ function movePath(d,now){
+  // Always measure from pointer-down. A previous snap must not pull the next one along.
+  const k=A.view.k,offset=pt((now.x-d.start.x)/k,(now.y-d.start.y)/k);
+  const shift=A.snapPathMove(d,offset);
+  d.changed=Math.abs(shift.x)>1e-6||Math.abs(shift.y)>1e-6;
+  d.s.pts=d.changed?CAD.move({...d.original},shift.x,shift.y).pts:d.original.pts;
+  d.art.innerHTML=CAD.render(d.s,A.doc.paper.scale);
+  A.paintMemoLinks();
+ }
  A.paste=function(list,offset){
   if(!list.length)return;
   const src=clone(list),ids=new Map(src.map(s=>[s.id,uid()]));
@@ -5230,6 +5334,10 @@ const A={
    const key=!e.shiftKey&&A.sel.size===1&&e.target.closest('[data-note]')?.dataset.note;
    const note=key&&A.attachedNote(hit,key);
    startDrag('move',e,{before:A.snapshot(),items:A.related(),note,source:hit});
+   if(!note&&A.drag.items.length===1&&CAD.isPath(hit)){
+    const index=A.doc.shapes.indexOf(hit);
+    Object.assign(A.drag,{s:hit,original:A.drag.before.shapes[index],art:$('art').children[index]});
+   }
   }else{
    if(!e.shiftKey)A.sel.clear();
    startDrag('box',e,{a:p,b:p});
@@ -5247,6 +5355,7 @@ const A={
   if(d.kind==='pan'){A.fitMode=null;A.view.x+=dx;A.view.y+=dy;A.paintView()}
   else if(d.kind==='paper'){A.doc.paper.x+=dx/k;A.doc.paper.y+=dy/k;A.paintView()}
   else if(d.kind==='box'){d.b=A.world(now)}
+  else if(d.kind==='move'&&d.s)movePath(d,now);
   else if(d.kind==='move'){
    if(d.note){
     d.items=[A.detachNote(d.source,d.note)];d.note=null;
@@ -5262,7 +5371,7 @@ const A={
  };
  function drop(abort=false){
   const d=A.drag;if(!d)return;A.drag=null;
-  if(d.kind==='endpoint'){A.marker=null;A.cursor=A.raw;A.cache=null}
+  if(d.kind==='endpoint'||(d.kind==='move'&&d.s)){A.marker=null;A.cursor=A.raw;A.cache=null;A.guideRefs=null}
   if(abort){
    if(d.before)A.doc=d.before;
    if(d.kind==='move'&&d.source&&!A.sel.has(d.source.id))A.sel=new Set([d.source.id]);
@@ -5280,7 +5389,7 @@ const A={
     if(d.a.x<=d.b.x?inside:CAD.intersects(s,b,scale))A.sel.add(s.id);
    }
    A.refresh();
-  }else if(d.moved&&d.before&&(!['rotate','sizeSymbol','endpoint'].includes(d.kind)||d.changed))A.changed(d.before);
+  }else if(d.moved&&d.before&&(!d.s||d.changed))A.changed(d.before);
   else A.overlay();
  }
  svg.onpointerup=e=>{

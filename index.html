@@ -2248,6 +2248,7 @@ const A={
   '<p>アイコンや直線、二重線を選び、右の入力欄か「音声コメント」で文字を入力します。Enter で改行し、「決定」か Ctrl＋Enter で確定します。図面をクリックして文字を置きます。折れ線では一番長い区間の向きに合わせます。</p>'+
   '<p>文字だけをドラッグして移動できます。文字を選び、回転矢印で角度、斜めの両矢印でサイズを調整します。右側で数値を指定することもできます。以前の注記や口径もドラッグで切り離せます。</p>'+
   '<p>マイクで新しく入力する文字の標準サイズは、アイコンや線の注記で2.4mm、何も選ばずに入れる音声コメントで3mmです。個別に変更したサイズはそのまま使えます。</p>'+
+  '<p>音声入力では「段」「幅員」「隣地」を優先します。「6弾」「道路 福音4メートル」「リンチ境界」は、図面では「6段」「道路 幅員4000」「隣地境界」になります。上の入力欄で原文を確認し、変換が不要なときは「図面用に自動整形」を外してください。</p>'+
   '<p>汚水桝・消火栓・不明・丸（丸い？）・止水栓・バルブ・マンホールでは、数字だけで直径を入力できます。「600」は「600Φ」、「直径170、深さ680」は「170Φ 深680」になります。原文を使うときは「図面用に自動整形」を外します。</p>'+
   '<p>「楕円」は中心を選び、斜めに離れた位置で外枠の角を指定します。中心を決めてから <kbd>4000,2000</kbd> と入力し、Enter で幅4,000 mm、高さ2,000 mm にできます。描いた後も輪郭を選ぶと回転やサイズ変更ができます。</p>'+
   '<p>左の「敷地境界」「建物」「隣地」は頂点を順にクリックし、ダブルクリックで閉じます。「道路」は線を引いて右クリックで終了します。道路やCB塀の注記には幅員や高さを、メーターの口径には直径を mm で入力できます。</p>'+
@@ -2534,6 +2535,33 @@ const A={
   const trimmed=value.trim();
   return trimmed&&value.includes('\n')?value:trimmed;
  };
+ // Match likely dictation errors only where a survey label or a course count fits.
+ // Keep the original numbers and units for the existing measurement formatter.
+ const widthWord=/福音|福員|復員|副院|副員|複員|服員|副音|幅印|幅イン|幅いん|ふくいん|フクイン/u;
+ const lotWord=/リンチ|りんち|臨地|林地|隣知|隣値|隣置|隣ち|隣り地/u;
+ const courseWord=/[ \t　]*(?:弾|団|壇|だん|ダン)/u;
+ const speechWords=new RegExp([widthWord,lotWord,courseWord].map(r=>r.source).join('|'),'gu');
+ const count=/[0-9０-９〇零一二三四五六七八九十百]+$/u;
+ CAD.preferSurveyTerms=function(raw,spokenAt=()=>true,changes){
+  return raw.replace(speechWords,(word,index)=>{
+   if(!spokenAt(index,word.length))return word;
+   const use=term=>{changes?.add(word.trim()+' → '+term);return term};
+   const left=raw.slice(0,index),right=raw.slice(index+word.length);
+   const start=/(?:^|[\s、。，,：:（(「・])$/u.test(left);
+   const end=/^(?:$|[\s、。，,：:）)」・])/u.test(right);
+   if(widthWord.test(word)){
+    if(!start&&!/(?:道路|車道|歩道|市道|県道|国道|私道|水路|現況|有効|最小|最大|平均|実測|前面|の)$/u.test(left))return word;
+    return end||/^(?:は|が|約|不明|確認|[0-9０-９〇零一二三四五六七八九十百千万])/u.test(right)?use('幅員'):word;
+   }
+   if(lotWord.test(word)){
+    if(!start&&!/(?:[東西南北]側?|左右|右側|左側|奥側|裏側|側の|の|と|は)$/u.test(left))return word;
+    return end||/^(?:境界|側|内|外|から|より|に|と|の|は|が|へ|沿い|所有|建物|塀|フェンス|ブロック|[CＣ][BＢ])/u.test(right)?use('隣地'):word;
+   }
+   const n=count.exec(left);
+   if(!n||/第[ \t　]*$/u.test(left.slice(0,n.index)))return word;
+   return end||/^(?:積|目|分|高|以上|以下|＋|\+|フェンス|ブロック|塀|です|あり|アリ|まで)/u.test(right)?use('段'):word;
+  });
+ };
  CAD.formatSurveyNote=function(input,kind='',partName=''){
   if(typeof input!=='string')return '';
   // Measurement expressions may contain spaces, but must not cross user-entered rows.
@@ -2639,7 +2667,7 @@ const A={
     const result=error?finalText:(draft||finalText);
     input.value=combine(result);
     if(result)onRecognized();
-    update();idle();
+    update(true);idle();
     if(error)report(errors[error]||'音声入力を開始できません。下の方法をお試しください。',true);
     else if(clipped)report('300文字まで取り込みました。末尾を確認してください。',true);
     else if(!draft)report(errors['no-speech'],true);
@@ -2658,7 +2686,7 @@ const A={
       if(result.isFinal)confirmed+=text;else interim+=text;
      }
      finalText=confirmed.trim();draft=(confirmed+interim).trim();
-     input.value=combine(draft);input.scrollTop=input.scrollHeight;update();
+     input.value=combine(draft);input.scrollTop=input.scrollHeight;update(true);
     };
     recognition.onerror=e=>finish(e.error||'unknown');
     recognition.onnomatch=()=>finish('no-speech');
@@ -2674,6 +2702,27 @@ const A={
    }
   };
  }
+ // Keep dictation marks only for the life of this dialog. An edit can shift an
+ // earlier spoken phrase, but must never mark existing or typed notes as speech.
+ function speechMarks(input){
+  let previous=input.value,selection=null;
+  const marks=Array(previous.length).fill(false);
+  input.addEventListener('beforeinput',()=>{
+   selection={start:input.selectionStart,end:input.selectionEnd};
+  });
+  return (raw,dictated)=>{
+   if(raw!==previous||selection){
+    // When a selection is retyped, even identical characters now belong to the user.
+    let start=0,oldEnd=previous.length,end=raw.length;
+    const limit=selection?.start??oldEnd;
+    while(start<limit&&start<end&&previous[start]===raw[start])start++;
+    while(oldEnd>(selection?.end??start)&&end>start&&previous[oldEnd-1]===raw[end-1]){oldEnd--;end--}
+    marks.splice(start,oldEnd-start,...Array(end-start).fill(dictated));
+    previous=raw;selection=null;
+   }
+   return (start,length)=>marks.slice(start,start+length).every(Boolean);
+  };
+ }
  // Only a new, dictated annotation uses the smaller default. Respect custom sizes and edits.
  CAD.newTextSize=(size,standard,spoken)=>spoken&&size===standard?size/2:size;
  A.askText=function(title,val,cb,allowBlank=false,note='',kind='',spoken=false,partName=''){
@@ -2683,12 +2732,12 @@ const A={
    '<label class="stack">入力・聞き取り内容<textarea name="value" autofocus maxlength="300" rows="3" '+(allowBlank?'':'required')+'>\n'+esc(val)+'</textarea>'+
    '<span>Enter で改行　Ctrl＋Enter で決定</span></label>'+
    '<div class="note-review"><label class="check"><input type="checkbox" id="noteAuto" checked>図面用に自動整形</label>'+
-   '<div><span>図面の表示</span><output id="notePreview" aria-live="polite"></output></div><small>例　'+example+'</small></div>'+
+   '<div><span>図面の表示</span><output id="notePreview" aria-live="polite"></output></div><small id="noteExample">例　'+example+'</small></div>'+
    '<div class="speech-box"><button type="button" id="speechToggle" aria-pressed="false">'+icon('mic')+'音声入力を開始</button>'+
    '<p id="speechStatus" role="status">話した内容を入力欄の末尾に追加します。</p></div>'+
    '<div class="speech-note"><p>'+warning+'</p><p>'+fallback+'</p></div>';
-  const display=()=>{
-   const value=CAD.noteInput(input.value);
+  const display=raw=>{
+   const value=CAD.noteInput(raw);
    if(!auto.checked)return value;
    if(kind==='diameter'&&!spoken)return CAD.formatSurveyNote(value,kind,partName);
    // Only the first line has a name prefix. Preserve newlines between it and any measurements.
@@ -2701,13 +2750,19 @@ const A={
    }
    return CAD.formatSurveyNote(value,kind);
   };
-  this.modal(title,body,'決定',()=>cb(display(),auto.checked,spoken));
+  this.modal(title,body,'決定',()=>cb(display(corrected()),auto.checked,spoken));
   const input=$('form').elements.value,auto=$('noteAuto'),preview=$('notePreview');
+  const marks=speechMarks(input),hint=$('noteExample');
+  const corrected=(dictated=false,changes)=>{
+   const raw=input.value,spokenAt=marks(raw,dictated);
+   return auto.checked?CAD.preferSurveyTerms(raw,spokenAt,changes):raw;
+  };
   if(partName)input.setSelectionRange(input.value.length,input.value.length);
   const brush=A.selected()[0]||A.part||A.pen;
   if(brush)preview.style.color=CAD.inkColor(brush);
-  const update=()=>{
-   const value=display();
+  const update=(dictated=false)=>{
+   const changes=new Set(),value=display(corrected(dictated,changes));
+   hint.textContent=changes.size?'優先変換　'+[...changes].join('、'):'例　'+example;
    input.setCustomValidity(!allowBlank&&!value?'文字を入力してください。':'');
    preview.textContent=value||'（空欄）';
   };
@@ -2719,9 +2774,9 @@ const A={
   input.addEventListener('input',event=>{
    if(!input.value.trim())spoken=false;
    else if(event.inputType==='insertFromDictation')spoken=true;
-   update();
+   update(event.inputType==='insertFromDictation');
   });
-  auto.onchange=update;
+  auto.onchange=()=>update();
   update();setupSpeech(update,()=>{spoken=true});
  };
 

@@ -1364,6 +1364,7 @@ const distance = (a,b)=>Math.hypot(a.x-b.x,a.y-b.y);
 const angleOf = (a,b)=>Math.atan2(b.y-a.y,b.x-a.x)*180/Math.PI;
 const degrees = value=>((value%360)+360)%360;
 const rotationAngle = s=>s.pts?.length>=2?angleOf(s.pts[0],s.pts[1]):s.angle||0;
+const isDrawingText = s=>['text','leader','dim'].includes(s?.type);
 const polar = (a,len,deg)=>pt(a.x+len*Math.cos(deg*Math.PI/180),a.y+len*Math.sin(deg*Math.PI/180));
 const center = b=>pt(b.x+b.w/2,b.y+b.h/2);
 const boxOf = (a,b)=>({x:Math.min(a.x,b.x),y:Math.min(a.y,b.y),w:Math.abs(b.x-a.x),h:Math.abs(b.y-a.y)});
@@ -1404,6 +1405,7 @@ const icons={
  rotate:'M20 7V2m0 5h-5M20 7a9 9 0 1 0 1 7',
  trash:'M4 6h16M9 6V3h6v3M6 6l1 15h10l1-15M10 10v7m4-7v7',
  copy:'M8 8h12v13H8zM4 16V3h12',
+ pencil:'M3 21l1.2-5.8L16 3.4a2.1 2.1 0 0 1 3 0L20.6 5a2.1 2.1 0 0 1 0 3L8.8 19.8zM14 5.4l4.6 4.6M4.2 15.2l4.6 4.6',
  layers:'M2 7l10-5 10 5-10 5zM2 12l10 5 10-5M2 17l10 5 10-5',
  grid:'M4 4h16v16H4zM4 12h16M12 4v16'
 };
@@ -2190,6 +2192,7 @@ const A={
   '<p>アイコンを置くと名前も一緒に入ります。名前は普通の文字なので、単独で移動・編集・削除できます。「音声コメント」では部品名のあとに寸法などを追記できます。</p>'+
   '<p>トラバーには、図面ごとに「1」「2」「3」…と測点番号が付きます。コピーして置くときも、続きの番号が付きます。</p>'+
   '<h3>図形を選んで編集</h3><p>「選択」に戻り、部品や線、図形の輪郭、寸法、文字を1つ押します。</p>'+
+  '<p>文字・部品名・メモ・寸法・引出し文字を選び、オレンジの鉛筆を押すと、ダブルクリックやダブルタップと同じ「文字を編集」が開きます。</p>'+
   '<p>青いコピーを押して置きたい場所を順に押します。線や側溝は始点を指定します。長押し、右クリック、Esc で終了します。</p>'+
   '<p>緑の折れ線を押して、図面の文字を選ぶと引出し線が付きます。余白を押すと新しいメモを入力できます。どちらを動かしても線が追従します。文字を選ぶと「引出し線を外す」で線だけを消せます。</p>'+
   '<p>赤いゴミ箱で削除します。独立したメモや部品名は残ります。誤って押したときは「元に戻す」で復元できます。</p>'+
@@ -3476,9 +3479,9 @@ const A={
   const started=!!this.draft.length;
   switch(this.tool){
    case 'select':{
-    const type=this.sel.size===1&&this.selected()[0]?.type;
+    const selected=this.sel.size===1&&this.selected()[0],type=selected?.type;
     const buttons='青でコピー　緑の折れ線でメモ　赤で削除　';
-    if(['text','leader','dim'].includes(type))return buttons+'右下で文字サイズ　上で回転';
+    if(isDrawingText(selected))return '鉛筆で文字を編集　'+buttons+'右下で文字サイズ　上で回転';
     if(type==='line'||type==='band')return buttons+'両端で伸縮　矢印で回転';
     if(type==='circle')return buttons+'右下で半径を調整';
     if(type==='ellipse'||(type==='polygon'&&this.selected()[0].rectangle))return buttons+'右下で幅と高さ　Shift で縦横比を固定';
@@ -3649,12 +3652,17 @@ const A={
    if(!handles[kind]&&grip)handles[kind]=preferred;
    blocked.push(handles[kind]);
   }
+  if(isDrawingText(s)){
+   // Use the gap between link and size. The frame protects the text itself.
+   const below=rotate(pt(c.x,c.y+dy)),above=rotate(pt(c.x,c.y-dy));
+   handles.edit=actionSpot(anchor,[below,above],blocked.slice(1),outside,true);
+  }
   return handles;
  };
  A.symbolHandleAt=function(p,handles=this.symbolHandles(),pointerType=this.pointerType){
   if(!handles||!p)return null;
   // On hybrid devices keep finger targets large, but let a mouse pick nearby strokes.
-  for(const kind of ['rotate','size','link','copy','delete']){
+  for(const kind of ['rotate','size','link','copy','delete','edit']){
    const mouseRadius=kind==='rotate'||kind==='size'?14:17;
    const radius=!this.touchMode?11:pointerType==='mouse'?mouseRadius:20;
    if(handles[kind]&&distance(p,handles[kind])*this.view.k<=radius)return kind;
@@ -3774,7 +3782,7 @@ const A={
    if(adjusting){
     const active=handles[d.kind==='rotate'?'rotate':'size'];
     const label=d.kind==='rotate'?round(degrees(rotationAngle(s)),1)+'°':
-     ['text','dim','leader'].includes(s.type)?round(s.size??2.5,2)+' mm':
+     isDrawingText(s)?round(s.size??2.5,2)+' mm':
      s.type==='circle'?'半径 '+round(s.radius,2)+' mm':round(s.width??b.w,2)+' × '+round(s.height??b.h,2)+' mm';
     out+='<g transform="translate('+active.x+' '+active.y+') scale('+1/k+')"><rect x="13" y="-29" rx="4" width="'+(label.length*7+18)+'" height="21" fill="#173b39"/><text x="19" y="-14" font-size="12" fill="white">'+label+'</text></g>';
    }
@@ -3790,6 +3798,7 @@ const A={
    const glyph=path=>'<path d="'+path+'" transform="translate(-8 -8) scale(.67)" fill="none" stroke="white" stroke-width="2.2" stroke-linejoin="round" stroke-linecap="round"/>';
    out+=button('delete','削除','#ffe3df','#cd3935',glyph(icons.trash));
    out+=button('copy','コピー','#dceefd','#236caa',glyph(icons.copy));
+   if(actions.edit)out+=button('edit','文字を編集','#ffebca','#b65b09',glyph(icons.pencil));
    out+=button('link','メモとつなぐ','#d3f5e9','#007967',
     '<path d="M -5 4 L 1 -3 H 6" fill="none" stroke="white" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/><circle cx="-5" cy="4" r="2" fill="white"/>');
   }
@@ -3839,7 +3848,7 @@ const A={
   else if(d?.kind==='sizeSymbol')svg.style.cursor='nwse-resize';
   else if(this.tool==='pan'||this.space||this.ctrlHeld||over==='rotate'||this.lineTurnAt(this.raw,turn)||this.endpointAt(this.raw,ends))svg.style.cursor='grab';
   else if(over==='size')svg.style.cursor='nwse-resize';
-  else if(over==='link'||over==='copy'||over==='delete')svg.style.cursor='pointer';
+  else if(over)svg.style.cursor='pointer';
   else svg.style.cursor=this.tool==='paper'?'move':this.tool==='select'?'default':'crosshair';
   $('activeTool').textContent=this.tool==='copyPath'?(CAD.isPath(this.pen)?'線のコピー':'図形のコピー'):this.part?.name||surveyStyles[this.pen?.surveyType]?.title||toolsList[this.tool]?.[0]||({pan:'画面移動',paper:'用紙移動',base:'基準点',connect:'引出し線'})[this.tool];
   $('hint').textContent=this.hint();
@@ -4102,6 +4111,7 @@ const A={
    case 'copyPath':return (CAD.isPath(this.pen)?'貼り付ける始点':'貼り付ける位置')+'をタップ　長押しで終了';
    case 'connect':return 'メモをタップ、余白で新規入力　長押しで中止';
    case 'select':
+    if(this.sel.size===1&&isDrawingText(this.selected()[0]))return '鉛筆で編集　青でコピー　緑でメモ　赤で削除　斜め矢印でサイズ';
     if(this.sel.size===1)return '青でコピー　緑でメモ　赤で削除　'+(CAD.isPath(this.selected()[0])?'両端で伸縮':'斜め矢印でサイズ');
     return 'タップで選択　2本指で拡大・縮小と移動';
    case 'symbol':return this.queuedText?'アイコン、文字の順にタップ　長押しで中止':'タップで連続配置　長押しで終了';
@@ -4273,7 +4283,7 @@ const A={
    if(!cancelled&&drag?.kind==='move'&&!drag.moved&&A.sel.size===1){
     const s=drag.source,now=performance.now(),p=A.screen(e);
     if(s.id===lastTap?.id&&now-lastTap.time<390&&distance(p,lastTap.p)<18&&
-       (['text','symbol','leader','dim'].includes(s.type)||s.comment)){
+       (isDrawingText(s)||s.type==='symbol'||s.comment)){
      handle(e);drop();lastTap=null;editLabel(s,drag.note?.key);
     }else lastTap={id:s.id,time:now,p};
    }else lastTap=null;
@@ -5117,7 +5127,7 @@ const A={
  function resize(d,now,shift){
   const {s,original:o,pivot}=d;
   const ratio=distance(pivot,A.world(now))/d.startRadius;
-  if(['text','dim','leader'].includes(o.type)){
+  if(isDrawingText(o)){
    // Preserve the measured points and the place indicated by the leader.
    s.size=clamp(round((o.size??2.5)*ratio,2),.1,o.type==='text'?200:100);
    d.changed=s.size!==o.size;
@@ -5207,7 +5217,7 @@ const A={
   const handle=A.lineTurnAt(p,turn)?'rotate':A.symbolHandleAt(p,ends?A.lineActionHandles(ends,turn):A.symbolHandles());
   if(handle){
    const s=A.selected()[0];
-   if(['link','copy','delete'].includes(handle))startDrag(handle,e,{s,pointerId:e.pointerId});
+   if(['link','copy','delete','edit'].includes(handle))startDrag(handle,e,{s,pointerId:e.pointerId});
    else if(handle==='rotate')startRotation(e,s,ends,turn);
    else startResize(e,s,p);
    A.overlay();return;
@@ -5259,6 +5269,7 @@ const A={
    A.refresh();return;
   }
   if(d.kind==='delete'&&!d.moved){A.remove();return}
+  if(d.kind==='edit'&&!d.moved){editLabel(d.s);return}
   if(d.kind==='link'&&!d.moved){A.startMemoLink(d.s);return}
   if(d.kind==='copy'&&!d.moved){A.startCopy(d.s);return}
   if(d.moved&&d.kind==='box'){
@@ -5274,11 +5285,11 @@ const A={
  }
  svg.onpointerup=e=>{
   const d=A.drag;
-  if(d?.kind==='delete'){
+  if(d?.kind==='delete'||d?.kind==='edit'){
    if(d.pointerId!==e.pointerId)return;
    const actions=CAD.isPath(d.s)?A.lineActionHandles():A.symbolHandles();
    const over=A.symbolHandleAt(A.world(A.screen(e)),actions);
-   drop(d.moved||over!=='delete'||A.sel.size!==1||!A.sel.has(d.s.id));return;
+   drop(d.moved||over!==d.kind||A.sel.size!==1||!A.sel.has(d.s.id));return;
   }
   if(A.drag?.kind==='pan')updatePointer(e);
   drop();
@@ -5293,7 +5304,7 @@ const A={
   // Pointer capture can retarget a double click from the text to the outer SVG.
   const target=document.elementFromPoint(e.clientX,e.clientY);
   const s=A.hit(A.world(A.screen(e)),{target})||A.selected()[0];
-  if(s&&(['text','leader','dim','symbol'].includes(s.type)||s.comment))editLabel(s,target?.closest('[data-note]')?.dataset.note);
+  if(s&&(isDrawingText(s)||s.type==='symbol'||s.comment))editLabel(s,target?.closest('[data-note]')?.dataset.note);
  };
  svg.addEventListener('wheel',e=>{
   e.preventDefault();if(A.drag)return;

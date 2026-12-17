@@ -301,6 +301,11 @@ button>svg,button>span,button>i,button>b,button>svg *{pointer-events:none}
 #narrowActions{display:none}
 #touchActions{display:flex}
 #touchActions button,#narrowActions button{min-height:40px;min-width:42px;padding:6px 11px;font-size:13px}
+#touchActions,#narrowActions{flex:none}
+#touchMulti{color:var(--green);border-color:#9fcac1}
+#touchMulti[aria-pressed=true]{color:white;background:var(--green);border-color:var(--green)}
+#touchCopyGroup,#fields [data-action=copyGroup]{background:#236caa;color:white;border-color:#236caa}
+#touchCopyGroup:active,#fields [data-action=copyGroup]:active{background:#185486}
 #touchFinish:disabled{opacity:.55}
 #toggleInspector[aria-expanded=true]{background:var(--mint);border-color:#82c5b9;color:var(--green)}
 @media screen {
@@ -508,6 +513,8 @@ button>svg,button>span,button>i,button>b,button>svg *{pointer-events:none}
   <footer>
     <strong id="activeTool"></strong><span id="hint"></span><output id="measure"></output><span id="xy">X 0　Y 0 mm</span>
     <div id="touchActions" hidden>
+      <button id="touchMulti" data-i="multi" aria-pressed="false" hidden>複数選択</button>
+      <button id="touchCopyGroup" data-i="copy" hidden>まとめてコピー</button>
       <button id="touchRotate" data-i="rotate" hidden>90°</button>
       <button id="touchBack" data-i="undo" hidden>1点戻す</button>
       <button id="touchCancel" hidden>中止</button>
@@ -1515,6 +1522,7 @@ const icons={
  help:'M22 12a10 10 0 1 1-20 0 10 10 0 1 1 20 0M9 9a3 3 0 1 1 5 2c-1.4 1-2 1-2 3M12 17v.2',
  undo:'M9 5 3 11l6 6M3 11h11q7 0 7 8',redo:'M15 5l6 6-6 6M21 11H10q-7 0-7 8',
  select:'M4 3l16 10-7 1 4 6-3 1.5-4-6-4 5z',
+ multi:'M3 3h7v7H3zM5 6l1.5 1.5L9 5M14 3h7v7h-7zM3 14h7v7H3zM14 14h7v7h-7zM16 17l1.5 1.5L20 16',
  line:'M7 17 17 7M3 17h4v4H3zM17 3h4v4h-4z',band:'M3 16 16 3M8 21 21 8',
  rect:'M3 5h18v14H3z',polygon:'M12 2 2 10l4 11h12l4-11z',
  circle:'M21 12a9 9 0 1 1-18 0 9 9 0 1 1 18 0M12 12h.2',
@@ -2337,6 +2345,8 @@ const A={
   '<h3>下書きとバックアップ</h3><p>「新規」で現場名を入れ、白紙から作成します。下書きはこの端末のブラウザに自動保存されます。上部の現場名はいつでも変更できます。「下書き一覧」で図面を選ぶと続きから編集できます。</p>'+
   '<p>「一括バックアップ」で全現場をJSONに書き出せます。別の端末では「下書き一覧」から「一括読み込み」を選びます。端末間の自動同期はありません。ブラウザのデータ削除や空き容量の不足に備え、こまめに書き出してください。</p>'+
   (A.touchMode?'<h3>タップで作図</h3><p>図面を1本指で約0.5秒長押しすると、PCの右クリックと同じ操作になります。連続配置や線を終了し、始点だけなら取り消します。多角形は3点以上で閉じます。</p>'+
+   '<p>「選択」に戻って画面下の「複数選択」を押します。図形をタップすると追加、再タップで解除できます。余白をドラッグして範囲を追加することもできます。部品名やメモは文字も選んでください。</p>'+
+   '<p>2件以上選んで「まとめてコピー」を押し、貼り付けたい中心をタップします。続けて何組でも置けます。「コピー終了」か長押しで終わります。</p>'+
    '<p>直線・道路・二重線・側溝・CB塀は、1点目に緑の丸が付き、2点目で線が確定します。続けてタップすると延長できます。「終了」でも選択に戻ります。</p>'+
    '<p>敷地境界、建物、隣地、多角形は3点以上をタップして「確定」を押します。杭や桝は部品を選んで置く位置をタップします。</p>'+
    '<p>2本指で拡大・縮小と画面移動ができます。文字はダブルタップで編集できます。右のパネルが隠れているときは「設定・編集」をタップします。</p><h3>共通操作とPCの使い方</h3>':'')+
@@ -2934,17 +2944,32 @@ const A={
   // A separate note such as “100” does not replace point “1”.
   return !numbered||!/^[\d０-９.．]/.test(value.slice(name.length));
  }
+ function numberTraverse(symbol,copied,number){
+  // Group paste can already have a movable text object. Keep its style, offset and memo.
+  if(copied){
+   const old=A.symbolCaption(symbol);
+   const suffix=hasCaption(copied.text,old,symbol.traverseNo)?copied.text.slice(old.length):
+    (copied.text||'').replace(/^[0-9０-９]+(?=\s|$)/,'');
+   copied.text=String(number)+(suffix&&!/^\s/.test(suffix)?'　':'')+suffix;
+  }
+  symbol.traverseNo=number;
+ }
+ A.groupPreviewShapes=function(items){
+  if(!items.some(s=>s.def?.kind==='traverse'))return items;
+  const preview=clone(items),byId=new Map(preview.map(s=>[s.id,s]));
+  let next=this.nextTraverseNo();
+  for(const s of preview){
+   if(s.def?.kind!=='traverse')continue;
+   const name=byId.get(s.nameTextId);
+   numberTraverse(s,name,next++);
+   if(!name)preview.push(this.makeSymbolName(s));
+  }
+  return preview;
+ };
  A.addSymbolName=function(symbol,copied){
   if(symbol.def.kind==='traverse'){
    const number=this.nextTraverseNo();
-   // Group paste already has a movable text object. Keep its style, offset and memo.
-   if(copied){
-    const old=this.symbolCaption(symbol);
-    const suffix=hasCaption(copied.text,old,symbol.traverseNo)?copied.text.slice(old.length):
-     (copied.text||'').replace(/^[0-9０-９]+(?=\s|$)/,'');
-    copied.text=String(number)+(suffix&&!/^\s/.test(suffix)?'　':'')+suffix;
-   }
-   symbol.traverseNo=number;
+   numberTraverse(symbol,copied,number);
    this.doc.lastTraverseNo=number;
    if(copied)return;
   }
@@ -3471,7 +3496,7 @@ const A={
   const selected=this.selected(),single=selected.length===1?selected[0]:null;
   const isDrawing=!selected.length&&!['select','pan','paper','base'].includes(this.tool);
   const source=single||this.part||this.pen||this.style,kind=single?.type||this.tool;
-  const title=selected.length?'プロパティ':isDrawing?'作図設定':'図面設定';
+  const title=selected.length?'プロパティ':this.tool==='select'&&this.multiSelect?'複数選択':isDrawing?'作図設定':'図面設定';
   $('panelName').innerHTML=icon(selected.length?'settings':'page')+title;
   $('settings').hidden=!selected.length&&!isDrawing;
   let html='';
@@ -3480,11 +3505,20 @@ const A={
    const hint=fromNote?'つなぐ図形を選びます。線は押した位置に付け根が付きます。':
     'つなぎたいメモを選びます。先に線や輪郭をなぞると、付け根の位置を指定できます。';
    html=group('引出し線','<p>'+hint+'</p><p>1つのメモに複数の図形をつなげます。余白を押すと新しいメモを作れます。</p>'+btn('cancelLink','中止','close'));
+  }else if(this.tool==='copyGroup'){
+   html=group(this.groupCopy.count+'件をまとめてコピー',
+    '<p>貼り付けたい位置を順に押します。青い点が選んだ範囲の中心です。</p>'+
+    '<p class="muted">図形の間隔と、一緒に選んだメモへの引出し線を保ちます。</p>'+btn('finish','コピー終了','done'));
   }else if(this.tool==='copyPath'){
    const description=CAD.isPath(source)?'<p>貼り付ける線の始点を指定します。折れ方と長さを保って続けて配置できます。</p>'+
     '<p class="muted">全長 '+displayLength(source)+' mm</p>':'<p>貼り付けたい位置を順に押します。元のメモとの接続は引き継ぎません。</p>';
    html=group(esc(source.partName||toolsList[source.rectangle?'rect':source.type][0])+'のコピー',
     description+(source.type==='circle'?'':btn('turnCopy','90°回転','rotate'))+btn('finish','コピー終了','done'));
+  }else if(this.tool==='select'&&this.multiSelect&&selected.length<2){
+   html=group('複数選択　'+selected.length+'件',
+    '<p>図形を順にタップして追加します。もう一度タップすると選択から外れます。</p>'+
+    '<p>2件以上選ぶと「まとめてコピー」が使えます。</p>'+
+    '<p class="muted">部品名やメモも一緒にコピーする場合は、文字も選んでください。</p>');
   }else if(selected.length){
    const name=single?(single.def?.name||single.partName||toolsList[kind]?.[0]):selected.length+' 件を選択';
    let controls=single?attributes(source,kind,true):number('relative','回転 (°)',0);
@@ -3493,6 +3527,8 @@ const A={
     controls=surveyOptions('line',selected)+lineOptions(arrows.size===1?[...arrows][0]:null)+controls;
    }
    if(!single&&selected.every(s=>s.type==='polygon'))controls=surveyOptions('polygon',selected)+controls;
+   if(!single)controls=btn('copyGroup','まとめてコピー','copy')+
+    '<p class="muted">部品名やメモもコピーする場合は、文字も選んでください。</p>'+controls;
    html=group(esc(name),controls);
    if(single&&kind!=='symbol')html+=group('',btn('copyPath','連続コピー','copy')+
     btn('connect','メモとつなぐ','leader')+(CAD.isPath(single)?btn('along','線に沿って文字','text'):''));
@@ -3613,6 +3649,7 @@ const A={
    case 'removeImage':A.edit(()=>A.doc.trace=null);break;
    case 'delete':A.remove();break;
    case 'duplicate':A.duplicate();break;
+   case 'copyGroup':A.startGroupCopy();break;
    case 'copyPath':A.startCopy(s);break;
    case 'turnCopy':A.turnPathCopy();break;
    case 'rotate':A.rotate(90);break;
@@ -3700,6 +3737,7 @@ const A={
  };
  A.hint=function(){
   if(this.drag?.kind==='pan')return '画面を移動中';
+  if(this.tool==='copyGroup')return this.touchMode?'貼り付ける中心をタップ　長押しで終了':'貼り付ける中心をクリック　右クリックか Esc で終了';
   if(this.drag?.kind==='link'&&this.drag.pick)return '付け根を指定してからメモを選択';
   if(this.drag?.kind==='memoPin')return '引出し線の付け根を移動中　離すと確定';
   if(this.tool==='connect'){
@@ -3707,7 +3745,7 @@ const A={
    const action=fromNote?'つなぐ図形や線上の位置を選択':this.memoStart?'付け根を指定済み　メモを選択':'メモを選択　線上で付け根を調整';
    return action+'　余白で新規入力　'+(this.touchMode?'長押し':'Esc')+'で中止';
   }
-  if(this.tool==='select'&&this.sel.size===1&&this.selected()[0]?.leaderSymbolId)
+  if(this.tool==='select'&&!this.multiSelect&&this.sel.size===1&&this.selected()[0]?.leaderSymbolId)
    return '緑の丸をドラッグして付け根を移動　緑の折れ線で接続を追加　鉛筆で編集';
   if(this.drag?.kind==='move'&&this.drag.s&&this.drag.moved){
    if(!this.snap)return '線全体を移動中';
@@ -3764,7 +3802,7 @@ const A={
  };
  // Handle positions are world coordinates; the minimum offsets and hit sizes are screen pixels.
  A.endpoints=function(){
-  if(this.tool!=='select'||this.sel.size!==1)return null;
+  if(this.tool!=='select'||this.multiSelect||this.sel.size!==1)return null;
   const s=this.selected()[0];
   if(!['line','band'].includes(s?.type)||s.pts.length<2)return null;
   const a=s.pts[0],b=s.pts.at(-1),span=distance(a,b);
@@ -3880,7 +3918,7 @@ const A={
  // Reversing the two corners when drawing still puts the size grip at the lower right.
  A.rectAngle=s=>(rotationAngle(s)+270)%180-90;
  A.symbolHandles=function(pins){
-  if(this.tool!=='select'||this.sel.size!==1)return null;
+  if(this.tool!=='select'||this.multiSelect||this.sel.size!==1)return null;
   const s=this.selected()[0];if(!CAD.canLinkMemo(s)||CAD.isPath(s))return null;
   const {k}=this.view,touch=this.touchMode,scale=this.doc.paper.scale;
   let frame=CAD.bounds(s,scale),pivot=center(frame),angle=0;
@@ -3941,7 +3979,7 @@ const A={
  };
  // Show pins while the note is selected, leaving line stretch and move gestures independent.
  A.memoHandles=function(){
-  if(this.tool!=='select'||this.sel.size!==1)return [];
+  if(this.tool!=='select'||this.multiSelect||this.sel.size!==1)return [];
   const note=this.selected()[0];
   if(!note?.leaderSymbolId)return [];
   const refs=CAD.memoRefs(note),scale=this.doc.paper.scale;
@@ -4066,7 +4104,13 @@ const A={
    out+='<g transform="rotate('+angle+' '+pivot.x+' '+pivot.y+')">'+box(frame,'#078271',4,'#0d917509')+'</g>';
   }else if(this.sel.size){
    const selected=this.selected();
-   if(selected.length)out+=box(this.bounds(selected),'#078271',4,'#0d917509');
+   if(this.multiSelect){
+    for(const s of selected){
+     if(CAD.isPath(s)){
+      out+='<polyline points="'+s.pts.map(p=>p.x+','+p.y).join(' ')+'" fill="none" stroke="#078271" stroke-opacity=".32" stroke-width="'+(7/k+(s.type==='band'?s.width:0))+'" stroke-linecap="round" stroke-linejoin="round"/>';
+     }else out+=box(CAD.bounds(s,scale),'#078271',4,'#0d91751c');
+    }
+   }else if(selected.length)out+=box(this.bounds(selected),'#078271',4,'#0d917509');
   }
   const adjusting=['rotate','endpoint','sizeSymbol'].includes(d?.kind);
   const z=(this.touchMode?1.4:1)/k;
@@ -4135,10 +4179,21 @@ const A={
     if(pick)out+=pinGrip(pick.p,source.id,0,d?.kind==='memoStart',pick.label);
    }
   }
-  if(d?.kind==='box'){
+  if(d?.kind==='box'&&d.moved){
    const forward=d.a.x<=d.b.x;out+=box(boxOf(d.a,d.b),forward?'#2474bf':'#138472',0,forward?'#2474bf14':'#13847214');
   }
   if(c&&(!d||d.kind==='endpoint')&&!$('dialog').open){
+   if(this.tool==='copyGroup'&&!d){
+    const group=this.groupCopy,{origin,shapes,bounds}=group;
+    // Move one SVG group while dragging, keeping all geometry and leaders in source coordinates.
+    if(!group.svg||group.nextNumber!==this.nextTraverseNo()){
+     const items=this.groupPreviewShapes(shapes);
+     group.svg=items.map(s=>CAD.render(s,scale)).join('')+CAD.renderMemoLinks(items,scale);
+     group.nextNumber=this.nextTraverseNo();
+    }
+    out+='<g transform="translate('+(c.x-origin.x)+' '+(c.y-origin.y)+')"><g opacity=".64">'+group.svg+'</g>'+
+     box(bounds,'#236caa',4)+'</g><circle cx="'+c.x+'" cy="'+c.y+'" r="'+4/k+'" fill="#236caa" stroke="white" stroke-width="'+1/k+'"/>';
+   }
    // While the pointer is still on the placed point, leave its number unobscured.
    const onLastPoint=this.lastSymbol?.traverseNo&&distance(c,this.lastSymbol.p)<.001;
    const preview=!d&&!onLastPoint&&this.preview(c);
@@ -4169,7 +4224,9 @@ const A={
   else if(over)svg.style.cursor='pointer';
   else if(this.memoHandleAt(this.raw,pins))svg.style.cursor='grab';
   else svg.style.cursor=this.tool==='paper'?'move':this.tool==='select'?'default':'crosshair';
-  $('activeTool').textContent=this.tool==='copyPath'?(CAD.isPath(this.pen)?'線のコピー':'図形のコピー'):this.part?.name||surveyStyles[this.pen?.surveyType]?.title||toolsList[this.tool]?.[0]||({pan:'画面移動',paper:'用紙移動',base:'基準点',connect:'引出し線'})[this.tool];
+  const showCount=this.tool==='select'&&(this.multiSelect||this.sel.size>1);
+  $('activeTool').textContent=showCount?this.sel.size+'件選択中':this.tool==='copyGroup'?this.groupCopy.count+'件のコピー':
+   this.tool==='copyPath'?(CAD.isPath(this.pen)?'線のコピー':'図形のコピー'):this.part?.name||surveyStyles[this.pen?.surveyType]?.title||toolsList[this.tool]?.[0]||({pan:'画面移動',paper:'用紙移動',base:'基準点',connect:'引出し線'})[this.tool];
   $('hint').textContent=this.hint();
   const guide=$('drawHint');
   if(this.touchMode&&guide&&guide.textContent!==$('hint').textContent)guide.textContent=$('hint').textContent;
@@ -4458,6 +4515,8 @@ const A={
   switch(this.tool){
    case 'copyPath':return (CAD.isPath(this.pen)?'貼り付ける始点':'貼り付ける位置')+'をタップ　長押しで終了';
    case 'select':
+    if(this.multiSelect)return 'タップで追加・解除　余白をドラッグして範囲を追加';
+    if(this.sel.size>1)return 'ドラッグでまとめて移動　複数選択で追加・解除';
     if(this.sel.size===1&&isDrawingText(this.selected()[0]))return '鉛筆で編集　青でコピー　緑でメモ　赤で削除　斜め矢印でサイズ';
     if(this.sel.size===1)return '青でコピー　緑でメモ　赤で削除　'+(CAD.isPath(this.selected()[0])?'両端で伸縮':'斜め矢印でサイズ');
     return 'タップで選択　2本指で拡大・縮小と移動';
@@ -4488,15 +4547,18 @@ const A={
   const t=this.tool,pts=this.draft,n=pts.length,k=this.view.k;
   const path=(t==='band'&&!this.lastLine&&n>=2)||t==='polygon';
   const rotate=t==='symbol'||(t==='copyPath'&&this.pen.type!=='circle')||(t==='text'&&this.pendingText)||
-   (t==='select'&&this.sel.size===1&&this.selected()[0]?.type!=='circle');
-  $('touchActions').hidden=t==='select'&&!rotate;
+   (t==='select'&&!this.multiSelect&&this.sel.size===1&&this.selected()[0]?.type!=='circle');
+  $('touchActions').hidden=false;
+  $('touchMulti').hidden=t!=='select';
+  $('touchMulti').setAttribute('aria-pressed',String(!!this.multiSelect));
+  $('touchCopyGroup').hidden=t!=='select'||this.sel.size<2;
   $('touchRotate').hidden=!rotate;
   $('touchBack').hidden=!((path||t==='dim')&&n>1);
   $('touchCancel').hidden=!(t==='connect'||(n&&!this.lastLine)||this.queuedText||this.pendingText);
   const finish=$('touchFinish');
   finish.disabled=t==='polygon'&&n<3;
   finish.hidden=t==='select'||t==='connect'||!!this.pendingText||(!path&&n>0&&!this.lastLine);
-  const label=path?'確定':this.copyingSymbol||t==='copyPath'?'コピー終了':t==='symbol'?'配置終了':'終了';
+  const label=path?'確定':this.copyingSymbol||t==='copyPath'||t==='copyGroup'?'コピー終了':t==='symbol'?'配置終了':'終了';
   if(finish.lastElementChild.textContent!==label)finish.lastElementChild.textContent=label;
   if(!n)return '';
   let out='';
@@ -4510,6 +4572,13 @@ const A={
 
  A.setupTouch=function({finish,pointClick,updatePointer,drop,editLabel}){
   this.finishDrawing=finish;
+  $('touchMulti').onclick=()=>{
+   if(this.tool!=='select'||this.drag)return;
+   this.multiSelect=!this.multiSelect;
+   lastTap=null;
+   this.closeInspector();this.refresh();
+  };
+  $('touchCopyGroup').onclick=()=>this.startGroupCopy();
   $('touchCancel').onclick=()=>this.choose('select');
   $('touchBack').onclick=()=>{this.draft.pop();this.cursor=null;this.marker=null;this.refresh()};
   $('touchFinish').onclick=()=>finish();
@@ -4544,7 +4613,7 @@ const A={
    finish();
    if(A.tool==='select'&&tool!=='select'){
     A.toast(closed?'多角形を確定しました。':cancelled?'作図を中止しました。':
-     tool==='symbol'||tool==='copyPath'?'連続配置を終了しました。':'選択に戻りました。',1200);
+     ['symbol','copyPath','copyGroup'].includes(tool)?'連続配置を終了しました。':'選択に戻りました。',1200);
    }
   }
   // A second contact anywhere on screen invalidates a one-finger hold.
@@ -5156,7 +5225,8 @@ const A={
 (()=>{
  const svg=$('drawing');
  A.reset=function(){
-  if(this.tool==='connect'||this.tool==='copyPath'||this.copyingSymbol)$('toast').hidden=true;
+  if(this.tool==='connect'||this.tool==='copyPath'||this.tool==='copyGroup'||this.copyingSymbol)$('toast').hidden=true;
+  this.multiSelect=false;this.groupCopy=null;
   this.copyingSymbol=false;this.memoStart=null;
   this.pendingText='';this.pen=null;
   this.queuedText=null;this.lastSymbol=null;this.lastLine=null;this.textTarget=null;
@@ -5293,14 +5363,32 @@ const A={
   d.art.innerHTML=CAD.render(d.s,A.doc.paper.scale);
   A.paintMemoLinks();
  }
- A.paste=function(list,offset){
+ A.startGroupCopy=function(){
+  if(this.tool!=='select'||this.sel.size<2||this.drag)return;
+  const shapes=clone(this.related()),count=this.sel.size;
+  const bounds=this.bounds(shapes);
+  this.reset();this.sel.clear();this.closeInspector();
+  this.tool='copyGroup';
+  this.groupCopy={shapes,count,bounds,origin:center(bounds)};
+  this.raw=this.cursor=null;
+  this.refresh();svg.focus({preventScroll:true});
+  this.toast(this.hint(),2200);
+ };
+ A.paste=function(list,offset,repeat=false){
   if(!list.length)return;
   const src=clone(list),ids=new Map(src.map(s=>[s.id,uid()]));
   const textById=new Map(src.filter(s=>s.type==='text').map(s=>[s.id,s]));
-  this.reset();this.sel.clear();
+  const imports=new Map();
+  if(!repeat)this.reset();
+  this.sel.clear();
   this.edit(()=>{
    for(const item of src){
     const copiedName=textById.get(item.nameTextId);
+    // Calibrating a copied set of extracted lines must not rescale the originals.
+    if(item.importGroup){
+     if(!imports.has(item.importGroup))imports.set(item.importGroup,uid());
+     item.importGroup=imports.get(item.importGroup);
+    }
     item.id=ids.get(item.id);if(item.parent)item.parent=ids.get(item.parent);
     if(ids.has(item.nameTextId))item.nameTextId=ids.get(item.nameTextId);
     else delete item.nameTextId;
@@ -5308,7 +5396,7 @@ const A={
      .filter(ref=>ids.has(ref.id)).map(ref=>({...ref,id:ids.get(ref.id)})));
     CAD.move(item,offset.x,offset.y);this.doc.shapes.push(item);
     if(item.type==='symbol'&&item.def.kind==='traverse')this.addSymbolName(item,copiedName);
-    if(!item.parent)this.sel.add(item.id);
+    if(!repeat&&!item.parent)this.sel.add(item.id);
    }
   });
  };
@@ -5392,6 +5480,10 @@ const A={
   A.number='';A.alignment=null;A.guideRefs=null;
   if(['line','band','polygon'].includes(tool))A.marker=null;
   if(tool==='connect'){connectMemo(p,e);return}
+  if(tool==='copyGroup'){
+   const {shapes,origin}=A.groupCopy;
+   A.paste(shapes,pt(p.x-origin.x,p.y-origin.y),true);return;
+  }
   if(tool==='copyPath'){A.edit(()=>A.add(A.preview(p)));return}
   if(tool==='base'){A.registerPart(A.registration,p);return}
   if(tool==='symbol'){
@@ -5604,6 +5696,11 @@ const A={
    }
   }
   if(A.tool!=='select'){pointClick(A.cursor,e);return}
+  if(A.multiSelect){
+   // Wait for release so a second finger can turn any tap into a pinch.
+   startDrag('box',e,{a:p,b:p,toggle:A.hit(p,e)?.id});
+   A.overlay();return;
+  }
   // Shift alone toggles selection. Alt + Shift can be held before grabbing an endpoint.
   const ends=A.endpoints(),endpoint=(!e.shiftKey||e.altKey)&&A.endpointAt(p,ends);
   if(endpoint){startEndpoint(e,endpoint);return}
@@ -5643,7 +5740,7 @@ const A={
   const d=A.drag;
   if(!d){A.ctrlHeld=e.ctrlKey;updatePointer(e);A.overlay();return}
   const now=A.screen(e);
-  if(!d.moved&&distance(now,d.start)<(e.pointerType==='touch'?6:3))return;
+  if(!d.moved&&distance(now,d.start)<(e.pointerType==='touch'?(A.multiSelect?10:6):3))return;
   d.moved=true;
   const dx=now.x-d.last.x,dy=now.y-d.last.y,k=A.view.k;d.last=now;
   if(d.kind==='link'&&d.s.type!=='text')dragLink(d,now);
@@ -5686,6 +5783,11 @@ const A={
   if(d.kind==='edit'&&!d.moved){editLabel(d.s);return}
   if(d.kind==='link'&&(!d.moved||d.pick)){A.startMemoLink(d.s,d.pick);return}
   if(d.kind==='copy'&&!d.moved){A.startCopy(d.s);return}
+  if(d.kind==='box'&&!d.moved&&d.toggle){
+   if(A.sel.has(d.toggle))A.sel.delete(d.toggle);
+   else A.sel.add(d.toggle);
+   A.toolbar();A.properties();A.overlay();return;
+  }
   if(d.moved&&d.kind==='box'){
    const b=boxOf(d.a,d.b),scale=A.doc.paper.scale;
    for(const s of A.doc.shapes){
@@ -5721,7 +5823,7 @@ const A={
   e.preventDefault();
   if(e.ctrlKey||A.space||performance.now()-A.lastTouch<650)return;
   if(['line','polygon','band'].includes(A.tool)){finish();return}
-  if(A.tool!=='select')return;
+  if(A.tool!=='select'||A.multiSelect)return;
   // Pointer capture can retarget a double click from the text to the outer SVG.
   const target=document.elementFromPoint(e.clientX,e.clientY);
   const s=A.hit(A.world(A.screen(e)),{target})||A.selected()[0];

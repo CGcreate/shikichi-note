@@ -722,6 +722,7 @@ button>svg,button>span,button>i,button>b,button>svg *{pointer-events:none}
       }
       case 'box': result.push(rect(), textShape('?', m * 0.67, 0)); break;
       case 'unknown': result.push(circleShape(m * 0.48), textShape('?', m * 0.67, 0)); break;
+      case 'plainCircle': result.push(circleShape(m * 0.48)); break;
       case 'meter': result.push(rect(), textShape('M', h * 0.68, 0)); break;
       case 'valve':
       case 'waterValve': {
@@ -1339,6 +1340,7 @@ button>svg,button>span,button>i,button>b,button>svg *{pointer-events:none}
     ['water', '水', '設備', 600, 600],
     ['utilityPole', '電柱', '設備', 600, 600],
     ['manhole', 'マンホール', '設備', 600, 600],
+    ['plainCircle', '丸', '設備', 600, 600],
     ['grate', 'グレーチング', '外構', 500, 400],
     ['lditch', 'L型側溝', '外構', 400, 600],
     ['uditch', 'U字溝', '外構', 340, 600],
@@ -1713,7 +1715,7 @@ const A={
   if(t)requireValid(point(t)&&positive(t.w)&&positive(t.h)&&Number.isFinite(t.opacity)&&typeof t.url==='string'&&/^data:image\/(jpeg|png|webp);base64,[a-zA-Z0-9+/=]+$/.test(t.url));
   return d;
  }
- const libraryData=parts=>({version:1,builtinVersion:7,parts});
+ const libraryData=parts=>({version:1,builtinVersion:8,parts});
  function validateLib(data){
   const {parts,version,builtinVersion=1}=data;
   requireValid(version===1&&Array.isArray(parts)&&parts.length<3000);
@@ -1730,7 +1732,7 @@ const A={
   }
   for(const [id,addedIn,after] of [
    ['utilityPole',3],['manhole',3],['traverse',4],['waterValve',5,'valve'],
-   ['junctionH',6,'cb'],['junctionV',6,'junctionH']
+   ['junctionH',6,'cb'],['junctionV',6,'junctionH'],['plainCircle',8,'manhole']
   ]){
    if(builtinVersion>=addedIn||parts.length>=2999||parts.some(d=>d.id===id))continue;
    const def=builtins.find(d=>d.id===id);
@@ -3530,7 +3532,7 @@ const A={
  }
  function lockRatio(s){
   const d=s.def||s;
-  return ['sewage','hydrant','road','pin','valve','waterValve','unknown','utilityPole','manhole','traverse'].includes(d.kind)||d.shapes?.some(item=>['circle','ellipse','band'].includes(item.type));
+  return ['sewage','hydrant','road','pin','valve','waterValve','unknown','utilityPole','manhole','plainCircle','traverse'].includes(d.kind)||d.shapes?.some(item=>['circle','ellipse','band'].includes(item.type));
  }
  A.properties=function(){
   const selected=this.selected(),single=selected.length===1?selected[0]:null;

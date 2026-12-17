@@ -1332,7 +1332,7 @@ button>svg,button>span,button>i,button>b,button>svg *{pointer-events:none}
     ['sewage', '汚水桝', '設備', 600, 600],
     ['hydrant', '消火栓', '設備', 600, 600],
     ['box', '不明桝', '設備', 600, 600],
-    ['unknown', '不明・丸', '設備', 600, 600],
+    ['unknown', '不明升', '設備', 600, 600],
     ['meter', '水道メーター', '設備', 450, 300],
     ['valve', '止水栓', '設備', 600, 600],
     ['waterValve', 'バルブ', '設備', 600, 600],
@@ -1713,11 +1713,16 @@ const A={
   if(t)requireValid(point(t)&&positive(t.w)&&positive(t.h)&&Number.isFinite(t.opacity)&&typeof t.url==='string'&&/^data:image\/(jpeg|png|webp);base64,[a-zA-Z0-9+/=]+$/.test(t.url));
   return d;
  }
- const libraryData=parts=>({version:1,builtinVersion:6,parts});
+ const libraryData=parts=>({version:1,builtinVersion:7,parts});
  function validateLib(data){
   const {parts,version,builtinVersion=1}=data;
   requireValid(version===1&&Array.isArray(parts)&&parts.length<3000);
   parts.forEach(validDef);requireValid(new Set(parts.map(d=>d.id)).size===parts.length);
+  // Migrate only the former default in the palette. Drawings retain their own definitions.
+  if(builtinVersion<7){
+   const round=parts.find(d=>d.id==='unknown'&&d.kind==='unknown');
+   if(round?.name==='不明・丸')round.name=builtins.find(d=>d.id==='unknown').name;
+  }
   // Add the new option to older libraries, but respect later deletions.
   if(builtinVersion===1&&!parts.some(d=>d.id==='metalDiagonal')&&parts.length<2999){
    const i=parts.findIndex(d=>d.kind==='metal');
@@ -2386,7 +2391,7 @@ const A={
   '<p>文字だけをドラッグして移動できます。文字を選び、回転矢印で角度、斜めの両矢印でサイズを調整します。右側で数値を指定することもできます。以前の注記や口径もドラッグで切り離せます。</p>'+
   '<p>マイクで新しく入力する文字の標準サイズは、アイコンや線の注記で2.4mm、何も選ばずに入れる音声コメントで3mmです。個別に変更したサイズはそのまま使えます。</p>'+
   '<p>音声入力では「段」「幅員」「隣地」を優先します。「6弾」「道路 福音4メートル」「リンチ境界」は、図面では「6段」「道路 幅員4000」「隣地境界」になります。上の入力欄で原文を確認し、変換が不要なときは「図面用に自動整形」を外してください。</p>'+
-  '<p>汚水桝・消火栓・不明・丸（丸い？）・止水栓・バルブ・マンホールでは、数字だけで直径を入力できます。「600」は「600Φ」、「直径170、深さ680」は「170Φ 深680」になります。原文を使うときは「図面用に自動整形」を外します。</p>'+
+  '<p>汚水桝・消火栓・不明升（丸い「？」）・止水栓・バルブ・マンホールでは、数字だけで直径を入力できます。「600」は「600Φ」、「直径170、深さ680」は「170Φ 深680」になります。原文を使うときは「図面用に自動整形」を外します。</p>'+
   '<p>「楕円」は中心を選び、斜めに離れた位置で外枠の角を指定します。中心を決めてから <kbd>4000,2000</kbd> と入力し、Enter で幅4,000 mm、高さ2,000 mm にできます。描いた後も輪郭を選ぶと回転やサイズ変更ができます。</p>'+
   '<p>左の「敷地境界」「建物」「隣地」は頂点を順にクリックし、ダブルクリックで閉じます。「道路」は線を引いて右クリックで終了します。道路やCB塀の注記には幅員や高さを、メーターの口径には直径を mm で入力できます。</p>'+
   '<p>左の部品を選び、図面をクリックして配置します。続けて配置でき、<kbd>R</kbd> で90°回転、<kbd>Esc</kbd> で終了します。</p>'+

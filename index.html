@@ -77,8 +77,6 @@ summary small{font-weight:400;color:#889599;margin-left:auto}
 .tiles button{flex-direction:column;gap:3px;font-size:11.5px;font-weight:500;padding:7px 1px 5px;min-height:64px;max-width:100%;overflow:hidden;border-color:#e1e7e8;border-radius:7px}
 .tiles button.active{border-color:var(--green)}
 details[data-cat="境界"] .tiles:has(> :nth-child(5):last-child)>button:first-child{grid-column:1/-1}
-.tiles button[title="金属標・斜め矢印"] span{letter-spacing:-.035em}
-@media(max-width:1330px){.tiles button[title="金属標・斜め矢印"] span{font-size:10px}}
 .tiles button span{width:100%;overflow:hidden;text-overflow:ellipsis}
 .tiles svg{height:31px;width:100%;overflow:visible}
 .padded{padding:12px 14px;border-top:1px solid var(--border)}
@@ -321,7 +319,6 @@ button>svg,button>span,button>i,button>b,button>svg *{pointer-events:none}
  .touch #activeTool{max-width:25vw;text-overflow:ellipsis;overflow:hidden}
  .touch #parts .survey-options button,.touch summary,.touch button,.touch select,.touch #view button{min-height:40px}
  .touch .tiles button{min-height:72px;font-size:12px}
- .touch .tiles button[title="金属標・斜め矢印"] span{font-size:10px}
  .touch .panelTitle button,.touch #view button,.touch .tools button,.touch nav button,.touch .modalHead button{min-width:40px;min-height:40px}
  .touch #view button{padding-inline:9px}
  .touch #view{bottom:10px}
@@ -1326,9 +1323,9 @@ button>svg,button>span,button>i,button>b,button>svg *{pointer-events:none}
   // Nominal dimensions are actual drawing millimetres at a typical 1:100 plan.
   const PARTS = [
     ['road', '道路境界', '境界', 400, 400],
-    ['metalDiagonal', '金属標・斜め矢印', '境界', 300, 300],
-    ['metal', '金属標・横矢印', '境界', 300, 300],
-    ['pin', '金属標・点', '境界', 300, 300],
+    ['metalDiagonal', 'プレート', '境界', 300, 300],
+    ['metal', 'プレート', '境界', 300, 300],
+    ['pin', 'マークあり', '境界', 300, 300],
     ['stake', 'コンクリート杭', '境界', 300, 300],
     ['traverse', 'トラバー', '境界', 600, 600],
     ['sewage', '汚水桝', '設備', 600, 600],
@@ -1350,6 +1347,13 @@ button>svg,button>span,button>i,button>b,button>svg *{pointer-events:none}
     ['junctionV', '合流升', '外構', 500, 400],
     ['north', '方位記号', '外構', 1400, 2000]
   ];
+  // The palette migration and part search both recognize the old captions.
+  const oldBoundaryNames = new Map([
+    ['metalDiagonal', ['金属標・斜め矢印', '金属鋲・斜め矢印']],
+    ['metal', ['金属標・横矢印', '金属鋲・横矢印', '金属標・斜線', '金属標・矢印']],
+    ['pin', ['金属標・点', '金属鋲・点']]
+  ]);
+  CAD.oldBoundaryNames = def => oldBoundaryNames.get(def.kind) || [];
   // Traverse points share the boundary palette but are not red boundary markers.
   const boundaryIds = new Set(PARTS.filter(row => row[2] === '境界' && row[0] !== 'traverse').map(row => row[0]));
   CAD.isBoundary = def => def?.kind !== 'custom' && boundaryIds.has(def?.id || def?.kind);
@@ -1655,7 +1659,6 @@ const A={
   if(!d.color&&CAD.isBoundary(d))d.color=CAD.boundaryRed;
   if(!d.color&&(d.kind==='meter'||d.kind==='waterValve'))d.color=CAD.meterBlue;
   if(d.id==='cb'&&d.kind==='band')d.surveyType='cb';
-  if(d.kind==='metal'&&d.id==='metal'&&['金属標・斜線','金属標・矢印'].includes(d.name))d.name=builtins.find(b=>b.id===d.id).name;
   if(d.kind==='custom'){
    requireValid(scaleList.includes(d.scale)&&Array.isArray(d.shapes)&&d.shapes.length>0&&d.shapes.length<=1000);
    d.shapes.forEach(s=>validShape(s,true));
@@ -1715,7 +1718,7 @@ const A={
   if(t)requireValid(point(t)&&positive(t.w)&&positive(t.h)&&Number.isFinite(t.opacity)&&typeof t.url==='string'&&/^data:image\/(jpeg|png|webp);base64,[a-zA-Z0-9+/=]+$/.test(t.url));
   return d;
  }
- const libraryData=parts=>({version:1,builtinVersion:8,parts});
+ const libraryData=parts=>({version:1,builtinVersion:9,parts});
  function validateLib(data){
   const {parts,version,builtinVersion=1}=data;
   requireValid(version===1&&Array.isArray(parts)&&parts.length<3000);
@@ -1724,6 +1727,11 @@ const A={
   if(builtinVersion<7){
    const round=parts.find(d=>d.id==='unknown'&&d.kind==='unknown');
    if(round?.name==='不明・丸')round.name=builtins.find(d=>d.id==='unknown').name;
+  }
+  if(builtinVersion<9){
+   for(const d of parts){
+    if(CAD.oldBoundaryNames(d).includes(d.name))d.name=builtins.find(b=>b.id===d.id).name;
+   }
   }
   // Add the new option to older libraries, but respect later deletions.
   if(builtinVersion===1&&!parts.some(d=>d.id==='metalDiagonal')&&parts.length<2999){
@@ -2460,17 +2468,19 @@ const A={
   const b=CAD.bounds(s,scale),mx=Math.max(b.w,b.h,1),pad=mx*0.13;
   return '<svg aria-hidden="true" viewBox="'+[b.x-pad,b.y-pad,b.w+pad*2,b.h+pad*2].join(' ')+'">'+CAD.render(s,scale)+'</svg>';
  }
- // Both variants print the same caption. Distinguish them in controls and search.
- const junctionMark=d=>d.kind==='junctionH'?'横':d.kind==='junctionV'?'縦':'';
+ // Show the variant in controls without appending it to text on the drawing.
+ const partMarks={junctionH:'横',junctionV:'縦',metalDiagonal:'斜め矢印',metal:'横矢印'};
+ const partMark=d=>partMarks[d.kind]||'';
+ const partTitle=d=>partMark(d)?d.name+'（'+partMark(d)+'）':d.name;
  function partButton([i,d]){
-  const mark=junctionMark(d),title=esc(d.name+(mark?'（'+mark+'）':''));
+  const title=esc(partTitle(d));
   return '<button data-index="'+i+'" title="'+title+'" aria-label="'+title+'">'+thumbnail(d)+'<span>'+esc(d.name)+'</span></button>';
  }
  A.library=function(){
   const q=$('query').value.trim().toLowerCase(),groups=new Map();
   this.lib.forEach((d,i)=>{
-   const mark=junctionMark(d);
-   const search=d.category+d.name+(mark?mark+' 合流桝 合流枡':'');
+   const aliases=['junctionH','junctionV'].includes(d.kind)?'合流桝 合流枡':CAD.oldBoundaryNames(d).join(' ');
+   const search=d.category+d.name+partMark(d)+' '+aliases;
    if(!search.toLowerCase().includes(q))return;
    if(!groups.has(d.category))groups.set(d.category,[]);
    groups.get(d.category).push([i,d]);
@@ -2505,7 +2515,7 @@ const A={
  function manage(){
   A.modal('部品の管理','<div class="files"><button type="button" id="saveLib">JSON 書き出し</button><button type="button" id="readLib">JSON 読み込み</button></div>'+
    '<div class="management">'+A.lib.map((d,i)=>{
-    const mark=junctionMark(d);
+    const mark=partMark(d);
     return '<div class="inline" data-index="'+i+'">'+(mark?'<small>'+mark+'</small>':'')+
      '<input title="部品名" maxlength="60" value="'+esc(d.name)+'"><button type="button" data-op="-1" title="同じ分類内で上へ">↑</button><button type="button" data-op="1" title="同じ分類内で下へ">↓</button><button type="button" data-op="remove" title="削除">'+icon('trash')+'</button></div>';
    }).join('')+'</div><button type="button" id="resetLib">初期部品に戻す</button>');
@@ -2521,7 +2531,7 @@ const A={
    const btn=e.target.closest('button');if(!btn)return;
    const i=Number(btn.parentElement.dataset.index),op=btn.dataset.op,d=A.lib[i];
    if(op==='remove'){
-    A.confirm('部品を削除','「'+d.name+'」を一覧から削除します。配置済みの部品は残ります。',()=>{A.lib.splice(i,1);A.saveLib();A.choose('select')});return;
+    A.confirm('部品を削除','「'+partTitle(d)+'」を一覧から削除します。配置済みの部品は残ります。',()=>{A.lib.splice(i,1);A.saveLib();A.choose('select')});return;
    }
    let j=i+Number(op);
    while(A.lib[j]&&A.lib[j].category!==d.category)j+=Number(op);

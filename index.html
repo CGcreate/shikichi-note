@@ -222,6 +222,7 @@ dialog::backdrop{background:#0d202744}
 .choice small{display:block;font-weight:400;color:var(--muted);font-size:12px}
 .management{max-height:45vh}
 .management .inline{padding:5px 0}
+.management .inline small{flex:none;padding:3px 6px;background:var(--mint);color:var(--green);border-radius:4px}
 .management button{flex:none;padding:4px 8px}
 kbd{font-family:inherit;color:var(--green);background:var(--subtle);padding:2px 5px;border:1px solid var(--border);border-radius:4px;font-weight:600}
 #printHost{display:none}
@@ -734,6 +735,23 @@ button>svg,button>span,button>i,button>b,button>svg *{pointer-events:none}
       }
       case 'water': result.push(rect(), textShape('水', m * 0.63, 0)); break;
       case 'grate': result.push(rect('none', 'cross')); break;
+      case 'junctionH': {
+        const half = w * 0.365;
+        result.push(rect(), polyShape([
+          { x: -half, y: h * 0.25 }, { x: half, y: h * 0.25 },
+          { x: half, y: h * 0.35 }, { x: -half, y: h * 0.35 }
+        ]));
+        break;
+      }
+      case 'junctionV': {
+        // The lower edge of the frame closes the narrow vertical mark.
+        const half = w * 0.04;
+        result.push(rect(), lineShape(
+          { x: -half, y: -y }, { x: -half, y: h * 0.16 },
+          { x: half, y: h * 0.16 }, { x: half, y: -y }
+        ));
+        break;
+      }
       case 'lditch':
       case 'uditch':
       case 'cb': result.push(Object.assign({ type: 'band', pts: [{ x: 0, y }, { x: 0, y: -y }], width: w, joint: num(def.joint) }, common)); break;
@@ -1296,7 +1314,7 @@ button>svg,button>span,button>i,button>b,button>svg *{pointer-events:none}
   const CAD = window.CAD = window.CAD || {};
   CAD.boundaryRed = '#c04c45';
   CAD.meterBlue = '#236caa';
-  CAD.isBasin = def => ['sewage','box','unknown','manhole'].includes(def?.kind);
+  CAD.isBasin = def => ['sewage','box','unknown','manhole','junctionH','junctionV'].includes(def?.kind);
   CAD.noteSide = symbol => symbol.noteSide || (CAD.isBasin(symbol.def || symbol) ? 'right' : 'bottom');
   // Scale new icons once from the unmodified library definition. Bands use real construction widths.
   CAD.standardSize = function (def) {
@@ -1325,6 +1343,8 @@ button>svg,button>span,button>i,button>b,button>svg *{pointer-events:none}
     ['lditch', 'L型側溝', '外構', 400, 600],
     ['uditch', 'U字溝', '外構', 340, 600],
     ['cb', 'CB塀', '外構', 120, 600],
+    ['junctionH', '合流升', '外構', 500, 400],
+    ['junctionV', '合流升', '外構', 500, 400],
     ['north', '方位記号', '外構', 1400, 2000]
   ];
   // Traverse points share the boundary palette but are not red boundary markers.
@@ -1693,7 +1713,7 @@ const A={
   if(t)requireValid(point(t)&&positive(t.w)&&positive(t.h)&&Number.isFinite(t.opacity)&&typeof t.url==='string'&&/^data:image\/(jpeg|png|webp);base64,[a-zA-Z0-9+/=]+$/.test(t.url));
   return d;
  }
- const libraryData=parts=>({version:1,builtinVersion:5,parts});
+ const libraryData=parts=>({version:1,builtinVersion:6,parts});
  function validateLib(data){
   const {parts,version,builtinVersion=1}=data;
   requireValid(version===1&&Array.isArray(parts)&&parts.length<3000);
@@ -1703,7 +1723,10 @@ const A={
    const i=parts.findIndex(d=>d.kind==='metal');
    if(i>=0)parts.splice(i,0,clone(builtins.find(d=>d.id==='metalDiagonal')));
   }
-  for(const [id,addedIn,after] of [['utilityPole',3],['manhole',3],['traverse',4],['waterValve',5,'valve']]){
+  for(const [id,addedIn,after] of [
+   ['utilityPole',3],['manhole',3],['traverse',4],['waterValve',5,'valve'],
+   ['junctionH',6,'cb'],['junctionV',6,'junctionH']
+  ]){
    if(builtinVersion>=addedIn||parts.length>=2999||parts.some(d=>d.id===id))continue;
    const def=builtins.find(d=>d.id===id);
    const anchor=after?parts.findIndex(d=>d.id===after&&d.category===def.category):-1;
@@ -2430,16 +2453,24 @@ const A={
   const b=CAD.bounds(s,scale),mx=Math.max(b.w,b.h,1),pad=mx*0.13;
   return '<svg aria-hidden="true" viewBox="'+[b.x-pad,b.y-pad,b.w+pad*2,b.h+pad*2].join(' ')+'">'+CAD.render(s,scale)+'</svg>';
  }
+ // Both variants print the same caption. Distinguish them in controls and search.
+ const junctionMark=d=>d.kind==='junctionH'?'横':d.kind==='junctionV'?'縦':'';
+ function partButton([i,d]){
+  const mark=junctionMark(d),title=esc(d.name+(mark?'（'+mark+'）':''));
+  return '<button data-index="'+i+'" title="'+title+'" aria-label="'+title+'">'+thumbnail(d)+'<span>'+esc(d.name)+'</span></button>';
+ }
  A.library=function(){
   const q=$('query').value.trim().toLowerCase(),groups=new Map();
   this.lib.forEach((d,i)=>{
-   if(!(d.category+d.name).toLowerCase().includes(q))return;
+   const mark=junctionMark(d);
+   const search=d.category+d.name+(mark?mark+' 合流桝 合流枡':'');
+   if(!search.toLowerCase().includes(q))return;
    if(!groups.has(d.category))groups.set(d.category,[]);
    groups.get(d.category).push([i,d]);
   });
   const folded=new Set([...$('parts').querySelectorAll('details:not([open])')].map(el=>el.dataset.cat));
   const shortcuts=Object.entries(surveyStyles).filter(([,s])=>('敷地の作図'+s.title).includes(q));
-  $('parts').innerHTML=[...groups].map(([name,defs])=>'<details data-cat="'+esc(name)+'" '+(folded.has(name)&&!q?'':'open')+'><summary>'+esc(name)+'<small>'+defs.length+'</small></summary><div class="tiles">'+defs.map(([i,d])=>'<button data-index="'+i+'" title="'+esc(d.name)+'">'+thumbnail(d)+'<span>'+esc(d.name)+'</span></button>').join('')+'</div></details>').join('')||'<p class="muted">該当する部品がありません。</p>';
+  $('parts').innerHTML=[...groups].map(([name,defs])=>'<details data-cat="'+esc(name)+'" '+(folded.has(name)&&!q?'':'open')+'><summary>'+esc(name)+'<small>'+defs.length+'</small></summary><div class="tiles">'+defs.map(partButton).join('')+'</div></details>').join('')||'<p class="muted">該当する部品がありません。</p>';
   if(shortcuts.length){
    if(!groups.size)$('parts').replaceChildren();
    const buttons=shortcuts.map(([key,s])=>'<button type="button" data-draw="'+key+'"><i aria-hidden="true" style="color:'+s.color+'"></i>'+s.title+'</button>');
@@ -2466,7 +2497,11 @@ const A={
  };
  function manage(){
   A.modal('部品の管理','<div class="files"><button type="button" id="saveLib">JSON 書き出し</button><button type="button" id="readLib">JSON 読み込み</button></div>'+
-   '<div class="management">'+A.lib.map((d,i)=>'<div class="inline" data-index="'+i+'"><input title="部品名" maxlength="60" value="'+esc(d.name)+'"><button type="button" data-op="-1" title="同じ分類内で上へ">↑</button><button type="button" data-op="1" title="同じ分類内で下へ">↓</button><button type="button" data-op="remove" title="削除">'+icon('trash')+'</button></div>').join('')+'</div><button type="button" id="resetLib">初期部品に戻す</button>');
+   '<div class="management">'+A.lib.map((d,i)=>{
+    const mark=junctionMark(d);
+    return '<div class="inline" data-index="'+i+'">'+(mark?'<small>'+mark+'</small>':'')+
+     '<input title="部品名" maxlength="60" value="'+esc(d.name)+'"><button type="button" data-op="-1" title="同じ分類内で上へ">↑</button><button type="button" data-op="1" title="同じ分類内で下へ">↓</button><button type="button" data-op="remove" title="削除">'+icon('trash')+'</button></div>';
+   }).join('')+'</div><button type="button" id="resetLib">初期部品に戻す</button>');
   $('saveLib').onclick=()=>A.save(true);
   $('readLib').onclick=()=>$('partsFile').click();
   $('resetLib').onclick=()=>A.confirm('初期部品に戻す','登録した部品と並び順を初期化します。必要な部品は先に JSON で書き出してください。',()=>{A.lib=CAD.builtins();A.saveLib();A.choose('select')});

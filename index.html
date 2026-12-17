@@ -1597,8 +1597,7 @@ const A={
  view:{x:0,y:0,k:1},draft:[],cursor:null,raw:null,marker:null,number:'',drag:null,
  selected(){return this.doc.shapes.filter(s=>this.sel.has(s.id))},
  bounds(shapes){return union(shapes.map(s=>CAD.bounds(s,this.doc.paper.scale)))},
- paper(){
-  const {size,orientation,scale,x,y}=this.doc.paper;
+ paper({size,orientation,scale,x,y}=this.doc.paper){
   const [a,b]=size==='A4'?[210,297]:[297,420],hor=orientation==='landscape';
   const width=hor?b:a,height=hor?a:b;
   return {x,y,w:width*scale,h:height*scale,width,height,scale};
@@ -5094,10 +5093,9 @@ const A={
   if(!chosen.length)return;
   const b=union(chosen.map(l=>boxOf(...l.pts))),append=$('scanTarget').value==='append';
   const doc=append?A.doc:blank();
-  if(!append){
-   doc.name=name.slice(0,44)+'（仮寸法）';doc.paper.orientation=b.w>b.h*1.05?'landscape':'portrait';
-  }
-  const p=append?A.paper():{x:0,y:0,w:doc.paper.orientation==='portrait'?21000:29700,h:doc.paper.orientation==='portrait'?29700:21000};
+  if(!append)doc.name=name.slice(0,44)+'（仮寸法）';
+  // Fit the linework to the destination sheet, preserving its original orientation.
+  const p=A.paper(doc.paper);
   const scale=Math.min(p.w/Math.max(b.w,1),p.h/Math.max(b.h,1))*.84;
   const from=center(b),to=center(p),group=uid();
   const shapes=chosen.map(l=>({id:uid(),importGroup:group,type:'line',color:'#26383e',weight:0.25,dash:'solid',
@@ -5253,7 +5251,7 @@ const A={
   $('scanRun').onclick=()=>run();
   $('scanAll').onclick=()=>run({...full});
   $('scanTarget').onchange=()=>{
-   $('scanNotice').textContent=$('scanTarget').value==='append'?'現在の用紙の中央に追加します。':'別の下書きに取り込みます。今の図面は下書き一覧に残ります。';
+   $('scanNotice').textContent=$('scanTarget').value==='append'?'現在の用紙の中央に追加します。':'A4横の新しい下書きに取り込みます。今の図面は下書き一覧に残ります。';
   };
   $('scanTarget').onchange();
   const observer=new ResizeObserver(redraw);observer.observe(svg);

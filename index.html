@@ -220,6 +220,7 @@ dialog::backdrop{background:#0d202744}
 .choice small{display:block;font-weight:400;color:var(--muted);font-size:12px}
 .management{max-height:45vh}
 .management .inline{padding:5px 0}
+.management .inline>svg{width:28px;height:28px;flex:none}
 .management .inline small{flex:none;padding:3px 6px;background:var(--mint);color:var(--green);border-radius:4px}
 .management button{flex:none;padding:4px 8px}
 kbd{font-family:inherit;color:var(--green);background:var(--subtle);padding:2px 5px;border:1px solid var(--border);border-radius:4px;font-weight:600}
@@ -1347,6 +1348,11 @@ button>svg,button>span,button>i,button>b,button>svg *{pointer-events:none}
     ['junctionV', '合流升', '外構', 500, 400],
     ['north', '方位記号', '外構', 1400, 2000]
   ];
+  // Keep the type searchable even when there is no caption to place on paper.
+  const noCaption = new Set(['sewage','hydrant','meter','utilityPole','manhole','traverse','plainCircle']);
+  const titles = new Map(PARTS.map(([id, title]) => [id, title]));
+  CAD.builtinTitle = def => def.kind === 'custom' ? '' : titles.get(def.id) || '';
+  CAD.partTitle = def => def ? def.name || CAD.builtinTitle(def) || '名前なしの部品' : '';
   // The palette migration and part search both recognize the old captions.
   const oldBoundaryNames = new Map([
     ['metalDiagonal', ['金属標・斜め矢印', '金属鋲・斜め矢印']],
@@ -1359,7 +1365,7 @@ button>svg,button>span,button>i,button>b,button>svg *{pointer-events:none}
   CAD.isBoundary = def => def?.kind !== 'custom' && boundaryIds.has(def?.id || def?.kind);
   CAD.builtins = function () {
     return PARTS.map(function (row) {
-      const def = { id: row[0], kind: row[0], name: row[1], category: row[2], width: row[3], height: row[4] };
+      const def = { id: row[0], kind: row[0], name: noCaption.has(row[0]) ? '' : row[1], category: row[2], width: row[3], height: row[4] };
       if (CAD.isBoundary(def)) def.color = CAD.boundaryRed;
       if (['utilityPole','manhole','traverse'].includes(def.kind)) def.color = '#000000';
       if (def.id === 'uditch') { def.kind = 'band'; def.joint = 600; def.color = '#2f70b7'; }
@@ -1718,7 +1724,7 @@ const A={
   if(t)requireValid(point(t)&&positive(t.w)&&positive(t.h)&&Number.isFinite(t.opacity)&&typeof t.url==='string'&&/^data:image\/(jpeg|png|webp);base64,[a-zA-Z0-9+/=]+$/.test(t.url));
   return d;
  }
- const libraryData=parts=>({version:1,builtinVersion:9,parts});
+ const libraryData=parts=>({version:1,builtinVersion:10,parts});
  function validateLib(data){
   const {parts,version,builtinVersion=1}=data;
   requireValid(version===1&&Array.isArray(parts)&&parts.length<3000);
@@ -1731,6 +1737,13 @@ const A={
   if(builtinVersion<9){
    for(const d of parts){
     if(CAD.oldBoundaryNames(d).includes(d.name))d.name=builtins.find(b=>b.id===d.id).name;
+   }
+  }
+  if(builtinVersion<10){
+   for(const def of builtins){
+    if(def.name!=='')continue;
+    const part=parts.find(d=>d.id===def.id&&d.kind===def.kind);
+    if(part?.name===CAD.builtinTitle(def))part.name='';
    }
   }
   // Add the new option to older libraries, but respect later deletions.
@@ -2388,7 +2401,7 @@ const A={
    '<p>直線・道路・二重線・側溝・CB塀は、1点目に緑の丸が付き、2点目で線が確定します。続けてタップすると延長できます。「終了」でも選択に戻ります。</p>'+
    '<p>敷地境界、建物、隣地、多角形は3点以上をタップして「確定」を押します。杭や桝は部品を選んで置く位置をタップします。</p>'+
    '<p>2本指で拡大・縮小と画面移動ができます。文字はダブルタップで編集できます。右のパネルが隠れているときは「設定・編集」をタップします。</p><h3>共通操作とPCの使い方</h3>':'')+
-  '<p>アイコンを置くと名前も一緒に入ります。名前は普通の文字なので、単独で移動・編集・削除できます。「音声コメント」では部品名のあとに寸法などを追記できます。</p>'+
+  '<p>部品名は任意です。「部品の管理」で名前を消すと、次から名前なしで置けます。名前がある場合は文字を単独で移動・編集・削除できます。「音声コメント」で寸法などを追記できます。</p>'+
   '<p>トラバーには、図面ごとに「1」「2」「3」…と測点番号が付きます。コピーして置くときも、続きの番号が付きます。</p>'+
   '<h3>図形を選んで編集</h3><p>「選択」に戻り、部品や線、図形の輪郭、寸法、文字を1つ押します。</p>'+
   '<p>文字・部品名・メモ・寸法・引出し文字を選び、オレンジの鉛筆を押すと、ダブルクリックやダブルタップと同じ「文字を編集」が開きます。</p>'+
@@ -2471,7 +2484,7 @@ const A={
  // Show the variant in controls without appending it to text on the drawing.
  const partMarks={junctionH:'横',junctionV:'縦',metalDiagonal:'斜め矢印',metal:'横矢印'};
  const partMark=d=>partMarks[d.kind]||'';
- const partTitle=d=>partMark(d)?d.name+'（'+partMark(d)+'）':d.name;
+ const partTitle=d=>CAD.partTitle(d)+(partMark(d)?'（'+partMark(d)+'）':'');
  function partButton([i,d]){
   const title=esc(partTitle(d));
   return '<button data-index="'+i+'" title="'+title+'" aria-label="'+title+'">'+thumbnail(d)+'<span>'+esc(d.name)+'</span></button>';
@@ -2480,7 +2493,7 @@ const A={
   const q=$('query').value.trim().toLowerCase(),groups=new Map();
   this.lib.forEach((d,i)=>{
    const aliases=['junctionH','junctionV'].includes(d.kind)?'合流桝 合流枡':CAD.oldBoundaryNames(d).join(' ');
-   const search=d.category+d.name+partMark(d)+' '+aliases;
+   const search=d.category+CAD.partTitle(d)+partMark(d)+' '+CAD.builtinTitle(d)+' '+aliases;
    if(!search.toLowerCase().includes(q))return;
    if(!groups.has(d.category))groups.set(d.category,[]);
    groups.get(d.category).push([i,d]);
@@ -2514,10 +2527,11 @@ const A={
  };
  function manage(){
   A.modal('部品の管理','<div class="files"><button type="button" id="saveLib">JSON 書き出し</button><button type="button" id="readLib">JSON 読み込み</button></div>'+
+   '<p class="muted">名前を空欄にすると、次から部品名を付けずに配置します。トラバーには番号が付きます。</p>'+
    '<div class="management">'+A.lib.map((d,i)=>{
     const mark=partMark(d);
-    return '<div class="inline" data-index="'+i+'">'+(mark?'<small>'+mark+'</small>':'')+
-     '<input title="部品名" maxlength="60" value="'+esc(d.name)+'"><button type="button" data-op="-1" title="同じ分類内で上へ">↑</button><button type="button" data-op="1" title="同じ分類内で下へ">↓</button><button type="button" data-op="remove" title="削除">'+icon('trash')+'</button></div>';
+    return '<div class="inline" data-index="'+i+'">'+thumbnail(d)+(mark?'<small>'+mark+'</small>':'')+
+     '<input title="部品名" maxlength="60" aria-label="'+esc(partTitle(d))+'の部品名" placeholder="名前なし" value="'+esc(d.name)+'"><button type="button" data-op="-1" title="同じ分類内で上へ">↑</button><button type="button" data-op="1" title="同じ分類内で下へ">↓</button><button type="button" data-op="remove" title="削除">'+icon('trash')+'</button></div>';
    }).join('')+'</div><button type="button" id="resetLib">初期部品に戻す</button>');
   $('saveLib').onclick=()=>A.save(true);
   $('readLib').onclick=()=>$('partsFile').click();
@@ -2525,7 +2539,16 @@ const A={
   const rows=document.querySelector('.management');
   rows.onchange=e=>{
    const d=A.lib[Number(e.target.parentElement.dataset.index)];
-   d.name=e.target.value.trim()||d.name;e.target.value=d.name;A.saveLib();
+   d.name=e.target.value.trim();e.target.value=d.name;
+   e.target.setAttribute('aria-label',partTitle(d)+'の部品名');
+   if(A.part?.id===d.id&&!A.copyingSymbol){
+    A.part.name=d.name;
+    // Previously placed symbols can share the preview's definition.
+    if(A.previewSymbol)A.previewSymbol.def={...A.previewSymbol.def,name:d.name};
+    A.lastSymbol=null;
+    A.refresh();
+   }
+   A.saveLib();
   };
   rows.onclick=e=>{
    const btn=e.target.closest('button');if(!btn)return;
@@ -2543,8 +2566,8 @@ const A={
  $('manage').onclick=manage;
  $('register').onclick=()=>{
   if(!A.sel.size){A.toast('部品にしたい図形を選択してください。');return}
-  A.modal('部品登録','<label class="stack">部品名<input name="name" maxlength="60" autofocus required placeholder="例　境界杭と注記"></label><label class="stack">基準点<select name="base"><option value="center">選択範囲の中心</option><option value="click">図面上をクリックして指定</option></select></label>','登録',data=>{
-   const name=data.get('name').trim();if(!name)return;
+  A.modal('部品登録','<label class="stack">部品名（任意）<input name="name" maxlength="60" autofocus placeholder="空欄なら名前を付けずに配置"></label><label class="stack">基準点<select name="base"><option value="center">選択範囲の中心</option><option value="click">図面上をクリックして指定</option></select></label>','登録',data=>{
+   const name=data.get('name').trim();
    if(data.get('base')==='click'){A.registration=name;A.tool='base';A.refresh()}
    else A.registerPart(name,center(A.bounds(A.related())));
   });
@@ -2557,7 +2580,7 @@ const A={
   const b=this.bounds(shapes);
   shapes.forEach(s=>{delete s.id;delete s.parent;CAD.setMemoRefs(s,[]);CAD.move(s,-base.x,-base.y)});
   this.lib.unshift({id:uid(),kind:'custom',name,category:'登録部品',shapes,scale,width:Math.max(1,b.w),height:Math.max(1,b.h)});
-  $('query').value='';this.saveLib();this.choose('select');$('parts').scrollTop=0;this.toast('「'+name+'」を登録しました。');
+  $('query').value='';this.saveLib();this.choose('select');$('parts').scrollTop=0;this.toast(name?'「'+name+'」を登録しました。':'名前なしで部品を登録しました。');
  };
  A.toolbar=function(){
   const one=this.selected()[0]||this.part||this.pen||this.style;
@@ -3071,7 +3094,7 @@ const A={
   if(!['text','leader'].includes(text.type))return {};
   const owner=this.doc.shapes.find(s=>s.type==='symbol'&&s.nameTextId&&s.nameTextId===text.id)
    ||this.doc.shapes.find(s=>s.type==='symbol'&&s.id===(text.parent||text.leaderSymbolId));
-  if(CAD.diameterNoteKind(owner))return {kind:'diameter',name:owner.def.name.trim()};
+  if(CAD.diameterNoteKind(owner))return {kind:'diameter',name:CAD.partTitle(owner.def).trim()};
   return text.noteKind==='diameter'?{kind:'diameter'}:{};
  };
  A.editDrawingText=function(s){
@@ -3159,7 +3182,9 @@ const A={
   const initial=(first&&this.queuedText?.value)||previous?.text||name;
   const numbered=first?source.kind==='traverse':!!symbol.traverseNo;
   const kind=numbered?'traverse':CAD.noteKind(source);
-  let hint=(numbered?'測点番号は自動で付きます。':'名前だけならアイコンを置くだけで完了します。')+(first?
+  // Recognize a spoken or typed prefix like 汚水桝 600 without prefilling it.
+  const prefix=kind==='diameter'?CAD.partTitle(source.def||source).trim():name;
+  let hint=(numbered?'測点番号は自動で付きます。':name?'名前だけならアイコンを置くだけで完了します。':'')+(first?
    '追記したらアイコン、文字の順に位置をクリックします。':'追記したら「決定」のあと、文字を置く位置をクリックします。');
   if(kind==='meter')hint+=' 口径だけを入力すると、配置時に元の口径を置き換えます。';
   this.askText(title,initial,(value,auto,spoken)=>{
@@ -3167,7 +3192,7 @@ const A={
    const detail=value.startsWith(name)?value.slice(name.length).trim():value;
    const diameter=auto&&kind==='meter'&&!value.includes('\n')&&/^\d+(?:\.\d+)?mm$/.test(detail);
    this.placeSymbolText(source,diameter?detail:value,diameter?'label':'comment',spoken);
-  },false,hint,kind,first&&this.queuedText?.spoken,name);
+  },false,hint,kind,first&&this.queuedText?.spoken,prefix);
   if(source===this.part&&this.lastSymbol)$('notePreview').style.color=CAD.inkColor(this.lastSymbol);
  };
 
@@ -3398,7 +3423,7 @@ const A={
   const rows=refs.map(({id,anchor},i)=>{
    const source=byId.get(id);
    if(!source)return '';
-   const name=source.def?.name||source.partName||surveyStyles[source.surveyType]?.title||
+   const name=CAD.partTitle(source.def)||source.partName||surveyStyles[source.surveyType]?.title||
     toolsList[source.rectangle?'rect':source.type]?.[0]||'図形';
    const number=many?'<b>'+(i+1)+'</b>':'';
    const reset=anchor?'<button data-auto-pin="'+esc(id)+'" title="付け根を自動配置に戻す">自動に戻す</button>':'';
@@ -3442,7 +3467,7 @@ const A={
    const queued=A.queuedText;
    const before=s===A.part&&!A.lastSymbol;
    const caption=s.kind==='traverse'?'次の測点番号は「'+A.nextTraverseNo()+'」です。配置するたびに番号が増えます。':
-    before?'名前はアイコンと一緒に配置します。追加の文字は、アイコンを置いたあとに位置をクリックします。':'「決定」のあと、追加の文字を置く位置をクリックします。';
+    before?(s.name?'名前はアイコンと一緒に配置します。':'')+'追加の文字は、アイコンを置いたあとに位置をクリックします。':'「決定」のあと、追加の文字を置く位置をクリックします。';
    html+=str('comment','文字を入力',queued?.key==='comment'?queued.value:'',hint)+
     '<p class="muted">'+caption+'</p>'+number('commentSize','文字 (mm)',CAD.commentSize(s),0.1,200);
    if(kind==='meter')html+=str('label','口径',queued?.key==='label'?queued.value:s.label,'例　13mm');
@@ -3572,7 +3597,7 @@ const A={
     '<p>2件以上選ぶと「まとめてコピー」が使えます。</p>'+
     '<p class="muted">部品名やメモも一緒にコピーする場合は、文字も選んでください。</p>');
   }else if(selected.length){
-   const name=single?(single.def?.name||single.partName||toolsList[kind]?.[0]):selected.length+' 件を選択';
+   const name=single?(CAD.partTitle(single.def)||single.partName||toolsList[kind]?.[0]):selected.length+' 件を選択';
    let controls=single?attributes(source,kind,true):number('relative','回転 (°)',0);
    if(!single&&selected.every(s=>s.type==='line')){
     const arrows=new Set(selected.map(s=>s.arrow||'none'));
@@ -3588,7 +3613,7 @@ const A={
    if(kind==='symbol')html+=group('',btn('connect','メモとつなぐ','leader')+btn('leader','引出し文字を追加','leader')+btn('explode','分解','layers'));
    html+=group('編集',pair(btn('rotate','90°','rotate'),btn('duplicate','複製','copy'))+btn('delete','削除','trash'));
   }else if(isDrawing){
-   html=group(esc(this.part?.name||toolsList[kind]?.[0]),attributes(source,kind,false)+
+   html=group(esc(CAD.partTitle(this.part)||toolsList[kind]?.[0]),attributes(source,kind,false)+
     '<p id="drawHint" class="muted">'+esc(this.hint())+'</p>'+btn('finish','選択に戻る','select'))+
     group('作図補助',check('snap','スナップ',this.snap,true)+check('ortho','直交',this.ortho,true)+check('grid','グリッド表示',this.grid,true));
   }else html=settings();
@@ -3627,7 +3652,7 @@ const A={
    return;
   }
   if((key==='label'||key==='comment')&&(s.type==='symbol'||A.tool==='symbol')){
-   const value=CAD.formatSurveyNote(CAD.noteInput(v),CAD.noteKind(s),(s.def||s).name);
+   const value=CAD.formatSurveyNote(CAD.noteInput(v),CAD.noteKind(s),CAD.partTitle(s.def||s));
    if(value){
     const diameter=CAD.noteKind(s)==='meter'&&/^\d+(?:\.\d+)?mm$/.test(value);
     A.placeSymbolText(s,value,diameter?'label':key);
@@ -4278,7 +4303,7 @@ const A={
   else svg.style.cursor=this.tool==='paper'?'move':this.tool==='select'?'default':'crosshair';
   const showCount=this.tool==='select'&&(this.multiSelect||this.sel.size>1);
   $('activeTool').textContent=showCount?this.sel.size+'件選択中':this.tool==='copyGroup'?this.groupCopy.count+'件のコピー':
-   this.tool==='copyPath'?(CAD.isPath(this.pen)?'線のコピー':'図形のコピー'):this.part?.name||surveyStyles[this.pen?.surveyType]?.title||toolsList[this.tool]?.[0]||({pan:'画面移動',paper:'用紙移動',base:'基準点',connect:'引出し線'})[this.tool];
+   this.tool==='copyPath'?(CAD.isPath(this.pen)?'線のコピー':'図形のコピー'):CAD.partTitle(this.part)||surveyStyles[this.pen?.surveyType]?.title||toolsList[this.tool]?.[0]||({pan:'画面移動',paper:'用紙移動',base:'基準点',connect:'引出し線'})[this.tool];
   $('hint').textContent=this.hint();
   const guide=$('drawHint');
   if(this.touchMode&&guide&&guide.textContent!==$('hint').textContent)guide.textContent=$('hint').textContent;

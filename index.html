@@ -1349,7 +1349,7 @@ button>svg,button>span,button>i,button>b,button>svg *{pointer-events:none}
     ['north', '方位記号', '外構', 1400, 2000]
   ];
   // Keep the type searchable even when there is no caption to place on paper.
-  const noCaption = new Set(['sewage','hydrant','meter','utilityPole','manhole','traverse','plainCircle']);
+  const noCaption = new Set(['sewage','hydrant','meter','utilityPole','manhole','traverse','plainCircle','north']);
   const titles = new Map(PARTS.map(([id, title]) => [id, title]));
   CAD.builtinTitle = def => def.kind === 'custom' ? '' : titles.get(def.id) || '';
   CAD.partTitle = def => def ? def.name || CAD.builtinTitle(def) || '名前なしの部品' : '';
@@ -1724,7 +1724,7 @@ const A={
   if(t)requireValid(point(t)&&positive(t.w)&&positive(t.h)&&Number.isFinite(t.opacity)&&typeof t.url==='string'&&/^data:image\/(jpeg|png|webp);base64,[a-zA-Z0-9+/=]+$/.test(t.url));
   return d;
  }
- const libraryData=parts=>({version:1,builtinVersion:10,parts});
+ const libraryData=parts=>({version:1,builtinVersion:11,parts});
  function validateLib(data){
   const {parts,version,builtinVersion=1}=data;
   requireValid(version===1&&Array.isArray(parts)&&parts.length<3000);
@@ -1739,9 +1739,11 @@ const A={
     if(CAD.oldBoundaryNames(d).includes(d.name))d.name=builtins.find(b=>b.id===d.id).name;
    }
   }
-  if(builtinVersion<10){
+  if(builtinVersion<11){
    for(const def of builtins){
-    if(def.name!=='')continue;
+    // A v10 user may have deliberately restored a name on one of the first seven parts.
+    const changedIn=def.id==='north'?11:10;
+    if(def.name!==''||builtinVersion>=changedIn)continue;
     const part=parts.find(d=>d.id===def.id&&d.kind===def.kind);
     if(part?.name===CAD.builtinTitle(def))part.name='';
    }

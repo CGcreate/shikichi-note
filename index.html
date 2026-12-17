@@ -78,6 +78,8 @@ summary small{font-weight:400;color:#889599;margin-left:auto}
 .tiles button.active{border-color:var(--green)}
 details[data-cat="境界"] .tiles:has(> :nth-child(5):last-child)>button:first-child{grid-column:1/-1}
 .tiles button span{width:100%;overflow:hidden;text-overflow:ellipsis}
+.tiles button[title="金属標・斜め矢印"] span{letter-spacing:-.035em}
+@media(max-width:1330px){.tiles button[title="金属標・斜め矢印"] span{font-size:10px}}
 .tiles svg{height:31px;width:100%;overflow:visible}
 .padded{padding:12px 14px;border-top:1px solid var(--border)}
 #stage{position:relative;overflow:hidden;background:#e9eeee;isolation:isolate}
@@ -320,6 +322,7 @@ button>svg,button>span,button>i,button>b,button>svg *{pointer-events:none}
  .touch #activeTool{max-width:25vw;text-overflow:ellipsis;overflow:hidden}
  .touch #parts .survey-options button,.touch summary,.touch button,.touch select,.touch #view button{min-height:40px}
  .touch .tiles button{min-height:72px;font-size:12px}
+ .touch .tiles button[title="金属標・斜め矢印"] span{font-size:10px}
  .touch .panelTitle button,.touch #view button,.touch .tools button,.touch nav button,.touch .modalHead button{min-width:40px;min-height:40px}
  .touch #view button{padding-inline:9px}
  .touch #view{bottom:10px}
@@ -1324,9 +1327,9 @@ button>svg,button>span,button>i,button>b,button>svg *{pointer-events:none}
   // Nominal dimensions are actual drawing millimetres at a typical 1:100 plan.
   const PARTS = [
     ['road', '道路境界', '境界', 400, 400],
-    ['metalDiagonal', 'プレート', '境界', 300, 300],
-    ['metal', 'プレート', '境界', 300, 300],
-    ['pin', 'マークあり', '境界', 300, 300],
+    ['metalDiagonal', '金属標・斜め矢印', '境界', 300, 300],
+    ['metal', '金属標・横矢印', '境界', 300, 300],
+    ['pin', '金属標・点', '境界', 300, 300],
     ['stake', 'コンクリート杭', '境界', 300, 300],
     ['traverse', 'トラバー', '境界', 600, 600],
     ['sewage', '汚水桝', '設備', 600, 600],
@@ -1349,17 +1352,23 @@ button>svg,button>span,button>i,button>b,button>svg *{pointer-events:none}
     ['north', '方位記号', '外構', 1400, 2000]
   ];
   // Keep the type searchable even when there is no caption to place on paper.
-  const noCaption = new Set(['sewage','hydrant','meter','utilityPole','manhole','traverse','plainCircle','north']);
+  const noCaption = new Set(['sewage','hydrant','meter','utilityPole','manhole','plainCircle','north']);
   const titles = new Map(PARTS.map(([id, title]) => [id, title]));
   CAD.builtinTitle = def => def.kind === 'custom' ? '' : titles.get(def.id) || '';
   CAD.partTitle = def => def ? def.name || CAD.builtinTitle(def) || '名前なしの部品' : '';
-  // The palette migration and part search both recognize the old captions.
+  // Search all former captions, but migrate only defaults from the saved library's era.
   const oldBoundaryNames = new Map([
-    ['metalDiagonal', ['金属標・斜め矢印', '金属鋲・斜め矢印']],
-    ['metal', ['金属標・横矢印', '金属鋲・横矢印', '金属標・斜線', '金属標・矢印']],
-    ['pin', ['金属標・点', '金属鋲・点']]
+    ['metalDiagonal', ['金属鋲・斜め矢印']],
+    ['metal', ['金属鋲・横矢印', '金属標・斜線', '金属標・矢印']],
+    ['pin', ['金属鋲・点']]
   ]);
-  CAD.oldBoundaryNames = def => oldBoundaryNames.get(def.kind) || [];
+  const version9Names = new Map([['metalDiagonal','プレート'],['metal','プレート'],['pin','マークあり']]);
+  CAD.oldBoundaryNames = (def, version) => {
+    const old = oldBoundaryNames.get(def.kind) || [];
+    const recent = version9Names.get(def.kind);
+    if (version < 9 || !recent) return old;
+    return version == null ? [...old, recent] : [recent];
+  };
   // Traverse points share the boundary palette but are not red boundary markers.
   const boundaryIds = new Set(PARTS.filter(row => row[2] === '境界' && row[0] !== 'traverse').map(row => row[0]));
   CAD.isBoundary = def => def?.kind !== 'custom' && boundaryIds.has(def?.id || def?.kind);
@@ -1724,7 +1733,7 @@ const A={
   if(t)requireValid(point(t)&&positive(t.w)&&positive(t.h)&&Number.isFinite(t.opacity)&&typeof t.url==='string'&&/^data:image\/(jpeg|png|webp);base64,[a-zA-Z0-9+/=]+$/.test(t.url));
   return d;
  }
- const libraryData=parts=>({version:1,builtinVersion:11,parts});
+ const libraryData=parts=>({version:1,builtinVersion:12,parts});
  function validateLib(data){
   const {parts,version,builtinVersion=1}=data;
   requireValid(version===1&&Array.isArray(parts)&&parts.length<3000);
@@ -1734,14 +1743,16 @@ const A={
    const round=parts.find(d=>d.id==='unknown'&&d.kind==='unknown');
    if(round?.name==='不明・丸')round.name=builtins.find(d=>d.id==='unknown').name;
   }
-  if(builtinVersion<9){
+  if(builtinVersion<12){
    for(const d of parts){
-    if(CAD.oldBoundaryNames(d).includes(d.name))d.name=builtins.find(b=>b.id===d.id).name;
+    if(d.id!==d.kind)continue;
+    const blankTraverse=builtinVersion>=10&&d.id==='traverse'&&d.name==='';
+    if(blankTraverse||CAD.oldBoundaryNames(d,builtinVersion).includes(d.name))d.name=CAD.builtinTitle(d);
    }
   }
   if(builtinVersion<11){
    for(const def of builtins){
-    // A v10 user may have deliberately restored a name on one of the first seven parts.
+    // A v10 user may have deliberately restored a name on an equipment symbol.
     const changedIn=def.id==='north'?11:10;
     if(def.name!==''||builtinVersion>=changedIn)continue;
     const part=parts.find(d=>d.id===def.id&&d.kind===def.kind);
@@ -2484,7 +2495,7 @@ const A={
   return '<svg aria-hidden="true" viewBox="'+[b.x-pad,b.y-pad,b.w+pad*2,b.h+pad*2].join(' ')+'">'+CAD.render(s,scale)+'</svg>';
  }
  // Show the variant in controls without appending it to text on the drawing.
- const partMarks={junctionH:'横',junctionV:'縦',metalDiagonal:'斜め矢印',metal:'横矢印'};
+ const partMarks={junctionH:'横',junctionV:'縦'};
  const partMark=d=>partMarks[d.kind]||'';
  const partTitle=d=>CAD.partTitle(d)+(partMark(d)?'（'+partMark(d)+'）':'');
  function partButton([i,d]){

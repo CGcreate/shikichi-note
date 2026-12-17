@@ -1317,9 +1317,10 @@ button>svg,button>span,button>i,button>b,button>svg *{pointer-events:none}
   CAD.meterBlue = '#236caa';
   CAD.isBasin = def => ['sewage','box','unknown','manhole','junctionH','junctionV'].includes(def?.kind);
   CAD.noteSide = symbol => symbol.noteSide || (CAD.isBasin(symbol.def || symbol) ? 'right' : 'bottom');
-  // Scale new icons once from the unmodified library definition. Bands use real construction widths.
+  // 80% of the previous 1.3× placement size, always measured from the definition.
+  // Bands use their real construction widths.
   CAD.standardSize = function (def) {
-    const factor = def.kind === 'band' ? 1 : 1.3;
+    const factor = def.kind === 'band' ? 1 : 1.04;
     return { width: def.width * factor, height: def.height * factor };
   };
   // Nominal dimensions are actual drawing millimetres at a typical 1:100 plan.

@@ -1713,6 +1713,9 @@ const A={
  style:{color:colors.黒,weight:0.18,dash:'solid',arrow:'none',size:3,width:400,joint:0,hatch:'none',fill:'none',unit:'mm',angle:0},
  snap:true,ortho:false,grid:true,step:500,targets:{end:true,mid:true,intersection:true,center:true,base:true,grid:false},
  view:{x:0,y:0,k:1},draft:[],cursor:null,raw:null,marker:null,number:'',drag:null,
+ // Numeric edits follow the last grip used on this selection. Never save this in a drawing.
+ fixedEndId:null,
+ linePivot(s){return this.fixedEndId===s.id?s.pts.at(-1):s.pts[0]},
  selected(){return this.doc.shapes.filter(s=>this.sel.has(s.id))},
  bounds(shapes){return union(shapes.map(s=>CAD.bounds(s,this.doc.paper.scale)))},
  paper({size,orientation,scale,x,y}=this.doc.paper){
@@ -2537,7 +2540,8 @@ const A={
   '<p><kbd>Shift</kbd> で45°刻み、<kbd>O</kbd> で直交、<kbd>S</kbd> でスナップ。ホイールで拡大縮小します。</p>'+
   '<p>作図中も <kbd>Ctrl</kbd> または <kbd>Space</kbd> を押しながら左ドラッグで画面を移動できます。中ボタンのドラッグも使えます。</p>'+
   '<p>選択ツールで左から右に囲むと窓選択、右から左は交差選択。Shift ＋クリックで追加・解除。文字はダブルクリックで編集できます。</p>'+
-  '<p>直線や二重線を1本選び、緑の回転矢印をドラッグすると、始点と長さを保って回転します。<kbd>Shift</kbd> で15°刻みです。右のスライダーや数値欄でも角度を指定できます。</p>'+
+  '<p>直線や二重線を1本選び、動かしたい端の緑の回転矢印をドラッグします。反対の端を中心に、長さを保って回転します。<kbd>Shift</kbd> で15°刻みです。</p>'+
+  '<p>数値やスライダーで調整するときは「始点を固定」「終点を固定」を選べます。丸の中の緑の点が固定側です。端をドラッグした後は、反対側が固定点になります。</p>'+
   '<p>端の丸をドラッグすると線が伸縮します。<kbd>Alt</kbd> で長さと向きを変更し、<kbd>Alt</kbd>＋<kbd>Shift</kbd> で45°刻みにできます。「直交」がオンのときは水平・垂直に動きます。</p>'+
   '<p>線を1本選んで中央をドラッグすると、長さや角度を保って移動します。スナップがオンなら始点・終点の両方に赤いガイドが出ます。始点で左右の位置、終点で高さを合わせることもできます。</p>'+
   '<p>スナップをオンにして直線・二重線・多角形を描くと、始点から水平・垂直にそろう位置に赤い破線が出ます。線の端を伸ばすときも同じです。斜めの線の中点は△、四角形の中心は◇、点に直接重なると赤い十字で示します。図面設定で「端点」「中点」「図形の中心」を切り替えられます。</p>'+
@@ -3443,7 +3447,7 @@ const A={
    if(isBand(s))s.fixedAngle=true;
    return;
   }
-  const pivot=s.p||s.pts[0],delta=angle-rotationAngle(s);
+  const pivot=CAD.isPath(s)?A.linePivot(s):s.p||s.pts[0],delta=angle-rotationAngle(s);
   for(const shape of A.related())CAD.rotate(shape,delta,pivot);
   if(['symbol','text','ellipse'].includes(s.type))s.angle=degrees(angle);
  }
@@ -3553,12 +3557,12 @@ const A={
   const step=A.ortho?'90°刻み（直交）':'45°刻み';
   const row=(keys,action)=>'<div class="drag-key"><span>'+keys.map(key=>'<kbd>'+key+'</kbd>').join('＋')+'</span><span aria-hidden="true">→</span><span>'+action+'</span></div>';
   return '<div class="drag-guide" role="group" aria-label="線のドラッグ操作">'+
-   '<strong><i aria-hidden="true"></i>端の丸をドラッグ<small>伸縮</small></strong>'+
+   '<strong><i aria-hidden="true"></i>両端の丸をドラッグ<small>伸縮</small></strong>'+
    (A.snap?'<span class="align-hint">水平・垂直や中点を赤い破線で表示</span>':'<span>スナップをオンにすると赤いガイドが出ます</span>')+
    row(['Alt'],free)+row(['Alt','Shift'],step)+
    '<strong>'+icon('hand')+'線の中央をドラッグ<small>全体移動</small></strong>'+
    '<span>スナップがオンなら、始点と終点に赤いガイドが出ます。</span>'+
-   '<strong>'+icon('rotate')+'回転矢印をドラッグ<small>始点固定</small></strong>'+
+   '<strong>'+icon('rotate')+'回転矢印をドラッグ<small>反対側を固定</small></strong>'+
    row(['Shift'],'15°刻みで回転')+'</div>';
  }
  function surveyOptions(type,items){
@@ -3601,6 +3605,12 @@ const A={
    html+=number('noteGap','追加間隔 (mm)',s.noteGap,0,1000);
   }
   return html;
+ }
+ function lineAnchor(s){
+  const end=A.fixedEndId===s.id;
+  const button=(side,name,active)=>'<button type="button" data-pivot="'+side+'" aria-pressed="'+active+'" class="'+(active?'active':'')+'">'+name+'を固定</button>';
+  return '<div class="stack" role="group" aria-label="長さ・角度の固定点">'+
+   '<span>長さ・角度の固定点（●）</span><div class="segment">'+button('start','始点',!end)+button('end','終点',end)+'</div></div>';
  }
  function lineOptions(arrow){
   const options=[['none','なし'],['end','先端'],['start','始点'],['both','両端']];
@@ -3649,6 +3659,7 @@ const A={
   const part=type==='symbol'||(type==='band'&&(placed||A.part));
   if(['line','rect','polygon'].includes(type))html+=surveyOptions(type,[s]);
   if(['symbol','line','band'].includes(type))html+=noteOptions(s,type);
+  if(placed&&type==='band')html+=lineAnchor(s);
   if(part)html+=A.partControls(s,number('angle','回転角度 (°)',rotationAngle(s)));
   if(type==='line')html+=lineOptions(s.arrow||'none');
   if(type==='symbol'){
@@ -3685,7 +3696,7 @@ const A={
   }
   if(['dim','leader'].includes(type))html+=number('size','文字 (mm)',s.size||2.4,0.1,100);
   if(placed&&type==='line'){
-   html+=(s.pts.length>2?number('pathLength','全長 (mm)',displayLength(s),0.01):number('length','長さ (mm)',displayLength(s),0.01))+
+   html+=lineAnchor(s)+(s.pts.length>2?number('pathLength','全長 (mm)',displayLength(s),0.01):number('length','長さ (mm)',displayLength(s),0.01))+
     A.turnControls(number('angle','回転角度 (°)',rotationAngle(s)))+dragGuide();
   }
   if(placed&&s.rectangle)html+=number('rectW','幅 (mm)',distance(s.pts[0],s.pts[1]),0.01)+number('rectH','高さ (mm)',distance(s.pts[0],s.pts[3]),0.01);
@@ -3699,6 +3710,7 @@ const A={
  }
  A.properties=function(){
   const selected=this.selected(),single=selected.length===1?selected[0]:null;
+  if(single?.id!==this.fixedEndId)this.fixedEndId=null;
   const isDrawing=!selected.length&&!['select','pan','paper','base'].includes(this.tool);
   const source=single||this.part||this.pen||this.style,kind=single?.type||this.tool;
   const title=selected.length?'プロパティ':this.tool==='select'&&this.multiSelect?'複数選択':isDrawing?'作図設定':'図面設定';
@@ -3790,13 +3802,13 @@ const A={
    if(key==='comment'){A.refresh();return}
   }
   if(key==='relative'){A.rotate(v);return}
-  if(key==='angle'&&A.sel.size){A.rotate(v-rotationAngle(s),s.pts?.[0]||s.p);return}
+  if(key==='angle'&&A.sel.size){A.rotate(v-rotationAngle(s),CAD.isPath(s)?A.linePivot(s):s.pts?.[0]||s.p);return}
   const apply=()=>{
    if(key==='angle'&&s.kind==='band')s.fixedAngle=true;
-   if(key==='length')s.pts[1]=polar(s.pts[0],v,rotationAngle(s));
-   else if(key==='pathLength'){
-    const a=s.pts[0],ratio=v/pathLength(s);
+   if(key==='length'||key==='pathLength'){
+    const a=A.linePivot(s),ratio=v/pathLength(s);
     if(Number.isFinite(ratio))s.pts=s.pts.map(p=>pt(a.x+(p.x-a.x)*ratio,a.y+(p.y-a.y)*ratio));
+    else if(key==='length')s.pts[a===s.pts[0]?1:0]=polar(a,v,a===s.pts[0]?0:180);
    }
    else if(key==='rectW'||key==='rectH'){
     const [a,b,c,d]=s.pts,end=key==='rectW'?b:d,delta=polar(a,v,angleOf(a,end));
@@ -3820,6 +3832,10 @@ const A={
  };
  $('fields').onclick=e=>{
   const b=e.target.closest('button');if(!b)return;
+  if(b.dataset.pivot){
+   A.fixedEndId=b.dataset.pivot==='end'?A.selected()[0].id:null;
+   A.properties();A.overlay();return;
+  }
   if(b.dataset.stroke){
    A.pen.strokeMode=b.dataset.stroke;A.marker=null;A.refresh();
    A.closeInspector();$('drawing').focus({preventScroll:true});return;
@@ -3992,7 +4008,7 @@ const A={
     const selected=this.sel.size===1&&this.selected()[0],type=selected?.type;
     const buttons='青でコピー　緑の折れ線でメモ　赤で削除　';
     if(isDrawingText(selected))return '鉛筆で文字を編集　'+buttons+'右下で文字サイズ　上で回転';
-    if(type==='line'||type==='band')return buttons+'両端で伸縮　矢印で回転';
+    if(type==='line'||type==='band')return '両端の丸で伸縮　回転矢印で反対の端を固定して回転　'+buttons;
     if(type==='circle')return buttons+'右下で半径を調整';
     if(type==='ellipse'||(type==='polygon'&&this.selected()[0].rectangle))return buttons+'右下で幅と高さ　Shift で縦横比を固定';
     if(type)return buttons+'右下でサイズ調整　上で回転';
@@ -4016,37 +4032,61 @@ const A={
   return started?'次の点、または長さ,角度 → Enter　右クリックで終了':'始点をクリック　Shift で45°刻み';
  };
  // Handle positions are world coordinates; the minimum offsets and hit sizes are screen pixels.
+ function onCanvas(p){
+  const {x,y,k}=A.view,px=x+p.x*k,py=y+p.y*k;
+  return px>=0&&py>=0&&px<=stage.clientWidth&&py<=stage.clientHeight;
+ }
  A.endpoints=function(){
   if(this.tool!=='select'||this.multiSelect||this.sel.size!==1)return null;
   const s=this.selected()[0];
   if(!['line','band'].includes(s?.type)||s.pts.length<2)return null;
   const a=s.pts[0],b=s.pts.at(-1),span=distance(a,b);
   // Keep both handles reachable and leave room to move even a very short line.
-  const extra=Math.max(0,(this.touchMode?23:13)/this.view.k-span/2);
+  const extra=Math.max(0,(this.touchMode?23:15)/this.view.k-span/2);
   const dx=span?(b.x-a.x)/span:1,dy=span?(b.y-a.y)/span:0;
   // Leave arrow tips visible between the stroke and the length grips.
   const gap=side=>Math.max(extra,CAD.hasArrow(s,side)?12/this.view.k:0);
   const first=gap('start'),last=gap('end');
-  return [{s,index:0,p:pt(a.x-first*dx,a.y-first*dy)},
-          {s,index:s.pts.length-1,p:pt(b.x+last*dx,b.y+last*dy)}];
+  const ends=[{s,index:0,p:pt(a.x-first*dx,a.y-first*dy)},
+              {s,index:s.pts.length-1,p:pt(b.x+last*dx,b.y+last*dy)}];
+  // At a corner, shift a short pair together so the grips stay in drawing order.
+  const {x,y,k}=this.view,pad=this.touchMode?23:15;
+  if(span*k<4*pad&&onCanvas(a)&&onCanvas(b)){
+   const shift=(v,u,limit)=>clamp(0,pad-Math.min(v,u),limit-pad-Math.max(v,u))/k;
+   const [p,q]=ends.map(end=>end.p);
+   const sx=shift(x+p.x*k,x+q.x*k,stage.clientWidth),sy=shift(y+p.y*k,y+q.y*k,stage.clientHeight);
+   for(const end of ends)end.p=pt(end.p.x+sx,end.p.y+sy);
+  }
+  // An outward offset can leave a visible endpoint's grip off the drawing area.
+  for(const [i,end] of ends.entries()){
+   const tip=s.pts[end.index];
+   if(!onCanvas(tip))continue;
+   const gap=distance(tip,end.p);
+   end.p=actionSpot(tip,[end.p],[ends[1-i].p],q=>distance(q,tip)>=gap,true)||end.p;
+  }
+  return ends;
  };
  A.endpointAt=function(p,ends=this.endpoints()){
   return p&&ends?.find(end=>distance(p,end.p)*this.view.k<=(this.touchMode?16:9));
  };
- A.lineTurnHandle=function(ends=this.endpoints()){
+ A.lineTurnHandles=function(ends=this.endpoints()){
   if(!ends)return null;
-  const [start,end]=ends,{x,y,k}=this.view,axis=angleOf(start.p,end.p);
-  const offset=angle=>polar(end.p,(this.touchMode?45:32)/k,axis+angle);
-  // Keep the grip on the same side throughout a drag. Near an edge, offer it beside the line.
-  if(this.drag?.kind==='rotate')return offset(this.drag.gripOffset);
-  for(const angle of [0,-90,90,-125,125]){
-   const p=offset(angle),px=p.x*k+x,py=p.y*k+y;
-   if(px>=13&&py>=13&&px<=stage.clientWidth-13&&py<=stage.clientHeight-13)return p;
-  }
-  return offset(0);
+  const {k}=this.view,span=this.touchMode?46:32;
+  const blocked=ends.map(end=>end.p),pts=ends[0].s.pts;
+  const clear=(q,margin)=>!pts.some((p,i)=>i&&segDistance(q,[pts[i-1],p])<margin);
+  return ends.map(({p,index},side)=>{
+   // Keep the active grip rigidly attached even when it was placed next to a screen edge.
+   const d=this.drag;
+   if(d?.turn?.side===side)return {...CAD.geometry.rotatePoint(d.turn,d.delta||0,d.pivot),side};
+   const axis=angleOf(ends[1-side].p,p);
+   const choices=[0,-45,45,-90,90,-125,125].map(a=>polar(p,span/k,axis+a));
+   const q=(onCanvas(pts[index])&&actionSpot(p,choices,blocked,clear,true))||choices[0];
+   blocked.push(q);
+   return {...q,side};
+  });
  };
- A.lineTurnAt=function(p,handle=this.lineTurnHandle()){
-  return handle&&p&&distance(p,handle)*this.view.k<=(this.touchMode?19:12);
+ A.lineTurnAt=function(p,turns=this.lineTurnHandles()){
+  return p&&turns?.find(q=>distance(p,q)*this.view.k<=(this.touchMode?20:12));
  };
  // Keep action buttons separated from the grips and the floating controls.
  function actionSpot(anchor,preferred,blocked,clear,allowInside=false){
@@ -4070,7 +4110,7 @@ const A={
   const corner=visible(preferred[0]);
   if(fits(corner))return corner;
   // At an edge or a tight bend, look for an open position on the visible side.
-  for(const r of [1.5,2.5,3.5]){
+  for(const r of [1.5,2.5,3.5,4.5,5.5]){
    for(const angle of [-135,-45,135,45,180,0,-90,90]){
     const q=polar(anchor,r*gap/k,angle);
     if(fits(q))return q;
@@ -4086,10 +4126,10 @@ const A={
   return fallback;
  }
  // Place actions beside the longest visible run, leaving the line itself draggable.
- A.lineActionHandles=function(ends=this.endpoints(),turn=this.lineTurnHandle(ends)){
+ A.lineActionHandles=function(ends=this.endpoints(),turns=this.lineTurnHandles(ends)){
   if(!ends)return null;
   const {s}=ends[0],{x,y,k}=this.view,w=stage.clientWidth,h=stage.clientHeight;
-  const margin=this.touchMode?21:13,spacing=this.touchMode?44:32;
+  const spacing=this.touchMode?44:32;
   let anchor=null,axis=0,longest=-1;
   for(let i=1;i<s.pts.length;i++){
    const a=s.pts[i-1],b=s.pts[i],dx=b.x-a.x,dy=b.y-a.y;
@@ -4107,27 +4147,20 @@ const A={
   }
   if(!anchor)return null;
   const normal=axis>135?axis-270:axis-90;
-  const blocked=[ends[0].p,ends[1].p,turn];
+  const blocked=[ends[0].p,ends[1].p,...turns];
   const radius=spacing/k+(s.type==='band'?s.width/2:0);
+  const clear=(q,margin)=>!s.pts.some((p,i)=>i&&segDistance(q,[s.pts[i-1],p])<margin);
   const place=direction=>{
-   for(const r of [radius,spacing/k,spacing*1.7/k]){
-    for(const offset of [0,30,-30,55,-55,180,150,-150,125,-125]){
-     const q=polar(anchor,r,direction+offset),px=q.x*k+x,py=q.y*k+y;
-     if(px<margin||px>w-margin||py<margin||py>h-margin)continue;
-     if(blocked.some(p=>distance(q,p)*k<spacing-2))continue;
-     blocked.push(q);return q;
-    }
-   }
+   const choices=[radius,spacing/k,spacing*1.7/k].flatMap(r=>
+    [0,30,-30,55,-55,180,150,-150,125,-125].map(offset=>polar(anchor,r,direction+offset)));
+   const q=actionSpot(anchor,choices,blocked,clear,true);
+   if(q)blocked.push(q);
+   return q;
   };
   const copy=place(normal),link=place(normal+180);
   const base=copy||polar(anchor,radius,normal);
   const beside=[-90,90].map(offset=>polar(base,spacing*1.12/k,normal+offset));
-  const trash=actionSpot(anchor,beside,blocked,(q,margin)=>{
-   for(let i=1;i<s.pts.length;i++){
-    if(segDistance(q,[s.pts[i-1],s.pts[i]])<margin)return false;
-   }
-   return true;
-  });
+  const trash=actionSpot(anchor,beside,blocked,clear,true);
   return {anchor,copy,link,delete:trash};
  };
  // Reversing the two corners when drawing still puts the size grip at the lower right.
@@ -4284,18 +4317,21 @@ const A={
   const box=(b,color,pad=0,fill='none')=>'<rect x="'+(b.x-pad/k)+'" y="'+(b.y-pad/k)+'" width="'+(b.w+2*pad/k)+'" height="'+(b.h+2*pad/k)+'" fill="'+fill+'" stroke="'+color+'" stroke-width="'+1.4/k+'" stroke-dasharray="'+4/k+' '+2/k+'"/>';
   const turnIcon='M 4 -3 A 5 5 0 1 0 5 2 M 5 -2 L 5 2 L 1 2';
   const pins=this.memoHandles();
-  const ends=this.endpoints(),turn=this.lineTurnHandle(ends),handles=this.symbolHandles(pins);
+  const ends=this.endpoints(),handles=this.symbolHandles(pins);
   const moving=d?.kind==='move'&&d.s&&d.moved;
-  const actions=moving?null:ends?this.lineActionHandles(ends,turn):handles;
+  const turns=moving||d?.kind==='endpoint'?null:this.lineTurnHandles(ends);
+  const actions=ends?(turns&&!d?.turn?this.lineActionHandles(ends,turns):null):handles;
   if(ends){
-   const pts=ends[0].s.pts;
+   const s=ends[0].s,pts=s.pts;
    out+='<polyline points="'+pts.map(p=>p.x+','+p.y).join(' ')+'" fill="none" stroke="#078271" stroke-opacity=".20" stroke-width="'+8/k+'" stroke-linejoin="round"/>';
    if(alignment)out+=alignmentGuides(alignment,k);
    if(moving)d.guides.forEach((guide,i)=>{out+=alignmentGuides(guide,k,d.guides[1-i])});
-   if(!moving&&d?.kind!=='endpoint'){
-    const q=ends[1].p;
+   for(const turn of turns||[]){
+    if(d?.turn&&turn.side!==d.turn.side)continue;
+    const q=ends[turn.side].p;
     out+='<path d="M '+q.x+' '+q.y+' L '+turn.x+' '+turn.y+'" stroke="#078271" stroke-width="'+1.5/k+'" stroke-dasharray="'+3/k+' '+3/k+'"/>'+
-     '<g transform="translate('+turn.x+' '+turn.y+') scale('+1/k+')"><circle data-line-rotate="" r="11" fill="#078271" stroke="white" stroke-width="1.5"/>'+
+     '<g transform="translate('+turn.x+' '+turn.y+') scale('+(this.touchMode?1.3:1)/k+')"><title>'+(turn.side?'終点側で回転（始点固定）':'始点側で回転（終点固定）')+'</title>'+
+     '<circle data-line-rotate="'+turn.side+'" r="11" fill="#078271" stroke="white" stroke-width="1.5"/>'+
      '<path d="'+turnIcon+'" fill="none" stroke="white" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></g>';
    }
    for(const {p:grip,index} of ends){
@@ -4303,11 +4339,12 @@ const A={
     const active=moving?d.guides.some(a=>a.index===index):d?.kind==='endpoint'&&d.index===index;
     if(distance(p,end)>.001)out+='<path d="M '+end.x+' '+end.y+' L '+p.x+' '+p.y+'" stroke="#078271" stroke-width="'+1.5/k+'" stroke-dasharray="'+3/k+' '+2/k+'"/>';
     const ink=active&&(moving||alignment)?guideRed:'#078271';
-    out+='<circle data-endpoint="'+index+'" cx="'+p.x+'" cy="'+p.y+'" r="'+5.5/k+'" stroke="'+ink+'" stroke-width="'+2/k+'" fill="'+(active?ink:'white')+'"/>';
+    out+='<circle data-endpoint="'+index+'" cx="'+p.x+'" cy="'+p.y+'" r="'+(this.touchMode?8:5.5)/k+'" stroke="'+ink+'" stroke-width="'+2/k+'" fill="'+(active?ink:'white')+'"/>';
+    const fixed=d?.turn?index!==ends[d.turn.side].index:d?.kind==='endpoint'?index!==d.index:this.linePivot(s)===end;
+    if(!moving&&fixed)out+='<circle data-line-pivot="'+index+'" cx="'+p.x+'" cy="'+p.y+'" r="'+(this.touchMode?3.5:2.5)/k+'" fill="#078271"/>';
    }
-   if(d?.kind==='rotate')out+='<circle cx="'+pts[0].x+'" cy="'+pts[0].y+'" r="'+2.5/k+'" fill="#078271"/>';
    if((d?.kind==='endpoint'||d?.kind==='rotate')&&d.moved){
-    const rotating=d.kind==='rotate',anchor=rotating?turn:c;
+    const rotating=d.kind==='rotate',anchor=rotating?turns[d.turn.side]:c;
     const label=rotating?round(degrees(rotationAngle(d.s)),2)+'°':(pts.length>2?'区間 ':'')+round(distance(d.fixed,c))+' mm';
     const w=label.length*7+18,px=anchor.x*k+this.view.x,py=anchor.y*k+this.view.y;
     const x=(clamp(px+12,4,stage.clientWidth-w-4)-this.view.x)/k;
@@ -4445,7 +4482,7 @@ const A={
   const over=this.symbolHandleAt(this.raw,actions);
   if(['pan','rotate','endpoint','memoPin','memoStart'].includes(d?.kind))svg.style.cursor='grabbing';
   else if(d?.kind==='sizeSymbol')svg.style.cursor='nwse-resize';
-  else if(this.tool==='pan'||this.space||this.ctrlHeld||over==='rotate'||this.lineTurnAt(this.raw,turn)||this.endpointAt(this.raw,ends))svg.style.cursor='grab';
+  else if(this.tool==='pan'||this.space||this.ctrlHeld||over==='rotate'||this.lineTurnAt(this.raw,turns)||this.endpointAt(this.raw,ends))svg.style.cursor='grab';
   else if(over==='size')svg.style.cursor='nwse-resize';
   else if(over)svg.style.cursor='pointer';
   else if(this.memoHandleAt(this.raw,pins))svg.style.cursor='grab';
@@ -4749,7 +4786,8 @@ const A={
     if(this.multiSelect)return 'タップで追加・解除　余白をドラッグして範囲を追加';
     if(this.sel.size>1)return 'ドラッグでまとめて移動　複数選択で追加・解除';
     if(this.sel.size===1&&isDrawingText(this.selected()[0]))return '鉛筆で編集　青でコピー　緑でメモ　赤で削除　斜め矢印でサイズ';
-    if(this.sel.size===1)return '青でコピー　緑でメモ　赤で削除　'+(CAD.isPath(this.selected()[0])?'両端で伸縮':'斜め矢印でサイズ');
+    if(this.sel.size===1&&CAD.isPath(this.selected()[0]))return '両端の丸で長さを調整　回転矢印で反対の端を固定して回転';
+    if(this.sel.size===1)return '青でコピー　緑でメモ　赤で削除　斜め矢印でサイズ';
     return 'タップで選択　2本指で拡大・縮小と移動';
    case 'symbol':return this.queuedText?'アイコン、文字の順にタップ　長押しで中止':'タップで連続配置　長押しで終了';
    case 'text':return this.pendingText?'文字を置く位置をタップ':'文字の位置をタップして入力';
@@ -5581,8 +5619,8 @@ const A={
  A.rotate=function(degrees,pivot){
   if(!this.sel.size)return;
   const shapes=this.selected();
-  const line=shapes.length===1&&['line','band'].includes(shapes[0].type);
-  const origin=pivot||(line&&shapes[0].pts[0])||(shapes.length===1&&shapes[0].p)||center(this.bounds(shapes));
+  const line=shapes.length===1&&CAD.isPath(shapes[0]);
+  const origin=pivot||(line&&this.linePivot(shapes[0]))||(shapes.length===1&&shapes[0].p)||center(this.bounds(shapes));
   this.edit(()=>this.related().forEach(s=>CAD.rotate(s,degrees,s.parent&&!this.sel.has(s.parent)?s.pts[0]:origin)));
  };
  function moveSelected(s,dx,dy){
@@ -5853,19 +5891,19 @@ const A={
   }
   A.raw=q;A.cursor=pick.p;A.overlay();
  }
- function startRotation(e,s,ends,turn){
-  const pivot=shapeOrigin(s),before=A.snapshot();
-  const gripOffset=ends?angleOf(ends[1].p,turn)-angleOf(ends[0].p,ends[1].p):0;
+ function startRotation(e,s,turn){
+  const pivot=turn?(turn.side?s.pts[0]:s.pts.at(-1)):shapeOrigin(s),before=A.snapshot();
   const items=A.related().map(shape=>{
    const index=A.doc.shapes.indexOf(shape);
    return {shape,original:before.shapes[index],art:$('art').children[index]};
   });
-  startDrag('rotate',e,{s,pivot,items,before,gripOffset,initialAngle:rotationAngle(s),pointerAngle:angleOf(pivot,A.raw)});
+  startDrag('rotate',e,{s,pivot,items,before,turn,initialAngle:rotationAngle(s),pointerAngle:angleOf(pivot,A.raw)});
  }
  function moveRotation(d,p,shift){
   if(distance(d.pivot,p)*A.view.k<2)return;
   const angle=d.initialAngle+angleOf(d.pivot,p)-d.pointerAngle;
   const delta=(shift?Math.round(angle/15)*15:angle)-d.initialAngle;
+  d.delta=delta;
   d.changed=Math.abs(delta-360*Math.round(delta/360))>1e-7;
   // Rotate from the original geometry each frame to avoid accumulating rounding errors.
   for(const {shape,original,art} of d.items){
@@ -5986,13 +6024,13 @@ const A={
   // Shift alone toggles selection. Alt + Shift can be held before grabbing an endpoint.
   const ends=A.endpoints(),endpoint=(!e.shiftKey||e.altKey)&&A.endpointAt(p,ends);
   if(endpoint){startEndpoint(e,endpoint);return}
-  const turn=A.lineTurnHandle(ends);
-  const handle=A.lineTurnAt(p,turn)?'rotate':A.symbolHandleAt(p,ends?A.lineActionHandles(ends,turn):A.symbolHandles());
+  const turns=A.lineTurnHandles(ends),turn=A.lineTurnAt(p,turns);
+  const handle=turn?'rotate':A.symbolHandleAt(p,ends?A.lineActionHandles(ends,turns):A.symbolHandles());
   if(handle){
    const s=A.selected()[0];
    if(handle==='link')startDrag(handle,e,{s,pointerId:e.pointerId});
    else if(['copy','delete','edit'].includes(handle))startDrag(handle,e,{s,pointerId:e.pointerId,tapStart:e.timeStamp});
-   else if(handle==='rotate')startRotation(e,s,ends,turn);
+   else if(handle==='rotate')startRotation(e,s,turn);
    else startResize(e,s,p);
    A.overlay();return;
   }
@@ -6060,6 +6098,10 @@ const A={
    if(d.before)A.doc=d.before;
    if(d.kind==='move'&&d.source&&!A.sel.has(d.source.id))A.sel=new Set([d.source.id]);
    A.refresh();return;
+  }
+  if(d.changed&&(d.turn||d.kind==='endpoint')){
+   const movingStart=d.turn?d.turn.side===0:d.index===0;
+   A.fixedEndId=movingStart?d.s.id:null;
   }
   if(d.kind==='memoStart'){
    A.cursor=null;A.overlay();A.toast('付け根を決めました。メモを選ぶか、余白に新しく入力できます。',1800);return;

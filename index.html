@@ -51,7 +51,7 @@ nav #help{padding:6px;color:var(--muted)}
 .tools select{padding:4px 6px;height:32px;font-size:12px}
 .tools #color span{width:17px;height:17px;display:block;border-radius:4px;box-shadow:inset 0 0 0 1px #0001}
 #color b{display:none}
-#drawTools{flex:1;justify-content:space-evenly;max-width:820px}
+#drawTools{flex:1;justify-content:space-evenly;max-width:900px}
 #drawTools button{flex:1}
 #drawTools .ico{width:19px;height:19px}
 #dash{width:76px}
@@ -144,6 +144,11 @@ h3{font-size:12px;font-weight:700;letter-spacing:.03em;color:#506368;display:fle
 .segment button{flex:1;border:none;background:transparent;min-height:28px;font-size:12px;padding:4px}
 .segment button.active{background:white;box-shadow:0 1px 4px #2544421f;color:var(--green)}
 .segment .ico{width:16px;height:16px}
+.stroke-modes{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:6px}
+.stroke-modes button{padding:7px 2px;min-height:42px;font-size:12px;gap:5px}
+.stroke-modes button[aria-pressed=true]{color:var(--green);border-color:#219c8b;background:#eaf8f5}
+.stroke-guide{display:flex;align-items:flex-start;gap:7px;padding:10px;border-radius:7px;background:#f3f8f7;font-size:12px;line-height:1.6;color:#405655}
+.stroke-guide .ico{color:var(--green)}
 .line-options{display:grid;gap:6px}
 .drag-guide{display:grid;gap:5px;padding:10px;background:#f3f8f7;border-radius:7px;color:#405655;font-size:12px;line-height:1.45}
 .drag-guide strong{display:flex;align-items:center;gap:6px;color:var(--green)}
@@ -348,7 +353,7 @@ button>svg,button>span,button>i,button>b,button>svg *{pointer-events:none}
  .touch #app{--right:238px;--side:194px}
  .touch #drawTools button{padding-inline:3px;min-width:42px}
  .touch .tools select{width:69px;padding-inline:2px}
- .touch #drawTools{min-width:429px}
+ .touch #drawTools{min-width:472px}
  .touch .tools #snap,.touch .tools #ortho,.touch .tools #fit{flex-direction:column;gap:0}
  .touch #panelName{font-size:13px}
  .touch #measure{display:none}
@@ -388,7 +393,7 @@ button>svg,button>span,button>i,button>b,button>svg *{pointer-events:none}
  #app #parts .survey-options button{font-size:11px;gap:3px}
  #parts .survey-options i{margin:0;width:13px}
  #app .tools{overflow-x:auto;justify-content:flex-start}
- #app #drawTools{min-width:409px}
+ #app #drawTools{min-width:450px}
  #app #touchActions button,#app #narrowActions button{font-size:12px;padding-inline:5px}
 }
 @media screen and (max-width:1090px){
@@ -1313,6 +1318,96 @@ button>svg,button>span,button>i,button>b,button>svg *{pointer-events:none}
 <script>
 (function () {
   'use strict';
+  const CAD = window.CAD;
+  const distance = (a, b) => Math.hypot(b.x - a.x, b.y - a.y);
+
+  // All tolerances here are in screen pixels. The editor converts the result to mm.
+  // Iterative Douglas–Peucker keeps deliberate bends and discards hand tremor.
+  function simplify(points, tolerance) {
+    const keep = new Set([0, points.length - 1]);
+    const ranges = [[0, points.length - 1]];
+    while (ranges.length) {
+      const [first, last] = ranges.pop(), a = points[first], b = points[last];
+      const dx = b.x - a.x, dy = b.y - a.y, length2 = dx * dx + dy * dy;
+      let at = -1, max = tolerance * tolerance;
+      for (let i = first + 1; i < last; i++) {
+        const x = points[i].x - a.x, y = points[i].y - a.y;
+        const t = length2 ? Math.max(0, Math.min(1, (dx * x + dy * y) / length2)) : 0;
+        const d2 = (x - t * dx) ** 2 + (y - t * dy) ** 2;
+        if (d2 > max) { at = i; max = d2; }
+      }
+      if (at < 0) continue;
+      keep.add(at);
+      ranges.push([first, at], [at, last]);
+    }
+    return points.filter((_, i) => keep.has(i));
+  }
+
+  function bounds(points) {
+    let left = Infinity, right = -Infinity, top = Infinity, bottom = -Infinity;
+    for (const p of points) {
+      left = Math.min(left, p.x); right = Math.max(right, p.x);
+      top = Math.min(top, p.y); bottom = Math.max(bottom, p.y);
+    }
+    return {left, top, right, bottom, width:right - left, height:bottom - top};
+  }
+
+  function rectangle(box, angle) {
+    const {left, top, right, bottom, width, height} = box;
+    if (Math.min(width, height) < 5) return null;
+    const c = Math.cos(angle), s = Math.sin(angle);
+    const corner = (x, y) => ({x:c*x - s*y, y:s*x + c*y});
+    return {rectangle:true, pts:[corner(left,top), corner(right,top), corner(right,bottom), corner(left,bottom)]};
+  }
+
+  function fitLoop(points, ortho, force) {
+    if (points.length < 4) return null;
+    let x = 0, y = 0, length = 0, twiceArea = 0;
+    // Multiplying each edge angle by four makes all four sides vote for the same
+    // direction, regardless of the starting corner or the direction of the stroke.
+    for (let i = 0; i < points.length; i++) {
+      const a = points[i], b = points[(i + 1) % points.length];
+      twiceArea += a.x*b.y - a.y*b.x;
+      if (i === points.length - 1) break;
+      const len = distance(a, b), theta = 4 * Math.atan2(b.y - a.y, b.x - a.x);
+      x += len * Math.cos(theta); y += len * Math.sin(theta); length += len;
+    }
+    const gap = distance(points[0], points.at(-1));
+    if (gap > Math.max(10, length * .12) || !length) return null;
+    if (!force && Math.hypot(x, y) < .45 * length) return null;
+    let angle = Math.atan2(y, x) / 4;
+    if (Math.abs(angle) < Math.PI / 180) angle = 0;
+    const c = Math.cos(angle), s = Math.sin(angle);
+    const box = bounds(points.map(p => ({x:c*p.x + s*p.y, y:c*p.y - s*p.x})));
+    const area = box.width * box.height;
+    if (!area || (!force && (Math.abs(twiceArea) < 1.32 * area ||
+        length + gap > 2.6 * (box.width + box.height)))) return null;
+    return ortho ? rectangle(bounds(points), 0) : rectangle(box, angle);
+  }
+
+  CAD.fitFreehand = function (points, mode = 'auto', ortho = false) {
+    if (points.length < 2) return null;
+    const box = bounds(points), span = Math.hypot(box.width, box.height);
+    if (span < 5) return null;
+    const a = points[0], b = points.at(-1);
+    if (mode === 'raw') return {pts:simplify(points, .65)};
+    if (mode === 'line') return distance(a, b) < 4 ? null : {pts:[a, b]};
+    const outline = simplify(points, Math.max(2, span * .021));
+    const fitted = fitLoop(outline, ortho, mode === 'rect');
+    if (fitted) return fitted;
+    if (mode === 'rect') return rectangle(box, 0);
+
+    // The end points define the grade, even for a very slight slope.
+    const pts = simplify(outline, Math.max(6, span * .095));
+    if (pts.length === 2 && distance(a, b) < 4) return null;
+    return {pts};
+  };
+})();
+
+</script>
+<script>
+(function () {
+  'use strict';
   const CAD = window.CAD = window.CAD || {};
   CAD.boundaryRed = '#c04c45';
   CAD.meterBlue = '#236caa';
@@ -1564,6 +1659,8 @@ const icons={
  help:'M22 12a10 10 0 1 1-20 0 10 10 0 1 1 20 0M9 9a3 3 0 1 1 5 2c-1.4 1-2 1-2 3M12 17v.2',
  undo:'M9 5 3 11l6 6M3 11h11q7 0 7 8',redo:'M15 5l6 6-6 6M21 11H10q-7 0-7 8',
  select:'M4 3l16 10-7 1 4 6-3 1.5-4-6-4 5z',
+ freehand:'M10 13l1-4L18.5 1.5l3.5 3.5L14.5 12zM16.5 3.5L20 7M7 8C2 9 1 14 5 15c3 1 7-1 6 2-1 2-5 2-6 4 3 2 9-3 16-1',
+ sketch:'M2 15C6 7 10 3 11 7c1 3-5 13-2 12 3-1 6-12 8-10 2 2-4 11 5 5',
  multi:'M3 3h7v7H3zM5 6l1.5 1.5L9 5M14 3h7v7h-7zM3 14h7v7H3zM14 14h7v7h-7zM16 17l1.5 1.5L20 16',
  line:'M7 17 17 7M3 17h4v4H3zM17 3h4v4h-4z',band:'M3 16 16 3M8 21 21 8',
  rect:'M3 5h18v14H3z',polygon:'M12 2 2 10l4 11h12l4-11z',
@@ -1595,7 +1692,8 @@ const icons={
 function icon(name){
  return '<svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="'+icons[name]+'" '+(['grip','more'].includes(name)?'stroke-width="3"':'')+'/></svg>';
 }
-const toolsList={select:['選択','V'],line:['直線','L'],band:['二重線','W'],rect:['四角','B'],polygon:['多角形','P'],circle:['円','C'],ellipse:['楕円','E'],dim:['寸法','D'],text:['文字','T'],leader:['引出し','A']};
+const toolsList={select:['選択','V'],freehand:['手書き','H'],line:['直線','L'],band:['二重線','W'],rect:['四角','B'],polygon:['多角形','P'],circle:['円','C'],ellipse:['楕円','E'],dim:['寸法','D'],text:['文字','T'],leader:['引出し','A']};
+const strokeModes={auto:['自動','freehand'],line:['直線','line'],rect:['四角','rect'],raw:['補正なし','sketch']};
 const scaleList=[50,100,200,250,300,500], weights=[0.13,0.18,0.25,0.35,0.5,0.7];
 const colors={'黒':'#202b30','赤':CAD.boundaryRed,'青':'#236caa','茶':'#80503e','灰':'#77858b'};
 const surveyStyles={
@@ -2414,6 +2512,7 @@ const A={
    '<p>直線・道路・二重線・側溝・CB塀は、1点目に緑の丸が付き、2点目で線が確定します。続けてタップすると延長できます。「終了」でも選択に戻ります。</p>'+
    '<p>敷地境界、建物、隣地、多角形は3点以上をタップして「確定」を押します。杭や桝は部品を選んで置く位置をタップします。</p>'+
    '<p>2本指で拡大・縮小と画面移動ができます。文字はダブルタップで編集できます。右のパネルが隠れているときは「設定・編集」をタップします。</p><h3>共通操作とPCの使い方</h3>':'')+
+  '<h3>手書き（H）</h3><p>指・ペン・マウスでなぞると補正後の形が緑で見えます。離すと選んだ線の色で確定します。斜めの線は傾きを保ちます。四角は一筆で始点の近くまで囲みます。右側の作図設定から「直線」「四角」「補正なし」も選べます。水平・垂直にそろえるには「直交」をオンにします。</p>'+
   '<p>部品名は任意です。「部品の管理」で名前を消すと、次から名前なしで置けます。名前がある場合は文字を単独で移動・編集・削除できます。「音声コメント」で寸法などを追記できます。</p>'+
   '<p>トラバーには、図面ごとに「1」「2」「3」…と測点番号が付きます。コピーして置くときも、続きの番号が付きます。</p>'+
   '<h3>図形を選んで編集</h3><p>「選択」に戻り、部品や線、図形の輪郭、寸法、文字を1つ押します。</p>'+
@@ -3514,7 +3613,7 @@ const A={
    '<div class="segment arrow-options" role="group" aria-label="矢印の位置">'+buttons+'</div></div>';
  }
  A.syncLineFields=function(s){
-  const band=s.type==='band',key=band?'pathLength':'length';
+  const key=s.type==='band'||s.pts.length>2?'pathLength':'length';
   $('fields').querySelector('[data-key="'+key+'"]').value=displayLength(s);
   this.syncPartControls();
  };
@@ -3531,6 +3630,20 @@ const A={
  }
  function attributes(s,type,placed){
   let html='';
+  if(type==='freehand'){
+   const buttons=Object.entries(strokeModes).map(([mode,[label,id]])=>
+    '<button type="button" data-stroke="'+mode+'" aria-pressed="'+(s.strokeMode===mode)+'">'+icon(id)+label+'</button>');
+   const tips={
+    auto:'線は描いた傾きのまま整います。四角は一筆で始点の近くまで囲みます。',
+    line:'どんな軌跡でも、描き始めと終わりを直線で結びます。',
+    rect:'一筆で囲むと傾いた四角も描けます。対角にドラッグすると水平な四角になります。',
+    raw:'線の曲がりを残します。スナップと直交は使いません。'
+   };
+   html='<div class="stroke-modes" role="group" aria-label="手書きの補正">'+buttons.join('')+'</div>'+
+    '<p class="muted">'+tips[s.strokeMode]+'</p>';
+   if(s.strokeMode!=='raw')html+='<div class="stroke-guide">'+icon('line')+
+    (A.ortho?'直交がオンです。斜めに描くときはオフにします。':'わずかな傾きもそのまま。水平・垂直にそろえるときは「直交」をオンにします。')+'</div>';
+  }
   const part=type==='symbol'||(type==='band'&&(placed||A.part));
   if(['line','rect','polygon'].includes(type))html+=surveyOptions(type,[s]);
   if(['symbol','line','band'].includes(type))html+=noteOptions(s,type);
@@ -3570,7 +3683,7 @@ const A={
   }
   if(['dim','leader'].includes(type))html+=number('size','文字 (mm)',s.size||2.4,0.1,100);
   if(placed&&type==='line'){
-   html+=number('length','長さ (mm)',displayLength(s),0.01)+
+   html+=(s.pts.length>2?number('pathLength','全長 (mm)',displayLength(s),0.01):number('length','長さ (mm)',displayLength(s),0.01))+
     A.turnControls(number('angle','回転角度 (°)',rotationAngle(s)))+dragGuide();
   }
   if(placed&&s.rectangle)html+=number('rectW','幅 (mm)',distance(s.pts[0],s.pts[1]),0.01)+number('rectH','高さ (mm)',distance(s.pts[0],s.pts[3]),0.01);
@@ -3705,6 +3818,10 @@ const A={
  };
  $('fields').onclick=e=>{
   const b=e.target.closest('button');if(!b)return;
+  if(b.dataset.stroke){
+   A.pen.strokeMode=b.dataset.stroke;A.marker=null;A.refresh();
+   A.closeInspector();$('drawing').focus({preventScroll:true});return;
+  }
   // Touch activation can leave focus on the textarea. Blur commits it via onchange.
   if(b.dataset.action==='applyText'){
    b.closest('.text-entry').querySelector('textarea').blur();
@@ -3856,6 +3973,12 @@ const A={
    if(this.snap)return '赤いガイドで端点や中点に合わせられます';
   }
   if(this.ctrlHeld||this.space)return '左ドラッグで画面を移動';
+  if(this.tool==='freehand'){
+   const mode=this.pen.strokeMode;
+   if(this.drag?.shape)return '離して確定　'+(this.drag.shape.rectangle?'四角':mode==='raw'?'手書き線':this.drag.shape.pts.length>2?'折れ線':'直線');
+   return mode==='raw'?'自由になぞって離す':mode==='rect'?'一筆で囲むか、対角にドラッグ':
+    mode==='line'?'始点から終点までドラッグして離す':'なぞって離すと直線に　一筆で囲むと四角に';
+  }
   if(this.part?.kind==='traverse'&&!this.queuedText){
    return '次の測点 '+this.nextTraverseNo()+(this.touchMode?'　タップで配置　長押しで終了':'　クリックで配置　R で90°回転　右クリックか Esc で終了');
   }
@@ -4269,6 +4392,17 @@ const A={
     if(pick)out+=pinGrip(pick.p,source.id,0,d?.kind==='memoStart',pick.label);
    }
   }
+  if(d?.kind==='freehand'){
+   const points=pts=>pts.map(p=>p.x+','+p.y).join(' ');
+   const trace=d.samples.map(p=>this.world(p)),raw=this.pen.strokeMode==='raw';
+   const shape=d.shape;
+   out+='<polyline data-ink="" points="'+points(trace)+'" fill="none" stroke="'+esc(this.pen.color)+'" stroke-linejoin="round" stroke-linecap="round" stroke-width="'+Math.max(1.7/k,this.pen.weight*scale)+'" opacity="'+(raw?1:.42)+'"/>';
+   if(shape&&!raw){
+    const path=shape.rectangle?[...shape.pts,shape.pts[0]]:shape.pts;
+    out+='<polyline data-correction="" points="'+points(path)+'" fill="none" stroke="#078271" stroke-width="'+1.8/k+'" stroke-linejoin="round"/>';
+    for(const p of shape.pts)out+='<circle cx="'+p.x+'" cy="'+p.y+'" r="'+3/k+'" stroke="white" stroke-width="'+1/k+'" fill="#078271"/>';
+   }
+  }
   if(d?.kind==='box'&&d.moved){
    const forward=d.a.x<=d.b.x;out+=box(boxOf(d.a,d.b),forward?'#2474bf':'#138472',0,forward?'#2474bf14':'#13847214');
   }
@@ -4319,7 +4453,7 @@ const A={
    this.tool==='copyPath'?(CAD.isPath(this.pen)?'線のコピー':'図形のコピー'):CAD.partTitle(this.part)||surveyStyles[this.pen?.surveyType]?.title||toolsList[this.tool]?.[0]||({pan:'画面移動',paper:'用紙移動',base:'基準点',connect:'引出し線'})[this.tool];
   $('hint').textContent=this.hint();
   const guide=$('drawHint');
-  if(this.touchMode&&guide&&guide.textContent!==$('hint').textContent)guide.textContent=$('hint').textContent;
+  if((this.touchMode||this.tool==='freehand')&&guide&&guide.textContent!==$('hint').textContent)guide.textContent=$('hint').textContent;
   if(c)$('xy').textContent='X '+round(c.x,1)+'　Y '+round(c.y,1)+' mm';
   const [start,end]=d?.kind==='endpoint'?(d.index?[d.fixed,c]:[c,d.fixed]):[this.draft.at(-1),c];
   $('measure').textContent=(this.number?'入力 '+this.number+'　':'')+(start&&end?round(distance(start,end))+' mm　'+round(angleOf(start,end),1)+'°':'');
@@ -4327,6 +4461,11 @@ const A={
    $('measure').textContent='幅 '+round(2*Math.abs(end.x-start.x))+' × 高さ '+round(2*Math.abs(end.y-start.y))+' mm';
   }
   if(ends&&d?.kind==='rotate')$('measure').textContent=round(degrees(rotationAngle(d.s)),2)+'°';
+  if(d?.kind==='freehand'&&d.shape){
+   const [a,b,,h]=d.shape.pts;
+   $('measure').textContent=d.shape.rectangle?'幅 '+round(distance(a,b))+' × 高さ '+round(distance(a,h))+' mm':
+    d.shape.pts.length===2?round(distance(a,b))+' mm　'+round(angleOf(a,b),1)+'°':'';
+  }
  };
  const within=(p,b,r=0)=>p.x>=b.x-r&&p.y>=b.y-r&&p.x<=b.x+b.w+r&&p.y<=b.y+b.h+r;
  function segDistance(point,[a,b]){
@@ -4493,7 +4632,7 @@ const A={
  A.snapPoint=function(p,shift,edit=null,axis=null){
   this.marker=null;this.alignment=null;
   if(edit)edit.alignment=null;
-  if(!edit&&['select','pan','paper','connect'].includes(this.tool))return p;
+  if(!edit&&(['select','pan','paper','connect'].includes(this.tool)||this.pen?.strokeMode==='raw'))return p;
   const prev=edit?.fixed||this.draft.at(-1),tol=9/this.view.k;
   let best=tol,result=p;
   const lockAngle=!axis&&prev&&(this.ortho||shift)&&!['rect','ellipse'].includes(this.tool)&&!(this.tool==='dim'&&this.draft.length===2);
@@ -4739,7 +4878,7 @@ const A={
     hold={id:e.pointerId,x:e.clientX,y:e.clientY,start:e.timeStamp,tool:this.tool,
      draft:this.draft,timer:setTimeout(finishHold,holdMs)};
    }
-   if(['select','paper','pan'].includes(this.tool))return;
+   if(['select','paper','pan','freehand'].includes(this.tool))return;
    if(this.tool==='connect'&&this.memoStartAt(this.world(this.screen(e))))return;
    handle(e);svg.focus({preventScroll:true});svg.setPointerCapture(e.pointerId);
    placing=true;updatePointer(e);this.overlay();
@@ -5330,7 +5469,8 @@ const A={
    this.pen.noteKind=CAD.diameterNoteKind(textSource);
   }
   // Keep site styles and the next annotation local to the active drawing tool.
-  if(!part&&['line','band','rect','polygon','ellipse'].includes(tool))this.pen={...this.style,commentSize:CAD.defaultCommentSize};
+  if(!part&&['line','band','rect','polygon','ellipse','freehand'].includes(tool))this.pen={...this.style,commentSize:CAD.defaultCommentSize};
+  if(tool==='freehand')this.pen.strokeMode='auto';
   if(surveyType){setSurveyStyle(this.pen,tool,surveyType);this.pen.arrow='none'}
   if(part){
    this.part={...part,angle:0,commentSize:CAD.defaultCommentSize};
@@ -5643,6 +5783,48 @@ const A={
   A.drag={kind,start:A.screen(e),last:A.screen(e),...data};
   svg.setPointerCapture(e.pointerId);
  }
+ function drawStroke(d,e){
+  if(d.pointerId!==e.pointerId)return;
+  const now=A.screen(e),points=d.samples;
+  // Record coalesced pen samples too. Keep the last lift precise and bound long strokes.
+  function append(p,final=false){
+   const gap=distance(points.at(-1),p);
+   if(gap<(final ? .01 : 1.25))return;
+   if(points.length>=2048){
+    let n=1;
+    for(let i=2;i<points.length;i+=2)points[n++]=points[i];
+    points.length=n;
+   }
+   points.push(p);
+  }
+  for(const sample of e.getCoalescedEvents?.()||[]){
+   append(pt(now.x+sample.clientX-e.clientX,now.y+sample.clientY-e.clientY));
+  }
+  append(now,e.type==='pointerup');
+  if(distance(d.start,now)>=4)d.moved=true;
+  A.raw=A.cursor=A.world(now);A.marker=null;
+  const mode=A.pen.strokeMode,fit=CAD.fitFreehand(points,mode,A.ortho);
+  d.shape=null;
+  if(!fit)return;
+  const pts=fit.pts.map(p=>A.world(p));
+  if(fit.rectangle){
+   d.shape={...create('polygon',pts),rectangle:true};
+   return;
+  }
+  if(mode!=='raw'&&pts.length===2){
+   // A deliberate slope must survive the usual axis-alignment guides.
+   const a=d.anchor,b=A.snapPoint(pts[1],false);
+   pts[0]=a;pts[1]=b;
+   if(A.ortho||e.shiftKey){
+    const step=A.ortho?90:45,angle=angleOf(a,b);
+    const locked=Math.round(angle/step)*step;
+    pts[1]=polar(a,distance(a,b)*Math.cos((locked-angle)*Math.PI/180),locked);
+   }
+   if(distance(pts[0],pts[1])*A.view.k<3)return;
+   A.cursor=pts[1];
+  }
+  d.shape=create('line',pts);
+ }
  function dragLink(d,now){
   // Dragging from the link button onto the outline sets the start in a single gesture.
   const pick=A.pickMemoPin(d.s,A.world(now));
@@ -5777,6 +5959,10 @@ const A={
   }
   updatePointer(e);
   const p=A.raw;
+  if(A.tool==='freehand'){
+   startDrag('freehand',e,{pointerId:e.pointerId,anchor:A.cursor,samples:[A.screen(e)]});
+   A.overlay();return;
+  }
   if(A.tool==='connect'){
    const start=A.memoStartAt(p);
    if(start){
@@ -5828,6 +6014,7 @@ const A={
  svg.onpointermove=e=>{
   const d=A.drag;
   if(!d){A.ctrlHeld=e.ctrlKey;updatePointer(e);A.overlay();return}
+  if(d.kind==='freehand'){drawStroke(d,e);A.overlay();return}
   const now=A.screen(e);
   if(!d.moved&&distance(now,d.start)<(e.pointerType==='touch'?(A.multiSelect?10:6):3))return;
   d.moved=true;
@@ -5854,6 +6041,11 @@ const A={
  };
  function drop(abort=false){
   const d=A.drag;if(!d)return;A.drag=null;
+  if(d.kind==='freehand'){
+   A.cursor=A.raw=A.marker=null;
+   if(!abort&&d.shape)commit(d.shape);else A.overlay();
+   return;
+  }
   if(d.kind==='endpoint'||(d.kind==='move'&&d.s)){A.marker=null;A.cursor=A.raw;A.cache=null;A.guideRefs=null}
   if(abort){
    if(d.kind==='memoStart')A.memoStart=d.previous;
@@ -5890,6 +6082,10 @@ const A={
  }
  svg.onpointerup=e=>{
   const d=A.drag;
+  if(d?.kind==='freehand'){
+   if(d.pointerId!==e.pointerId)return;
+   drawStroke(d,e);drop();return;
+  }
   if(d?.kind==='link'&&d.moved&&d.s.type!=='text')dragLink(d,A.screen(e));
   if(d&&(d.kind==='memoStart'||d.kind==='memoPin')){
    const now=A.screen(e);
@@ -5907,6 +6103,9 @@ const A={
   drop();
  };
  svg.onpointercancel=()=>drop(true);
+ svg.addEventListener('lostpointercapture',e=>{
+  if(A.drag?.kind==='freehand'&&A.drag.pointerId===e.pointerId&&!svg.hasPointerCapture(e.pointerId))drop(true);
+ });
  svg.onpointerleave=()=>{if(!A.drag){A.cursor=null;A.overlay()}};
  svg.ondblclick=e=>{
   e.preventDefault();

@@ -2507,6 +2507,7 @@ const A={
   '<h3>下書きとバックアップ</h3><p>「新規」で現場名を入れ、白紙から作成します。下書きはこの端末のブラウザに自動保存されます。上部の現場名はいつでも変更できます。「下書き一覧」で図面を選ぶと続きから編集できます。</p>'+
   '<p>「一括バックアップ」で全現場をJSONに書き出せます。別の端末では「下書き一覧」から「一括読み込み」を選びます。端末間の自動同期はありません。ブラウザのデータ削除や空き容量の不足に備え、こまめに書き出してください。</p>'+
   (A.touchMode?'<h3>タップで作図</h3><p>手書きでは指やペンを置いたまま止めても、続けて描けます。終わるときは画面下の「終了」を押します。</p>'+
+   '<p>「選択」では、アイコンや線の端の丸を押したまま待ってから動かせます。移動・伸縮・回転の途中で指やペンを止めても、離すまで操作が続きます。</p>'+
    '<p>部品や直線などは、図面を1本指で約0.5秒長押しすると連続配置や線を終了します。始点だけなら取り消します。多角形は3点以上で閉じます。</p>'+
    '<p>「選択」に戻って画面下の「複数選択」を押します。図形をタップすると追加、再タップで解除できます。余白をドラッグして範囲を追加することもできます。部品名やメモは文字も選んでください。</p>'+
    '<p>2件以上選んで「まとめてコピー」を押し、貼り付けたい中心をタップします。続けて何組でも置けます。「コピー終了」か長押しで終わります。</p>'+
@@ -4834,7 +4835,7 @@ const A={
    if(!hold)return;
    const {id,tool,draft}=hold;
    cancelHold();
-   if(fingers.size!==1||!fingers.has(id)||pinch||A.drag?.moved||['memoPin','memoStart'].includes(A.drag?.kind)||
+   if(!placing||fingers.size!==1||!fingers.has(id)||pinch||A.drag||
       tool!==A.tool||draft!==A.draft||document.hidden||$('dialog').open)return;
    // Consume the release before switching tools, so it cannot place another point.
    heldId=id;placing=false;lastTap=null;clearCursor();
@@ -4874,15 +4875,14 @@ const A={
     }
     return;
    }
-   // A stroke can start with a stationary pen. Keep pinch handling above,
-   // but never arm the long-press shortcut for freehand drawing.
-   if(this.space||e.ctrlKey||this.tool==='freehand')return;
+   // Only point placement uses long press to finish. A drag can start with
+   // a stationary finger or pen, including on an endpoint or resize handle.
+   if(this.space||e.ctrlKey||['select','paper','pan','freehand'].includes(this.tool))return;
+   if(this.tool==='connect'&&this.memoStartAt(this.world(this.screen(e))))return;
    if(e.isPrimary){
     hold={id:e.pointerId,x:e.clientX,y:e.clientY,start:e.timeStamp,tool:this.tool,
      draft:this.draft,timer:setTimeout(finishHold,holdMs)};
    }
-   if(['select','paper','pan'].includes(this.tool))return;
-   if(this.tool==='connect'&&this.memoStartAt(this.world(this.screen(e))))return;
    handle(e);svg.focus({preventScroll:true});svg.setPointerCapture(e.pointerId);
    placing=true;updatePointer(e);this.overlay();
   },true);
@@ -4929,6 +4929,10 @@ const A={
     clearCursor();A.overlay();return;
    }
    const drag=A.drag;
+   // A long hold on a tap-only button must not trigger an accidental action.
+   if(drag?.tapStart!=null&&e.timeStamp-drag.tapStart>=holdMs){
+    lastTap=null;drop(true);return;
+   }
    if(!cancelled&&drag?.kind==='move'&&!drag.moved&&A.sel.size===1){
     const s=drag.source,now=performance.now(),p=A.screen(e);
     if(s.id===lastTap?.id&&now-lastTap.time<390&&distance(p,lastTap.p)<18&&
@@ -5986,7 +5990,8 @@ const A={
   const handle=A.lineTurnAt(p,turn)?'rotate':A.symbolHandleAt(p,ends?A.lineActionHandles(ends,turn):A.symbolHandles());
   if(handle){
    const s=A.selected()[0];
-   if(['link','copy','delete','edit'].includes(handle))startDrag(handle,e,{s,pointerId:e.pointerId});
+   if(handle==='link')startDrag(handle,e,{s,pointerId:e.pointerId});
+   else if(['copy','delete','edit'].includes(handle))startDrag(handle,e,{s,pointerId:e.pointerId,tapStart:e.timeStamp});
    else if(handle==='rotate')startRotation(e,s,ends,turn);
    else startResize(e,s,p);
    A.overlay();return;

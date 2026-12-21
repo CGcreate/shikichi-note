@@ -2579,6 +2579,7 @@ const A={
  $('save').onclick=()=>A.save();
  $('print').onclick=()=>{A.preparePrint();window.print()};
  $('help').onclick=()=>A.modal('操作ガイド',
+  '<h3>線と線の間を測る</h3><p>「スナップ」をオンにして「寸法」を選びます。線の途中に近づくと赤い「線上」の印が出ます。上下の線なら2点目を始点の真上か真下に近づけて、赤い縦のガイドに合わせます。左右の線は横のガイドに合わせます。最後に寸法を表示する位置を指定します。</p>'+
   '<h3>JPEGに追記</h3><p>「JPEGに追記」で画像を選ぶと、別の下書きに背景として配置します。元画像の文字や線を隠すには「修正テープ」を選び、対角にドラッグするか、範囲の角を2点指定します。「選択」に戻ると白いテープを移動・伸縮・削除できます。</p>'+
   '<p>文字や線、部品はテープの上に追加できます。再編集には下書きか「保存」のJSONを、共有には「ダウンロード」のJPEGやPDFを使います。JSONにはテープの下の元画像も含まれます。</p>'+
   '<h3>下書きとバックアップ</h3><p>「新規」で現場名を入れ、白紙から作成します。下書きはこの端末のブラウザに自動保存されます。上部の現場名はいつでも変更できます。「下書き一覧」で図面を選ぶと続きから編集できます。</p>'+
@@ -3753,6 +3754,7 @@ const A={
     '<p class="muted">目地の間隔を 0 にすると二本線のみになります。</p>';
   }
   if(type==='dim')html+=select('unit','表示単位',units,s.unit)+(placed?str('text','表示文字（空欄で自動）',s.text):'');
+  if(type==='dim'&&!placed)html+='<p class="muted">スナップをオンにすると、線の途中でも赤い「線上」の印に合わせられます。2点目は始点の真上・真下や真横に近づけるとそろいます。</p>';
   if(type==='circle'&&placed)html+=number('radius','半径 (mm)',s.radius,0.01);
   if(type==='ellipse'&&placed){
    html+=number('width','幅 (mm)',s.width,.01)+number('height','高さ (mm)',s.height,.01)+
@@ -4347,11 +4349,12 @@ const A={
    '<circle data-memo-anchor="'+esc(id)+'" r="'+r+'" fill="'+color+'" stroke="white" stroke-width="2"/>'+inside+hint+'</g>';
  }
  const guideRed='#e22c38';
- const guideKinds={mid:'中点',center:'中心',intersection:'交点'};
+ const guideKinds={mid:'中点',center:'中心',intersection:'交点',edge:'線上'};
  const jointName=kind=>guideKinds[kind]||({base:'基準点',grid:'格子'})[kind]||'端点';
  function visibleAlignment(){
   const {drag,cursor:end}=A;
-  if(!A.snap||!end||(drag?drag.kind!=='endpoint'||!drag.moved:!drawingPath()))return null;
+  const onEdge=A.tool==='dim'&&A.marker==='edge'&&A.draft.length<2;
+  if(!A.snap||!end||(drag?drag.kind!=='endpoint'||!drag.moved:!drawingPath()&&!onEdge))return null;
   const fixed=drag?.fixed||A.draft.at(-1);
   if(fixed&&distance(fixed,end)<.01)return null;
   let a=(drag||A).alignment;
@@ -4573,7 +4576,7 @@ const A={
    }
    if(!d&&alignment)out+=alignmentGuides(alignment,k);
    if(this.marker&&!alignment?.joint){
-    const label={end:'端点',mid:'中点',intersection:'交点',base:'基準点',center:'中心',grid:'格子'}[this.marker];
+    const label=jointName(this.marker);
     out+='<g transform="translate('+c.x+' '+c.y+') scale('+1/k+')"><rect x="-5" y="-5" width="10" height="10" fill="#ffffff90" stroke="#e07829" stroke-width="2"/><text x="9" y="'+(d?5:-10)+'" font-size="12" fill="#9c5214">'+label+'</text></g>';
    }
   }
@@ -4608,10 +4611,11 @@ const A={
   }
  };
  const within=(p,b,r=0)=>p.x>=b.x-r&&p.y>=b.y-r&&p.x<=b.x+b.w+r&&p.y<=b.y+b.h+r;
- function segDistance(point,[a,b]){
+ function nearestOnSegment(point,[a,b]){
   const dx=b.x-a.x,dy=b.y-a.y,t=clamp(((point.x-a.x)*dx+(point.y-a.y)*dy)/(dx*dx+dy*dy||1),0,1);
-  return distance(point,pt(a.x+dx*t,a.y+dy*t));
+  return pt(a.x+dx*t,a.y+dy*t);
  }
+ const segDistance=(p,segment)=>distance(p,nearestOnSegment(p,segment));
  function cache(){
   return A.cache??=A.doc.shapes.map(s=>({s,b:CAD.bounds(s,A.doc.paper.scale),...CAD.snapData(s,A.doc.paper.scale)}));
  }
@@ -4748,6 +4752,41 @@ const A={
    for(const circle of circles)ellipseCross(ellipses[i],{p:circle.p,width:circle.radius*2,height:circle.radius*2},p,tol,offer);
   }
  }
+ // For a dimension, measure to the visible stroke even between its snap points.
+ // Intersect the measuring axis with the finite segment, so a sloping target
+ // stays under the marker when the second point aligns with the first.
+ function dimensionSnap(p,start,locked){
+  const touch=A.pointerType==='touch'||A.pointerType==='pen';
+  const radius=(touch?14:10)/A.view.k,align=(touch?9:6)/A.view.k;
+  let guide=null,nearest=null,best=radius;
+  if(start){
+   const dx=p.x-start.x,dy=p.y-start.y,len=Math.hypot(dx,dy);
+   if(locked&&len>.01){
+    const v=radius/len;
+    guide=[pt(p.x-dx*v,p.y-dy*v),pt(p.x+dx*v,p.y+dy*v)];
+   }else if(Math.abs(dx)<=align&&Math.abs(dx)<Math.abs(dy)){
+    guide=[pt(start.x,p.y-radius),pt(start.x,p.y+radius)];
+   }else if(Math.abs(dy)<=align){
+    guide=[pt(p.x-radius,start.y),pt(p.x+radius,start.y)];
+   }
+  }
+  for(const {s,b,segments} of cache()){
+   if(s.tape||(!CAD.isPath(s)&&s.type!=='polygon')||!within(p,b,radius))continue;
+   // Band snap data starts with the hidden centerline, then the two visible edges.
+   const first=s.type==='band'?s.pts.length-1:0;
+   for(let i=first;i<segments.length;i++){
+    const segment=segments[i],q=nearestOnSegment(p,segment),gap=distance(p,q);
+    if(gap>=best)continue;
+    const cross=guide&&CAD.segmentIntersection(guide,segment);
+    const aligned=cross&&distance(p,cross)<=radius;
+    if(locked&&!aligned&&gap>.001)continue;
+    const hit=aligned?cross:q;
+    if(start&&distance(start,hit)<.01)continue;
+    best=gap;nearest=hit;
+   }
+  }
+  return nearest;
+ }
  A.snapPathMove=function(d,offset){
   d.guides=[];
   if(!this.snap)return offset;
@@ -4774,6 +4813,7 @@ const A={
   if(edit)edit.alignment=null;
   if(!edit&&(['select','pan','paper','connect','tape'].includes(this.tool)||this.pen?.strokeMode==='raw'))return p;
   const prev=edit?.fixed||this.draft.at(-1),tol=9/this.view.k;
+  const measuring=!edit&&this.tool==='dim'&&this.draft.length<2;
   let best=tol,result=p;
   const lockAngle=!axis&&prev&&(this.ortho||shift)&&!['rect','ellipse'].includes(this.tool)&&!(this.tool==='dim'&&this.draft.length===2);
   const constrain=q=>{
@@ -4784,7 +4824,7 @@ const A={
    return end;
   };
   function offer(q,kind){
-   if(edit&&distance(q,prev)<.01)return;
+   if((edit||measuring)&&prev&&distance(q,prev)<.01)return;
    if(axis&&(Math.abs((q.x-p.x)*axis.y-(q.y-p.y)*axis.x)>.001||
     (q.x-prev.x)*axis.x+(q.y-prev.y)*axis.y<.01))return;
    const d=distance(q,p);
@@ -4792,6 +4832,12 @@ const A={
   }
   if(this.snap){
    snapCandidates(p,tol,edit?.s,axis,offer);
+   if(measuring){
+    const exact=constrain(result);
+    if(this.marker)return exact;
+    const hit=dimensionSnap(constrain(p),prev,lockAngle);
+    if(hit){this.marker='edge';return hit}
+   }
    // Exact snaps and entered lengths take priority, followed by alignment, then grid.
    if(edit||drawingPath()){
     const owner=edit||this,band=this.tool==='band'&&this.part;
@@ -4905,7 +4951,8 @@ const A={
    case 'circle':return n?'円周をタップ':'中心をタップ';
    case 'ellipse':return n?'楕円を囲む枠の角をタップ':'楕円の中心をタップ';
    case 'rect':return n?'対角の点をタップ':'最初の角をタップ';
-   case 'dim':return ['始点をタップ','終点をタップ','引き出す位置をタップ'][n];
+   case 'dim':return ['始点をタップ','終点をタップ','引き出す位置をタップ'][n]+
+    (this.snap&&n<2?'　線の近くで「線上」に吸着':'');
    case 'leader':return n?'文字の位置をタップ':'引出し線の始点をタップ';
    case 'paper':return 'ドラッグで用紙枠を移動';
    case 'pan':return 'ドラッグで表示位置を移動';
@@ -5884,7 +5931,7 @@ const A={
  function pointClick(p,e){
   const tool=A.tool,d=A.draft;
   A.number='';A.alignment=null;A.guideRefs=null;
-  if(['line','band','polygon'].includes(tool))A.marker=null;
+  if(['line','band','polygon','dim'].includes(tool))A.marker=null;
   if(tool==='connect'){connectMemo(p,e);return}
   if(tool==='copyGroup'){
    const {shapes,origin}=A.groupCopy;

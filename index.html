@@ -2506,7 +2506,8 @@ const A={
  $('help').onclick=()=>A.modal('操作ガイド',
   '<h3>下書きとバックアップ</h3><p>「新規」で現場名を入れ、白紙から作成します。下書きはこの端末のブラウザに自動保存されます。上部の現場名はいつでも変更できます。「下書き一覧」で図面を選ぶと続きから編集できます。</p>'+
   '<p>「一括バックアップ」で全現場をJSONに書き出せます。別の端末では「下書き一覧」から「一括読み込み」を選びます。端末間の自動同期はありません。ブラウザのデータ削除や空き容量の不足に備え、こまめに書き出してください。</p>'+
-  (A.touchMode?'<h3>タップで作図</h3><p>図面を1本指で約0.5秒長押しすると、PCの右クリックと同じ操作になります。連続配置や線を終了し、始点だけなら取り消します。多角形は3点以上で閉じます。</p>'+
+  (A.touchMode?'<h3>タップで作図</h3><p>手書きでは指やペンを置いたまま止めても、続けて描けます。終わるときは画面下の「終了」を押します。</p>'+
+   '<p>部品や直線などは、図面を1本指で約0.5秒長押しすると連続配置や線を終了します。始点だけなら取り消します。多角形は3点以上で閉じます。</p>'+
    '<p>「選択」に戻って画面下の「複数選択」を押します。図形をタップすると追加、再タップで解除できます。余白をドラッグして範囲を追加することもできます。部品名やメモは文字も選んでください。</p>'+
    '<p>2件以上選んで「まとめてコピー」を押し、貼り付けたい中心をタップします。続けて何組でも置けます。「コピー終了」か長押しで終わります。</p>'+
    '<p>直線・道路・二重線・側溝・CB塀は、1点目に緑の丸が付き、2点目で線が確定します。続けてタップすると延長できます。「終了」でも選択に戻ります。</p>'+
@@ -4873,12 +4874,14 @@ const A={
     }
     return;
    }
-   if(this.space||e.ctrlKey)return;
+   // A stroke can start with a stationary pen. Keep pinch handling above,
+   // but never arm the long-press shortcut for freehand drawing.
+   if(this.space||e.ctrlKey||this.tool==='freehand')return;
    if(e.isPrimary){
     hold={id:e.pointerId,x:e.clientX,y:e.clientY,start:e.timeStamp,tool:this.tool,
      draft:this.draft,timer:setTimeout(finishHold,holdMs)};
    }
-   if(['select','paper','pan','freehand'].includes(this.tool))return;
+   if(['select','paper','pan'].includes(this.tool))return;
    if(this.tool==='connect'&&this.memoStartAt(this.world(this.screen(e))))return;
    handle(e);svg.focus({preventScroll:true});svg.setPointerCapture(e.pointerId);
    placing=true;updatePointer(e);this.overlay();

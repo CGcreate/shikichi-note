@@ -2510,7 +2510,8 @@ const A={
   '<h3>下書きとバックアップ</h3><p>「新規」で現場名を入れ、白紙から作成します。下書きはこの端末のブラウザに自動保存されます。上部の現場名はいつでも変更できます。「下書き一覧」で図面を選ぶと続きから編集できます。</p>'+
   '<p>「一括バックアップ」で全現場をJSONに書き出せます。別の端末では「下書き一覧」から「一括読み込み」を選びます。端末間の自動同期はありません。ブラウザのデータ削除や空き容量の不足に備え、こまめに書き出してください。</p>'+
   (A.touchMode?'<h3>タップで作図</h3><p>手書きでは指やペンを置いたまま止めても、続けて描けます。終わるときは画面下の「終了」を押します。</p>'+
-   '<p>「選択」では、アイコンや線の端の丸を押したまま待ってから動かせます。移動・伸縮・回転の途中で指やペンを止めても、離すまで操作が続きます。</p>'+
+   '<p>「選択」で線をタップし、動かしたい端の丸を指やペンでドラッグすると、長さと角度を同時に変えられます。斜めに動かすには「直交」をオフにします。回転矢印を使うと長さを保ったまま角度を変えられます。</p>'+
+   '<p>アイコンや線の端の丸を押したまま待ってから動かせます。移動・伸縮・回転の途中で指やペンを止めても、離すまで操作が続きます。</p>'+
    '<p>部品や直線などは、図面を1本指で約0.5秒長押しすると連続配置や線を終了します。始点だけなら取り消します。多角形は3点以上で閉じます。</p>'+
    '<p>「選択」に戻って画面下の「複数選択」を押します。図形をタップすると追加、再タップで解除できます。余白をドラッグして範囲を追加することもできます。部品名やメモは文字も選んでください。</p>'+
    '<p>2件以上選んで「まとめてコピー」を押し、貼り付けたい中心をタップします。続けて何組でも置けます。「コピー終了」か長押しで終わります。</p>'+
@@ -2542,7 +2543,7 @@ const A={
   '<p>選択ツールで左から右に囲むと窓選択、右から左は交差選択。Shift ＋クリックで追加・解除。文字はダブルクリックで編集できます。</p>'+
   '<p>直線や二重線を1本選び、動かしたい端の緑の回転矢印をドラッグします。反対の端を中心に、長さを保って回転します。<kbd>Shift</kbd> で15°刻みです。</p>'+
   '<p>数値やスライダーで調整するときは「始点を固定」「終点を固定」を選べます。丸の中の緑の点が固定側です。端をドラッグした後は、反対側が固定点になります。</p>'+
-  '<p>端の丸をドラッグすると線が伸縮します。<kbd>Alt</kbd> で長さと向きを変更し、<kbd>Alt</kbd>＋<kbd>Shift</kbd> で45°刻みにできます。「直交」がオンのときは水平・垂直に動きます。</p>'+
+  '<p>マウスで端の丸をドラッグすると、角度を保って線が伸縮します。<kbd>Alt</kbd> で長さと向きを同時に変更し、<kbd>Alt</kbd>＋<kbd>Shift</kbd> で45°刻みにできます。「直交」がオンのときは水平・垂直に動きます。</p>'+
   '<p>線を1本選んで中央をドラッグすると、長さや角度を保って移動します。スナップがオンなら始点・終点の両方に赤いガイドが出ます。始点で左右の位置、終点で高さを合わせることもできます。</p>'+
   '<p>スナップをオンにして直線・二重線・多角形を描くと、始点から水平・垂直にそろう位置に赤い破線が出ます。線の端を伸ばすときも同じです。斜めの線の中点は△、四角形の中心は◇、点に直接重なると赤い十字で示します。図面設定で「端点」「中点」「図形の中心」を切り替えられます。</p>'+
   '<p>直線を選び、右の「矢印」で「先端」を押すと終点に矢印が付きます。右の「敷地境界」で線と矢印を赤にできます。複数の直線もまとめて設定できます。</p>'+
@@ -4345,7 +4346,11 @@ const A={
    }
    if((d?.kind==='endpoint'||d?.kind==='rotate')&&d.moved){
     const rotating=d.kind==='rotate',anchor=rotating?turns[d.turn.side]:c;
-    const label=rotating?round(degrees(rotationAngle(d.s)),2)+'°':(pts.length>2?'区間 ':'')+round(distance(d.fixed,c))+' mm';
+    let label=rotating?round(degrees(rotationAngle(d.s)),2)+'°':(pts.length>2?'区間 ':'')+round(distance(d.fixed,c))+' mm';
+    if(d.kind==='endpoint'&&d.direct){
+     const angle=d.index?angleOf(d.fixed,c):angleOf(c,d.fixed);
+     label+='　'+degrees(round(angle,1)).toFixed(1)+'°';
+    }
     const w=label.length*7+18,px=anchor.x*k+this.view.x,py=anchor.y*k+this.view.y;
     const x=(clamp(px+12,4,stage.clientWidth-w-4)-this.view.x)/k;
     const y=(clamp(py<44?py+17:py-39,4,stage.clientHeight-27)-this.view.y)/k;
@@ -4786,7 +4791,10 @@ const A={
     if(this.multiSelect)return 'タップで追加・解除　余白をドラッグして範囲を追加';
     if(this.sel.size>1)return 'ドラッグでまとめて移動　複数選択で追加・解除';
     if(this.sel.size===1&&isDrawingText(this.selected()[0]))return '鉛筆で編集　青でコピー　緑でメモ　赤で削除　斜め矢印でサイズ';
-    if(this.sel.size===1&&CAD.isPath(this.selected()[0]))return '両端の丸で長さを調整　回転矢印で反対の端を固定して回転';
+    if(this.sel.size===1&&CAD.isPath(this.selected()[0])){
+     if(this.pointerType==='mouse')return '丸で伸縮　Alt＋ドラッグで長さと角度を変更　回転矢印で回転';
+     return this.ortho?'丸で水平・垂直に調整　斜めに動かすには「直交」をオフ':'両端の丸で長さと角度を同時に調整　回転矢印で角度だけ変更';
+    }
     if(this.sel.size===1)return '青でコピー　緑でメモ　赤で削除　斜め矢印でサイズ';
     return 'タップで選択　2本指で拡大・縮小と移動';
    case 'symbol':return this.queuedText?'アイコン、文字の順にタップ　長押しで中止':'タップで連続配置　長押しで終了';
@@ -5958,11 +5966,11 @@ const A={
   }
   A.paintShapes();A.syncPartControls();
  }
- function startEndpoint(e,{s,index}){
+ function startEndpoint(e,{s,index},direct){
   const origin=s.pts[index],fixed=s.pts[index?index-1:1],len=distance(fixed,origin);
   const axis=len?pt((origin.x-fixed.x)/len,(origin.y-fixed.y)/len):pt(index?1:-1,0);
   const art=$('art').children[A.doc.shapes.indexOf(s)];
-  startDrag('endpoint',e,{before:A.snapshot(),s,index,origin,fixed,axis,art});
+  startDrag('endpoint',e,{before:A.snapshot(),s,index,origin,fixed,axis,art,direct});
   A.cursor=origin;A.overlay();
  }
  function moveEndpoint(d,now,e){
@@ -5974,7 +5982,7 @@ const A={
    return pt(fixed.x+axis.x*length,fixed.y+axis.y*length);
   };
   let end;
-  if(e.altKey){
+  if(d.direct||e.altKey){
    end=A.snapPoint(p,e.shiftKey,d);
    if(distance(fixed,end)<.01){end=project(fixed);A.marker=null}
   }else{
@@ -6021,9 +6029,10 @@ const A={
    startDrag('box',e,{a:p,b:p,toggle:A.hit(p,e)?.id});
    A.overlay();return;
   }
-  // Shift alone toggles selection. Alt + Shift can be held before grabbing an endpoint.
-  const ends=A.endpoints(),endpoint=(!e.shiftKey||e.altKey)&&A.endpointAt(p,ends);
-  if(endpoint){startEndpoint(e,endpoint);return}
+  // Use the initiating pointer, so a mouse on a touch-enabled PC still stretches along the line.
+  const direct=e.pointerType==='touch'||e.pointerType==='pen';
+  const ends=A.endpoints(),endpoint=(direct||!e.shiftKey||e.altKey)&&A.endpointAt(p,ends);
+  if(endpoint){startEndpoint(e,endpoint,direct);return}
   const turns=A.lineTurnHandles(ends),turn=A.lineTurnAt(p,turns);
   const handle=turn?'rotate':A.symbolHandleAt(p,ends?A.lineActionHandles(ends,turns):A.symbolHandles());
   if(handle){

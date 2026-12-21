@@ -2513,7 +2513,8 @@ const A={
    '<p>「選択」で線をタップし、動かしたい端の丸を指やペンでドラッグすると、長さと角度を同時に変えられます。斜めに動かすには「直交」をオフにします。回転矢印を使うと長さを保ったまま角度を変えられます。</p>'+
    '<p>アイコンや線の端の丸を押したまま待ってから動かせます。移動・伸縮・回転の途中で指やペンを止めても、離すまで操作が続きます。</p>'+
    '<p>アイコンの配置・コピー中は、置いたアイコンを約0.5秒押し、緑の枠が出たらそのまま動かせます。離すと位置が決まり、続けて配置できます。終了するには図面の余白を2秒押すか、画面下の「配置終了」「コピー終了」を押します。</p>'+
-   '<p>直線などの作図中は、図面を約0.5秒長押しすると線を終了します。始点だけなら取り消します。多角形は3点以上で閉じます。</p>'+
+   '<p>直線・二重線・側溝・CB塀は、何もない場所を2秒長押しすると作図を終了します。確定した線は残り、始点だけなら取り消します。線やアイコンの上を長押ししても点は増えず、作図を続けられます。</p>'+
+   '<p>多角形は約0.5秒の長押しで、3点以上なら閉じ、2点以下なら中止します。</p>'+
    '<p>「選択」に戻って画面下の「複数選択」を押します。図形をタップすると追加、再タップで解除できます。余白をドラッグして範囲を追加することもできます。部品名やメモは文字も選んでください。</p>'+
    '<p>2件以上選んで「まとめてコピー」を押し、貼り付けたい中心をタップします。続けて何組でも置けます。「コピー終了」か長押しで終わります。</p>'+
    '<p>直線・道路・二重線・側溝・CB塀は、1点目に緑の丸が付き、2点目で線が確定します。続けてタップすると延長できます。「終了」でも選択に戻ります。</p>'+
@@ -4806,8 +4807,8 @@ const A={
    case 'band':
    case 'line':{
     const pts=this.lastLine?.pts;
-    if(pts)return round(distance(pts.at(-2),pts.at(-1)))+' mm　次の点で延長　長押しで終了';
-    return n?'2点目をタップして線を確定　長押しで中止':'1点目をタップ';
+    if(pts)return round(distance(pts.at(-2),pts.at(-1)))+' mm　次の点で延長　余白を2秒押して終了';
+    return n?'2点目をタップして線を確定　余白を2秒押して中止':'1点目をタップ　余白を2秒押して終了';
    }
    case 'polygon':return n<3?'頂点をタップ（'+n+' / 3点以上）　長押しで中止':'次の頂点をタップ　長押しで確定';
    case 'circle':return n?'円周をタップ':'中心をタップ';
@@ -4875,15 +4876,24 @@ const A={
   const fingers=new Map();
   let placing=false,pinch=null,lastTap=null,previousSelection=null;
   const clearCursor=()=>{this.cursor=null;this.raw=null;this.marker=null};
-  const holdMs=500,finishPlacementMs=2000,holdSlop=10;
+  const holdMs=500,finishOnBlankMs=2000,holdSlop=10;
   let hold=null,heldId=null;
   function cancelHold(){
    if(hold)clearTimeout(hold.timer);
    hold=null;
   }
+  // Check the actual contact, not the snapped preview of the next segment.
+  function onDrawing(p,target){
+   const radius=holdSlop/A.view.k;
+   if(A.draft.some(q=>distance(p,q)<=radius)||A.hit(p,{target})||A.memoAt(p))return true;
+   // Memo leaders are drawn in a separate, non-interactive SVG layer.
+   if(!$('memoLinks').firstElementChild)return false;
+   const box={x:p.x-radius,y:p.y-radius,w:2*radius,h:2*radius},scale=A.doc.paper.scale;
+   return CAD.memoLinks(A.doc.shapes,scale).some(s=>CAD.intersects(s,box,scale));
+  }
   function finishHold(){
    if(!hold)return;
-   const {id,tool,draft,hit}=hold;
+   const {id,tool,draft,hit,linePoint,target}=hold;
    cancelHold();
    if(!placing||fingers.size!==1||!fingers.has(id)||pinch||A.drag||
       tool!==A.tool||draft!==A.draft||document.hidden||$('dialog').open)return;
@@ -4892,9 +4902,9 @@ const A={
    if(tool==='symbol'&&hit?.type==='symbol'){
     grabSymbol(hit,fingers.get(id));return;
    }
-   // A held line or note is neither an empty area nor a tap to add a new part.
+   // Consume the release even over existing geometry so it cannot add a point.
    heldId=id;
-   if(tool==='symbol'&&hit){A.overlay();return}
+   if(hit||(linePoint&&onDrawing(linePoint,target))){A.overlay();return}
    const closed=tool==='polygon'&&draft.length>=3;
    const cancelled=!closed&&!A.lastLine&&(draft.length||A.pendingText||A.queuedText);
    finish();
@@ -4938,9 +4948,10 @@ const A={
    if(e.isPrimary){
     const p=this.world(fingers.get(e.pointerId));
     const hit=this.tool==='symbol'&&(this.hit(p,e)||this.memoAt(p));
-    const delay=this.tool==='symbol'&&!hit?finishPlacementMs:holdMs;
+    const linePoint=this.tool==='line'||this.tool==='band'?p:null;
+    const delay=linePoint||(this.tool==='symbol'&&!hit)?finishOnBlankMs:holdMs;
     hold={id:e.pointerId,x:e.clientX,y:e.clientY,start:e.timeStamp,tool:this.tool,hit,delay,
-     draft:this.draft,timer:setTimeout(finishHold,delay)};
+     linePoint,target:e.target,draft:this.draft,timer:setTimeout(finishHold,delay)};
    }
    handle(e);svg.focus({preventScroll:true});svg.setPointerCapture(e.pointerId);
    placing=true;

@@ -44,6 +44,8 @@ nav button,.tools button,.panelTitle button,#view button,#paperHandle,.modalHead
 i{display:block;background:var(--border);width:1px;height:23px;flex:none;margin:0 7px}
 nav #export{margin:0 4px 0 8px}
 nav #help{padding:6px;color:var(--muted)}
+nav #jpegEdit{color:var(--green);background:#f0f9f6;border-color:#a8cec4}
+nav #jpegEdit:hover{background:var(--mint)}
 .tools{overflow:auto;scrollbar-width:thin;white-space:nowrap;gap:3px;padding:0 13px}
 .tools button{padding:7px 9px;min-height:35px}
 .tools button[aria-pressed=true],#view button[aria-pressed=true]{background:var(--mint);color:var(--green)}
@@ -86,6 +88,7 @@ details[data-cat="境界"] .tiles:has(> :nth-child(5):last-child)>button:first-c
 #drawing{display:block;width:100%;height:100%;touch-action:none;outline:none;user-select:none}
 #paper{filter:drop-shadow(0 2px 4px #14332f22);stroke:#ced9d9;stroke-width:1;vector-effect:non-scaling-stroke}
 #drawing text{user-select:none}
+#art .tape-guide>polygon{stroke:#078271;stroke-width:1px;stroke-dasharray:4 3;vector-effect:non-scaling-stroke}
 #paperHandle{position:absolute;transform:translateY(-100%);color:#64777a;cursor:move;font:11px/1.4 "Segoe UI","Yu Gothic UI",sans-serif;gap:3px;min-height:24px;padding:3px;touch-action:none}
 #paperHandle svg{width:14px;height:15px}
 #view{position:absolute;bottom:14px;left:50%;transform:translateX(-50%);border-radius:9px;border:1px solid var(--border);padding:3px;background:#fff;box-shadow:0 2px 8px #14292815}
@@ -405,6 +408,30 @@ button>svg,button>span,button>i,button>b,button>svg *{pointer-events:none}
  #app nav button{padding-inline:6px}
 }
 #app .project #saved{display:flex;font-size:11px}
+#app #name{min-width:0;flex-shrink:1}
+#app #drawTools [data-tool="tape"]{min-width:max-content}
+@media screen and (max-width:1210px){
+ #app nav button:not(#help):not(#drafts) .ico{display:none}
+ #app nav{gap:2px}
+}
+@media screen and (max-width:1030px){
+ #app .project #saved{font-size:0;gap:0}
+ #app nav button{padding-inline:6px}
+}
+@media screen and (min-width:950px) and (max-width:1030px){
+ #app .tools>i{display:none}
+ #app #drawTools{margin-inline:3px;min-width:max-content}
+}
+@media screen and (max-width:900px){
+ #app .brand{display:none}
+}
+@media screen and (max-width:740px){
+ #app #drawTools{min-width:520px}
+}
+@media screen and (max-width:680px){
+ #app nav{max-width:100%;overflow-x:auto;scrollbar-width:thin}
+ #app nav button{flex-shrink:0}
+}
 @media screen and (max-width:630px){
  #app,.touch #app{grid-template-rows:90px 96px minmax(0,1fr) 54px}
  header{display:grid;grid-template-columns:minmax(0,1fr);gap:0}
@@ -465,8 +492,9 @@ button>svg,button>span,button>i,button>b,button>svg *{pointer-events:none}
     <div class="project"><input id="name" aria-label="図面名" title="図面名を編集" maxlength="60"><span id="saved" role="status"></span></div>
     <nav>
       <button id="drafts" data-i="folder" aria-haspopup="dialog" title="この端末の下書き一覧">下書き一覧</button>
+      <button id="jpegEdit" data-i="jpegEdit" title="JPEGを別の下書きで開き、画像の上に書き足す">JPEGに追記</button>
       <button id="new" data-i="new">新規</button>
-      <button id="open" data-i="open">開く</button>
+      <button id="open" data-i="open" title="図面JSONまたはJPEGを開く (Ctrl+O)">開く</button>
       <button id="save" data-i="save" title="編集用の図面を保存 (Ctrl+S)">保存</button>
       <i></i><button id="print" data-i="print" title="印刷・PDFに保存 (Ctrl+P)">印刷</button>
       <button id="export" class="primary" data-i="download" aria-haspopup="dialog">ダウンロード</button>
@@ -559,7 +587,8 @@ button>svg,button>span,button>i,button>b,button>svg *{pointer-events:none}
   <p id="deleteNote"></p>
   <div><button id="cancelDelete" autofocus>キャンセル</button><button id="confirmDelete" class="danger" data-i="trash">削除する</button></div>
 </dialog>
-<input id="jsonFile" type="file" accept="application/json,.json" hidden>
+<input id="jsonFile" type="file" accept="application/json,.json,image/jpeg,.jpg,.jpeg" hidden>
+<input id="jpegFile" type="file" accept="image/jpeg,.jpg,.jpeg" hidden>
 <input id="partsFile" type="file" accept="application/json,.json" hidden>
 <input id="imageFile" type="file" accept="image/jpeg,image/png,image/webp" hidden>
 <div id="printHost"></div>
@@ -1598,6 +1627,7 @@ button>svg,button>span,button>i,button>b,button>svg *{pointer-events:none}
       }
       case 'polygon': {
         if (values.length < 3) return '';
+        if (shape.tape) return polygon(values, 'stroke="none" fill="#ffffff"');
         const base = polygon(values, `${stroke(shape, scale)} fill="${fill(shape.fill)}"`);
         return hatchId(shape) ? base + polygon(values, `stroke="none" fill="url(#${hatchId(shape)})"`) : base;
       }
@@ -1682,6 +1712,8 @@ const icons={
  done:'M20 12a8 8 0 1 1-16 0 8 8 0 1 1 16 0M8 12l3 3 5-6',
  page:'M5 2h14v20H5zM9 7h6M9 11h6M9 15h3',portrait:'M5 3h14v18H5z',landscape:'M3 5h18v14H3z',
  image:'M3 4h18v16H3zM3 17l6-6 5 5 3-3 4 4M15 8h1v1h-1z',
+ jpegEdit:'M10 20H3V4h14v4M3 16l5-5 4 4M12 8h.4M13 21l1-4 6-6 3 3-6 6zM18 13l3 3',
+ tape:'M3 18V9a5 5 0 0 1 7.4-4.4l9 5A4.5 4.5 0 0 1 17 18H3zm0 0-1 3h13M11 9a3 3 0 1 1-6 0 3 3 0 1 1 6 0M18.5 13.5a1.5 1.5 0 1 1-3 0 1.5 1.5 0 1 1 3 0',
  rotate:'M20 7V2m0 5h-5M20 7a9 9 0 1 0 1 7',
  trash:'M4 6h16M9 6V3h6v3M6 6l1 15h10l1-15M10 10v7m4-7v7',
  copy:'M8 8h12v13H8zM4 16V3h12',
@@ -1692,7 +1724,7 @@ const icons={
 function icon(name){
  return '<svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="'+icons[name]+'" '+(['grip','more'].includes(name)?'stroke-width="3"':'')+'/></svg>';
 }
-const toolsList={select:['選択','V'],freehand:['手書き','H'],line:['直線','L'],band:['二重線','W'],rect:['四角','B'],polygon:['多角形','P'],circle:['円','C'],ellipse:['楕円','E'],dim:['寸法','D'],text:['文字','T'],leader:['引出し','A']};
+const toolsList={select:['選択','V'],freehand:['手書き','H'],tape:['修正テープ','K'],line:['直線','L'],band:['二重線','W'],rect:['四角','B'],polygon:['多角形','P'],circle:['円','C'],ellipse:['楕円','E'],dim:['寸法','D'],text:['文字','T'],leader:['引出し','A']};
 const strokeModes={auto:['自動','freehand'],line:['直線','line'],rect:['四角','rect'],raw:['補正なし','sketch']};
 const scaleList=[50,100,200,250,300,500], weights=[0.13,0.18,0.25,0.35,0.5,0.7];
 const colors={'黒':'#202b30','赤':CAD.boundaryRed,'青':'#236caa','茶':'#80503e','灰':'#77858b'};
@@ -1743,7 +1775,12 @@ const A={
   if(!from.length)return;
   this.reset();to.push(this.snapshot());this.doc=from.pop();this.sel.clear();this.changed();
  },
- add(shape){shape.id=uid();this.doc.shapes.push(shape);return shape},
+ // The masking rectangles cover the photo only. All annotations stay above them.
+ add(shape,id=uid()){
+  shape.id=id;
+  if(shape.tape)this.doc.shapes.unshift(shape);else this.doc.shapes.push(shape);
+  return shape;
+ },
  related(){
   return this.doc.shapes.filter(s=>this.sel.has(s.id)||this.sel.has(s.parent));
  },
@@ -1800,6 +1837,7 @@ const A={
   if(s.type==='symbol'){requireValid(!child&&positive(s.width)&&positive(s.height));validDef(s.def)}
   if(s.traverseNo!=null)requireValid(s.type==='symbol'&&s.def.kind==='traverse'&&Number.isSafeInteger(s.traverseNo)&&s.traverseNo>0);
   if(s.rectangle)requireValid(s.type==='polygon'&&s.pts.length===4);
+  if(s.tape!=null)requireValid(s.tape===true&&s.rectangle===true);
   if(s.parent)requireValid(s.type==='leader');
   if(s.leaderSymbolId!=null)requireValid(!child&&s.type==='text'&&typeof s.leaderSymbolId==='string');
   if(s.leaderAnchor!=null)requireValid(s.leaderSymbolId&&validAnchor(s.leaderAnchor));
@@ -1910,6 +1948,7 @@ const A={
   };
  }
  readInput('jsonFile',async file=>{
+  if(file.type==='image/jpeg'||/\.jpe?g$/i.test(file.name))return openJpeg(file);
   const data=JSON.parse(await file.text());
   if(data?.format==='shikichi-note-drafts'){await A.restoreDrafts(data);return}
   const d=validateDoc(data);
@@ -1921,16 +1960,48 @@ const A={
    A.reset();A.lib=parts;A.saveLib();A.refresh();
   });
  });
+ // Apply camera orientation and discard photo metadata. Keep all the pixels of
+ // an A3 download, with a bounded canvas for larger camera originals.
+ async function readBackground(file,annotate){
+  const img=await createImageBitmap(file),canvas=document.createElement('canvas');
+  const {width,height}=img;
+  try{
+   const ratio=annotate?Math.min(1,4961/Math.max(width,height),Math.sqrt(4961*3508/(width*height))):
+    Math.min(1,2600/Math.max(width,height));
+   canvas.width=Math.max(1,Math.round(width*ratio));canvas.height=Math.max(1,Math.round(height*ratio));
+   const ctx=canvas.getContext('2d');ctx.fillStyle='#fff';ctx.fillRect(0,0,canvas.width,canvas.height);
+   ctx.drawImage(img,0,0,canvas.width,canvas.height);
+   const url=canvas.toDataURL('image/jpeg',annotate ? .98 : .88);
+   if(!url.startsWith('data:image/jpeg;base64,'))throw Error('画像を変換できません。');
+   return {width,height,url};
+  }finally{img.close();canvas.width=canvas.height=0}
+ }
+ function fitBackground({width,height,url},paper,annotate){
+  const k=Math.min(paper.w/width,paper.h/height),w=width*k,h=height*k;
+  return {url,x:paper.x+(paper.w-w)/2,y:paper.y+(paper.h-h)/2,w,h,
+   opacity:annotate?1:0.4,visible:true,output:annotate,annotate};
+ }
+ async function openJpeg(file){
+  let image;
+  try{
+   const bytes=new Uint8Array(await file.slice(0,3).arrayBuffer());
+   if(bytes[0]!==255||bytes[1]!==216||bytes[2]!==255)throw Error();
+   image=await readBackground(file,true);
+  }catch{throw Error('JPEGを開けませんでした。別のJPEG画像を選んでください。')}
+  const doc=blank(),{width,height}=image;
+  doc.name=file.name.replace(/\.jpe?g$/i,'').slice(0,56)+'（追記）';
+  doc.paper.orientation=width>=height?'landscape':'portrait';
+  // Recognize the editor's own 300 dpi output in either orientation.
+  if(Math.max(width,height)===4961&&Math.min(width,height)===3508)doc.paper.size='A3';
+  doc.trace=fitBackground(image,A.paper(doc.paper),true);
+  if(await A.newDrawing(doc))A.toast('JPEGを別の下書きで開きました。隠したい部分は「修正テープ」で囲めます。',4300);
+ }
+ readInput('jpegFile',openJpeg);
  readInput('imageFile',async file=>{
   requireValid(['image/png','image/jpeg','image/webp'].includes(file.type));
-  const img=await createImageBitmap(file),paper=A.paper();
-  const ratio=Math.min(1,2600/Math.max(img.width,img.height)),canvas=document.createElement('canvas');
-  canvas.width=Math.max(1,Math.round(img.width*ratio));canvas.height=Math.max(1,Math.round(img.height*ratio));
-  const ctx=canvas.getContext('2d');ctx.fillStyle='#fff';ctx.fillRect(0,0,canvas.width,canvas.height);
-  ctx.drawImage(img,0,0,canvas.width,canvas.height);img.close();
-  const k=Math.min(paper.w/canvas.width,paper.h/canvas.height),w=canvas.width*k,h=canvas.height*k;
-  const url=canvas.toDataURL('image/jpeg',0.88);
-  A.edit(()=>A.doc.trace={url,x:paper.x+(paper.w-w)/2,y:paper.y+(paper.h-h)/2,w,h,opacity:0.4,visible:true,output:false});
+  const doc=A.doc,annotate=doc.trace?.annotate===true;
+  const image=await readBackground(file,annotate);
+  if(doc===A.doc)A.edit(()=>doc.trace=fitBackground(image,A.paper(),annotate));
  });
  // Both downloads and printing use the same uncluttered, clipped paper viewport.
  function pageSVG(p,pixels){
@@ -2504,9 +2575,12 @@ const A={
   for(const f of ['pdf','jpeg','png'])$(f).onclick=()=>{dlg.close();A.output(f)};
  };
  $('open').onclick=()=>$('jsonFile').click();
+ $('jpegEdit').onclick=()=>$('jpegFile').click();
  $('save').onclick=()=>A.save();
  $('print').onclick=()=>{A.preparePrint();window.print()};
  $('help').onclick=()=>A.modal('操作ガイド',
+  '<h3>JPEGに追記</h3><p>「JPEGに追記」で画像を選ぶと、別の下書きに背景として配置します。元画像の文字や線を隠すには「修正テープ」を選び、対角にドラッグするか、範囲の角を2点指定します。「選択」に戻ると白いテープを移動・伸縮・削除できます。</p>'+
+  '<p>文字や線、部品はテープの上に追加できます。再編集には下書きか「保存」のJSONを、共有には「ダウンロード」のJPEGやPDFを使います。JSONにはテープの下の元画像も含まれます。</p>'+
   '<h3>下書きとバックアップ</h3><p>「新規」で現場名を入れ、白紙から作成します。下書きはこの端末のブラウザに自動保存されます。上部の現場名はいつでも変更できます。「下書き一覧」で図面を選ぶと続きから編集できます。</p>'+
   '<p>「一括バックアップ」で全現場をJSONに書き出せます。別の端末では「下書き一覧」から「一括読み込み」を選びます。端末間の自動同期はありません。ブラウザのデータ削除や空き容量の不足に備え、こまめに書き出してください。</p>'+
   (A.touchMode?'<h3>タップで作図</h3><p>手書きでは指やペンを置いたまま止めても、続けて描けます。終わるときは画面下の「終了」を押します。</p>'+
@@ -2579,7 +2653,7 @@ const A={
      if(s.type==='leader'&&inks.get(s.parent)===CAD.inkColor(s))s.color=value;
     }
    }
-   selected.forEach(s=>s[key]=value);
+   selected.forEach(s=>{if(!s.tape)s[key]=value});
   });
   else{if(A.part&&(key==='color'||A.copyingSymbol))A.part[key]=value;A.refresh()}
  }
@@ -2705,6 +2779,8 @@ const A={
  };
  A.toolbar=function(){
   const one=this.selected()[0]||this.part||this.pen||this.style;
+  const masking=this.tool==='tape'||(this.sel.size===1&&one.tape)||this.pen?.tape;
+  for(const id of ['color','weight','dash'])$(id).disabled=!!masking;
   $('name').value=this.doc.name;$('undo').disabled=!this.undo.length;$('redo').disabled=!this.redo.length;
   $('weight').value=one.weight??this.style.weight;$('dash').value=one.dash||this.style.dash;
   $('color').querySelector('span').style.background=$('customColor').value=CAD.inkColor(one);
@@ -3638,7 +3714,7 @@ const A={
    select('scale','縮尺',Object.fromEntries(scaleList.map(n=>[n,'1 / '+n])),p.scale)+btn('frame','用紙枠を移動','hand'))+
    group('',check('grid','グリッド表示',A.grid,true)+number('step','間隔 (mm)',A.step,1))+
    group('',check('snap','スナップ',A.snap,true)+'<div class="checks">'+Object.entries(captions).map(([k,txt])=>check('snap-'+k,txt,A.targets[k])).join('')+'</div>')+
-   group('下図',btn('image',t?'画像を差し替え':'画像を読み込む','image')+(t?
+   group(t?.annotate?'追記用の背景画像':'下図',btn('image',t?'画像を差し替え':'画像を読み込む','image')+(t?
     check('trace-visible','下図を表示',t.visible)+check('trace-output','出力に含める',t.output)+
     number('trace-opacity','不透明度 (%)',t.opacity*100,0,100)+number('trace-w','幅 (mm)',t.w,1)+
     number('trace-x','位置 X',t.x)+number('trace-y','位置 Y',t.y)+btn('removeImage','下図を削除','trash'):''));
@@ -3660,7 +3736,7 @@ const A={
     (A.ortho?'直交がオンです。斜めに描くときはオフにします。':'わずかな傾きもそのまま。水平・垂直にそろえるときは「直交」をオンにします。')+'</div>';
   }
   const part=type==='symbol'||(type==='band'&&(placed||A.part));
-  if(['line','rect','polygon'].includes(type))html+=surveyOptions(type,[s]);
+  if(!s.tape&&['line','rect','polygon'].includes(type))html+=surveyOptions(type,[s]);
   if(['symbol','line','band'].includes(type))html+=noteOptions(s,type);
   if(placed&&type==='band')html+=lineAnchor(s);
   if(part)html+=A.partControls(s,number('angle','回転角度 (°)',rotationAngle(s)));
@@ -3683,7 +3759,8 @@ const A={
     A.turnControls(number('angle','回転角度 (°)',rotationAngle(s)))+
     '<p class="muted">右下の丸で幅と高さを変更できます。Shift を押しながら動かすと縦横比を保ちます。</p>';
   }
-  if(['circle','ellipse','polygon','rect'].includes(type)){
+  if(s.tape)html+='<p class="muted">白い部分をドラッグで移動できます。右下の丸で大きさを調整し、削除すると元の画像が見えます。</p>';
+  if(!s.tape&&['circle','ellipse','polygon','rect'].includes(type)){
    html+=select('hatch','ハッチング',{none:'なし',fine:'細かい斜線（建物）',diagonal:'斜線',cross:'クロス斜線'},s.hatch)+
     check('filled','塗りつぶし',!!s.fill&&s.fill!=='none')+
     (s.fill&&s.fill!=='none'?field('fill','塗りの色','<input KEY type="color" value="'+esc(s.fill)+'">'):'');
@@ -3746,7 +3823,7 @@ const A={
     const arrows=new Set(selected.map(s=>s.arrow||'none'));
     controls=surveyOptions('line',selected)+lineOptions(arrows.size===1?[...arrows][0]:null)+controls;
    }
-   if(!single&&selected.every(s=>s.type==='polygon'))controls=surveyOptions('polygon',selected)+controls;
+   if(!single&&selected.every(s=>s.type==='polygon'&&!s.tape))controls=surveyOptions('polygon',selected)+controls;
    if(!single)controls=btn('copyGroup','まとめてコピー','copy')+
     '<p class="muted">部品名やメモもコピーする場合は、文字も選んでください。</p>'+controls;
    html=group(esc(name),controls);
@@ -3755,6 +3832,10 @@ const A={
    if(kind==='band')html+=group('',btn('explode','分解','layers'));
    if(kind==='symbol')html+=group('',btn('connect','メモとつなぐ','leader')+btn('leader','引出し文字を追加','leader')+btn('explode','分解','layers'));
    html+=group('編集',pair(btn('rotate','90°','rotate'),btn('duplicate','複製','copy'))+btn('delete','削除','trash'));
+  }else if(this.tool==='tape'){
+   html=group('修正テープ','<p id="drawHint">'+esc(this.hint())+'</p>'+
+    '<p class="muted">背景画像を白い四角で隠します。追加した線・文字・部品はそのまま表示されます。</p>'+
+    '<p class="muted">「選択」でテープを移動・伸縮・削除できます。緑の点線は出力されません。</p>'+btn('finish','選択に戻る','select'));
   }else if(isDrawing){
    html=group(esc(CAD.partTitle(this.part)||toolsList[kind]?.[0]),attributes(source,kind,false)+
     '<p id="drawHint" class="muted">'+esc(this.hint())+'</p>'+btn('finish','選択に戻る','select'))+
@@ -3956,7 +4037,8 @@ const A={
  };
  A.paintShapes=function(){
   const scale=this.doc.paper.scale;
-  $('art').innerHTML=this.doc.shapes.map((s,i)=>'<g data-shape="'+i+'">'+CAD.render(s,scale)+'</g>').join('');
+  $('art').innerHTML=this.doc.shapes.map((s,i)=>'<g data-shape="'+i+'"'+
+   (s.tape&&this.tool==='tape'?' class="tape-guide"':'')+'>'+CAD.render(s,scale)+'</g>').join('');
   this.paintMemoLinks();
   this.cache=null;this.guideRefs=null;
  };
@@ -3995,6 +4077,10 @@ const A={
    if(this.snap)return '赤いガイドで端点や中点に合わせられます';
   }
   if(this.ctrlHeld||this.space)return '左ドラッグで画面を移動';
+  if(this.tool==='tape'){
+   if(this.drag?.kind==='tape')return '白く隠す範囲を確認して離します';
+   return this.draft.length?'反対側の角を指定して確定':'隠す範囲を斜めにドラッグ、または対角の2点を指定';
+  }
   if(this.tool==='freehand'){
    const mode=this.pen.strokeMode;
    if(this.drag?.shape)return '離して確定　'+(this.drag.shape.rectangle?'四角':mode==='raw'?'手書き線':this.drag.shape.pts.length>2?'折れ線':'直線');
@@ -4452,6 +4538,11 @@ const A={
     for(const p of shape.pts)out+='<circle cx="'+p.x+'" cy="'+p.y+'" r="'+3/k+'" stroke="white" stroke-width="'+1/k+'" fill="#078271"/>';
    }
   }
+  if(this.tool==='tape'&&(!d||d.kind==='tape')){
+   const a=d?.a||this.draft[0],b=d?.b||c;
+   if(a&&b)out+=box(boxOf(a,b),'#078271',0,'#ffffffe0');
+   if(a&&!this.touchMode)out+='<circle cx="'+a.x+'" cy="'+a.y+'" r="'+3/k+'" fill="#078271"/>';
+  }
   if(d?.kind==='box'&&d.moved){
    const forward=d.a.x<=d.b.x;out+=box(boxOf(d.a,d.b),forward?'#2474bf':'#138472',0,forward?'#2474bf14':'#13847214');
   }
@@ -4502,7 +4593,7 @@ const A={
    this.tool==='copyPath'?(CAD.isPath(this.pen)?'線のコピー':'図形のコピー'):CAD.partTitle(this.part)||surveyStyles[this.pen?.surveyType]?.title||toolsList[this.tool]?.[0]||({pan:'画面移動',paper:'用紙移動',base:'基準点',connect:'引出し線'})[this.tool];
   $('hint').textContent=this.hint();
   const guide=$('drawHint');
-  if((this.touchMode||this.tool==='freehand')&&guide&&guide.textContent!==$('hint').textContent)guide.textContent=$('hint').textContent;
+  if((this.touchMode||this.tool==='freehand'||this.tool==='tape')&&guide&&guide.textContent!==$('hint').textContent)guide.textContent=$('hint').textContent;
   if(c)$('xy').textContent='X '+round(c.x,1)+'　Y '+round(c.y,1)+' mm';
   const [start,end]=d?.kind==='endpoint'?(d.index?[d.fixed,c]:[c,d.fixed]):[this.draft.at(-1),c];
   $('measure').textContent=(this.number?'入力 '+this.number+'　':'')+(start&&end?round(distance(start,end))+' mm　'+round(angleOf(start,end),1)+'°':'');
@@ -4581,7 +4672,7 @@ const A={
   const refs=[];
   const collect=points=>{for(const q of points)if(A.targets[q.kind])refs.push(q)};
   for(const item of cache()){
-   if(item.s!==edit?.s&&item.guides)collect(item.guides);
+   if(item.s!==edit?.s&&!item.s.tape&&item.guides)collect(item.guides);
   }
   // A moving segment's own midpoint would follow the cursor. Only the static
   // part of that path, or the confirmed portion of a new path, is a reference.
@@ -4631,7 +4722,7 @@ const A={
  function snapCandidates(p,tol,ignore,axis,offer){
   const segments=[],circles=[],ellipses=[];
   for(const item of cache()){
-   if(item.s===ignore||!within(p,item.b,tol))continue;
+   if(item.s===ignore||item.s.tape||!within(p,item.b,tol))continue;
    for(const q of item.points)if(A.targets[q.kind])offer(q,q.kind);
    if(!A.targets.intersection)continue;
    if(item.s.type==='circle'&&Math.abs(distance(p,item.s.p)-item.s.radius)<tol)circles.push(item.s);
@@ -4681,7 +4772,7 @@ const A={
  A.snapPoint=function(p,shift,edit=null,axis=null){
   this.marker=null;this.alignment=null;
   if(edit)edit.alignment=null;
-  if(!edit&&(['select','pan','paper','connect'].includes(this.tool)||this.pen?.strokeMode==='raw'))return p;
+  if(!edit&&(['select','pan','paper','connect','tape'].includes(this.tool)||this.pen?.strokeMode==='raw'))return p;
   const prev=edit?.fixed||this.draft.at(-1),tol=9/this.view.k;
   let best=tol,result=p;
   const lockAngle=!axis&&prev&&(this.ortho||shift)&&!['rect','ellipse'].includes(this.tool)&&!(this.tool==='dim'&&this.draft.length===2);
@@ -4943,7 +5034,7 @@ const A={
    }
    // Only point placement uses long press to finish. A drag can start with
    // a stationary finger or pen, including on an endpoint or resize handle.
-   if(this.space||e.ctrlKey||['select','paper','pan','freehand'].includes(this.tool))return;
+   if(this.space||e.ctrlKey||['select','paper','pan','freehand','tape'].includes(this.tool))return;
    if(this.tool==='connect'&&this.memoStartAt(this.world(this.screen(e))))return;
    if(e.isPrimary){
     const p=this.world(fingers.get(e.pointerId));
@@ -5709,7 +5800,7 @@ const A={
     else delete item.nameTextId;
     if(item.leaderSymbolId)CAD.setMemoRefs(item,CAD.memoRefs(item)
      .filter(ref=>ids.has(ref.id)).map(ref=>({...ref,id:ids.get(ref.id)})));
-    CAD.move(item,offset.x,offset.y);this.doc.shapes.push(item);
+    CAD.move(item,offset.x,offset.y);this.add(item,item.id);
     if(item.type==='symbol'&&item.def.kind==='traverse')this.addSymbolName(item,copiedName);
     if(!repeat&&!item.parent)this.sel.add(item.id);
    }
@@ -5868,6 +5959,19 @@ const A={
  function startDrag(kind,e,data={}){
   A.drag={kind,start:A.screen(e),last:A.screen(e),...data};
   svg.setPointerCapture(e.pointerId);
+ }
+ function finishTape(d){
+  const a=d.a,b=d.b;
+  A.cursor=A.raw=null;
+  if(!A.draft.length&&distance(d.start,d.last)<d.threshold){
+   A.draft=[a];A.overlay();return;
+  }
+  const {x,y,w,h}=boxOf(a,b);
+  if(Math.min(w,h)*A.view.k<1){
+   A.toast('隠したい範囲の対角の位置を指定してください。');A.overlay();return;
+  }
+  const mask=create('rect',[pt(x,y),pt(x+w,y+h)]);
+  commit({...mask,tape:true,partName:'修正テープ',color:'#ffffff',weight:0,fill:'#ffffff',hatch:'none',dash:'solid'});
  }
  function drawStroke(d,e){
   if(d.pointerId!==e.pointerId)return;
@@ -6052,6 +6156,11 @@ const A={
   }
   updatePointer(e);
   const p=A.raw;
+  if(A.tool==='tape'){
+   // A tap fixes one corner. A drag supplies both corners in a single gesture.
+   startDrag('tape',e,{pointerId:e.pointerId,a:A.draft[0]||p,b:p,threshold:e.pointerType==='touch'?6:3});
+   A.overlay();return;
+  }
   if(A.tool==='freehand'){
    startDrag('freehand',e,{pointerId:e.pointerId,anchor:A.cursor,samples:[A.screen(e)]});
    A.overlay();return;
@@ -6110,6 +6219,10 @@ const A={
   const d=A.drag;
   if(!d){A.ctrlHeld=e.ctrlKey;updatePointer(e);A.overlay();return}
   if(d.kind==='freehand'){drawStroke(d,e);A.overlay();return}
+  if(d.kind==='tape'){
+   if(d.pointerId===e.pointerId){d.last=A.screen(e);d.b=A.cursor=A.raw=A.world(d.last);A.overlay()}
+   return;
+  }
   const now=A.screen(e);
   if(!d.moved&&distance(now,d.start)<(e.pointerType==='touch'?(A.multiSelect?10:6):3))return;
   d.moved=true;
@@ -6137,6 +6250,7 @@ const A={
  };
  function drop(abort=false){
   const d=A.drag;if(!d)return;A.drag=null;
+  if(d.kind==='tape'&&!abort){finishTape(d);return}
   if(d.kind==='freehand'){
    A.cursor=A.raw=A.marker=null;
    if(!abort&&d.shape)commit(d.shape);else A.overlay();
@@ -6185,6 +6299,10 @@ const A={
  }
  svg.onpointerup=e=>{
   const d=A.drag;
+  if(d?.kind==='tape'){
+   if(d.pointerId!==e.pointerId)return;
+   d.last=A.screen(e);d.b=A.world(d.last);drop();return;
+  }
   if(d?.kind==='freehand'){
    if(d.pointerId!==e.pointerId)return;
    drawStroke(d,e);drop();return;
@@ -6207,7 +6325,7 @@ const A={
  };
  svg.onpointercancel=()=>drop(true);
  svg.addEventListener('lostpointercapture',e=>{
-  if(A.drag?.kind==='freehand'&&A.drag.pointerId===e.pointerId&&!svg.hasPointerCapture(e.pointerId))drop(true);
+  if(['freehand','tape'].includes(A.drag?.kind)&&A.drag.pointerId===e.pointerId&&!svg.hasPointerCapture(e.pointerId))drop(true);
  });
  svg.onpointerleave=()=>{if(!A.drag){A.cursor=null;A.overlay()}};
  svg.ondblclick=e=>{

@@ -2512,7 +2512,8 @@ const A={
   (A.touchMode?'<h3>タップで作図</h3><p>手書きでは指やペンを置いたまま止めても、続けて描けます。終わるときは画面下の「終了」を押します。</p>'+
    '<p>「選択」で線をタップし、動かしたい端の丸を指やペンでドラッグすると、長さと角度を同時に変えられます。斜めに動かすには「直交」をオフにします。回転矢印を使うと長さを保ったまま角度を変えられます。</p>'+
    '<p>アイコンや線の端の丸を押したまま待ってから動かせます。移動・伸縮・回転の途中で指やペンを止めても、離すまで操作が続きます。</p>'+
-   '<p>部品や直線などは、図面を1本指で約0.5秒長押しすると連続配置や線を終了します。始点だけなら取り消します。多角形は3点以上で閉じます。</p>'+
+   '<p>アイコンの配置・コピー中は、置いたアイコンを約0.5秒押し、緑の枠が出たらそのまま動かせます。離すと位置が決まり、続けて配置できます。終了するには図面の余白を2秒押すか、画面下の「配置終了」「コピー終了」を押します。</p>'+
+   '<p>直線などの作図中は、図面を約0.5秒長押しすると線を終了します。始点だけなら取り消します。多角形は3点以上で閉じます。</p>'+
    '<p>「選択」に戻って画面下の「複数選択」を押します。図形をタップすると追加、再タップで解除できます。余白をドラッグして範囲を追加することもできます。部品名やメモは文字も選んでください。</p>'+
    '<p>2件以上選んで「まとめてコピー」を押し、貼り付けたい中心をタップします。続けて何組でも置けます。「コピー終了」か長押しで終わります。</p>'+
    '<p>直線・道路・二重線・側溝・CB塀は、1点目に緑の丸が付き、2点目で線が確定します。続けてタップすると延長できます。「終了」でも選択に戻ります。</p>'+
@@ -2523,7 +2524,7 @@ const A={
   '<p>トラバーには、図面ごとに「1」「2」「3」…と測点番号が付きます。コピーして置くときも、続きの番号が付きます。</p>'+
   '<h3>図形を選んで編集</h3><p>「選択」に戻り、部品や線、図形の輪郭、寸法、文字を1つ押します。</p>'+
   '<p>文字・部品名・メモ・寸法・引出し文字を選び、オレンジの鉛筆を押すと、ダブルクリックやダブルタップと同じ「文字を編集」が開きます。</p>'+
-  '<p>青いコピーを押して置きたい場所を順に押します。線や側溝は始点を指定します。長押し、右クリック、Esc で終了します。</p>'+
+  '<p>青いコピーを押して置きたい場所を順に押します。線や側溝は始点を指定します。画面下の「コピー終了」、右クリック、Esc で終了します。</p>'+
   '<p>緑の折れ線を押し、つなぎたいメモを選びます。別の図形から同じメモを選ぶと引出し線が増えます。余白を押すと新しいメモを入力できます。</p>'+
   '<p>先に線上をなぞると付け根を指定できます。接続後はメモを選んで、図形側の緑の丸をドラッグします。端点と中点にも合わせられます。1本だけ外すときは右側で同じ番号の「外す」を押します。</p>'+
   '<p>赤いゴミ箱で削除します。独立したメモや部品名は残ります。誤って押したときは「元に戻す」で復元できます。</p>'+
@@ -3962,6 +3963,7 @@ const A={
   this.toolbar();this.properties();this.paintShapes();this.paintView();
  };
  A.hint=function(){
+  if(this.drag?.placement)return 'アイコンを移動中　離すと位置が決まり、続けて配置できます';
   if(this.drag?.kind==='pan')return '画面を移動中';
   if(this.tool==='copyGroup')return this.touchMode?'貼り付ける中心をタップ　長押しで終了':'貼り付ける中心をクリック　右クリックか Esc で終了';
   if(this.drag?.kind==='link'&&this.drag.pick)return '付け根を指定してからメモを選択';
@@ -3999,7 +4001,7 @@ const A={
     mode==='line'?'始点から終点までドラッグして離す':'なぞって離すと直線に　一筆で囲むと四角に';
   }
   if(this.part?.kind==='traverse'&&!this.queuedText){
-   return '次の測点 '+this.nextTraverseNo()+(this.touchMode?'　タップで配置　長押しで終了':'　クリックで配置　R で90°回転　右クリックか Esc で終了');
+   return '次の測点 '+this.nextTraverseNo()+(this.touchMode?'　長押しで移動　余白を2秒押して終了':'　クリックで配置　R で90°回転　右クリックか Esc で終了');
   }
   if(this.touchMode)return this.touchHint();
   if(this.copyingSymbol&&!this.queuedText)return 'クリックで連続貼り付け　R で90°回転　右クリックか Esc で終了';
@@ -4356,6 +4358,8 @@ const A={
     const y=(clamp(py<44?py+17:py-39,4,stage.clientHeight-27)-this.view.y)/k;
     out+='<g transform="translate('+x+' '+y+') scale('+1/k+')"><rect width="'+w+'" height="23" rx="5" fill="#173b39"/><text x="'+w/2+'" y="16" text-anchor="middle" font-size="12" fill="white">'+label+'</text></g>';
    }
+  }else if(d?.placement){
+   out+=box(CAD.bounds(d.source,scale),'#078271',9,'#0d91751c');
   }else if(handles){
    const {frame,angle,pivot}=handles;
    out+='<g transform="rotate('+angle+' '+pivot.x+' '+pivot.y+')">'+box(frame,'#078271',4,'#0d917509')+'</g>';
@@ -4784,7 +4788,6 @@ const A={
 
  A.touchHint=function(){
   const n=this.draft.length;
-  if(this.copyingSymbol&&!this.queuedText)return 'タップで連続貼り付け　長押しで終了';
   switch(this.tool){
    case 'copyPath':return (CAD.isPath(this.pen)?'貼り付ける始点':'貼り付ける位置')+'をタップ　長押しで終了';
    case 'select':
@@ -4797,7 +4800,8 @@ const A={
     }
     if(this.sel.size===1)return '青でコピー　緑でメモ　赤で削除　斜め矢印でサイズ';
     return 'タップで選択　2本指で拡大・縮小と移動';
-   case 'symbol':return this.queuedText?'アイコン、文字の順にタップ　長押しで中止':'タップで連続配置　長押しで終了';
+   case 'symbol':return (this.queuedText?'アイコン、文字の順にタップ':this.copyingSymbol?'タップで貼り付け':'タップで配置')+
+    '　アイコン長押しで移動　余白を2秒押して終了';
    case 'text':return this.pendingText?'文字を置く位置をタップ':'文字の位置をタップして入力';
    case 'band':
    case 'line':{
@@ -4847,7 +4851,7 @@ const A={
   return out+pts.map((p,i)=>'<circle data-vertex="'+i+'" cx="'+p.x+'" cy="'+p.y+'" r="'+(i===n-1?5:3.5)/k+'" fill="'+(i===n-1?'#078271':'white')+'" stroke="'+(i===n-1?'white':'#078271')+'" stroke-width="'+1.8/k+'"/>').join('');
  };
 
- A.setupTouch=function({finish,pointClick,updatePointer,drop,editLabel}){
+ A.setupTouch=function({finish,pointClick,updatePointer,drop,editLabel,grabSymbol}){
   this.finishDrawing=finish;
   $('touchMulti').onclick=()=>{
    if(this.tool!=='select'||this.drag)return;
@@ -4871,7 +4875,7 @@ const A={
   const fingers=new Map();
   let placing=false,pinch=null,lastTap=null,previousSelection=null;
   const clearCursor=()=>{this.cursor=null;this.raw=null;this.marker=null};
-  const holdMs=500,holdSlop=10;
+  const holdMs=500,finishPlacementMs=2000,holdSlop=10;
   let hold=null,heldId=null;
   function cancelHold(){
    if(hold)clearTimeout(hold.timer);
@@ -4879,12 +4883,18 @@ const A={
   }
   function finishHold(){
    if(!hold)return;
-   const {id,tool,draft}=hold;
+   const {id,tool,draft,hit}=hold;
    cancelHold();
    if(!placing||fingers.size!==1||!fingers.has(id)||pinch||A.drag||
       tool!==A.tool||draft!==A.draft||document.hidden||$('dialog').open)return;
-   // Consume the release before switching tools, so it cannot place another point.
-   heldId=id;placing=false;lastTap=null;clearCursor();
+   placing=false;lastTap=null;clearCursor();
+   // Keep the original pointer capture and the active part while repositioning.
+   if(tool==='symbol'&&hit?.type==='symbol'){
+    grabSymbol(hit,fingers.get(id));return;
+   }
+   // A held line or note is neither an empty area nor a tap to add a new part.
+   heldId=id;
+   if(tool==='symbol'&&hit){A.overlay();return}
    const closed=tool==='polygon'&&draft.length>=3;
    const cancelled=!closed&&!A.lastLine&&(draft.length||A.pendingText||A.queuedText);
    finish();
@@ -4926,16 +4936,26 @@ const A={
    if(this.space||e.ctrlKey||['select','paper','pan','freehand'].includes(this.tool))return;
    if(this.tool==='connect'&&this.memoStartAt(this.world(this.screen(e))))return;
    if(e.isPrimary){
-    hold={id:e.pointerId,x:e.clientX,y:e.clientY,start:e.timeStamp,tool:this.tool,
-     draft:this.draft,timer:setTimeout(finishHold,holdMs)};
+    const p=this.world(fingers.get(e.pointerId));
+    const hit=this.tool==='symbol'&&(this.hit(p,e)||this.memoAt(p));
+    const delay=this.tool==='symbol'&&!hit?finishPlacementMs:holdMs;
+    hold={id:e.pointerId,x:e.clientX,y:e.clientY,start:e.timeStamp,tool:this.tool,hit,delay,
+     draft:this.draft,timer:setTimeout(finishHold,delay)};
    }
    handle(e);svg.focus({preventScroll:true});svg.setPointerCapture(e.pointerId);
-   placing=true;updatePointer(e);this.overlay();
+   placing=true;
+   if(hold?.hit)clearCursor();else updatePointer(e);
+   this.overlay();
   },true);
   svg.addEventListener('pointermove',e=>{
    if(!fingers.has(e.pointerId))return;
    if(e.pointerId===heldId){handle(e);return}
-   if(hold&&travel(e,hold)>holdSlop)cancelHold();
+   if(hold&&travel(e,hold)>holdSlop){
+    // A delayed timer must not turn a completed long press into a second placement.
+    if(hold.hit&&e.timeStamp-hold.start>=hold.delay)finishHold();
+    else cancelHold();
+    if(e.pointerId===heldId){handle(e);return}
+   }
    fingers.set(e.pointerId,this.screen(e));
    if(pinch){
     handle(e);
@@ -4945,7 +4965,8 @@ const A={
     this.view={k,x:mid.x-pinch.anchor.x*k,y:mid.y-pinch.anchor.y*k};
     this.paintView();
    }else if(placing){
-    handle(e);updatePointer(e);this.overlay();
+    handle(e);
+    if(!hold?.hit){updatePointer(e);this.overlay()}
    }
   },true);
   function release(e){
@@ -4954,7 +4975,7 @@ const A={
    const cancelled=e.type!=='pointerup';
    if(hold?.id===e.pointerId){
     // A busy browser may dispatch pointerup before the timer callback.
-    if(!cancelled&&e.timeStamp-hold.start>=holdMs&&travel(e,hold)<=holdSlop)finishHold();
+    if(!cancelled&&e.timeStamp-hold.start>=hold.delay&&travel(e,hold)<=holdSlop)finishHold();
     cancelHold();
    }
    fingers.delete(e.pointerId);
@@ -4991,6 +5012,7 @@ const A={
   for(const name of ['pointerup','pointercancel','lostpointercapture'])svg.addEventListener(name,release,true);
   function resetTouches(){
    cancelHold();heldId=null;fingers.clear();placing=false;pinch=null;lastTap=null;clearCursor();
+   if(A.drag?.placement)drop(true);
   }
   window.addEventListener('blur',resetTouches);
   document.addEventListener('visibilitychange',()=>{if(document.hidden)resetTouches()});
@@ -5539,7 +5561,7 @@ const A={
      const {weight=0.18,dash='solid',comment,noteSide,noteGap}=copyFrom;
      Object.assign(this.part,{weight,dash,comment,noteSide,noteGap,
       color:copyFrom.color||part.color,commentSize:CAD.commentSize(copyFrom)});
-     this.toast(this.touchMode?'貼り付ける位置をタップ　長押しで終了':'貼り付ける位置をクリック　右クリックか Esc で終了',2000);
+     this.toast(this.touchMode?'タップで貼り付け　余白を2秒押して終了':'貼り付ける位置をクリック　右クリックか Esc で終了',2000);
     }
    }
   }
@@ -5998,7 +6020,14 @@ const A={
   A.syncLineFields(s);
   A.raw=A.world(now);A.cursor=s.pts[index];A.overlay();
  }
- A.setupTouch({finish,pointClick,updatePointer,drop,editLabel});
+ function grabSymbol(source,start){
+  // Keep the freshly placed caption with its symbol, but leave independent notes alone.
+  const name=source===A.lastSymbol&&A.symbolNameText(source);
+  const items=A.doc.shapes.filter(s=>s===source||s===name||s.parent===source.id);
+  A.drag={kind:'move',placement:true,source,items,start,last:start,before:A.snapshot()};
+  A.overlay();
+ }
+ A.setupTouch({finish,pointClick,updatePointer,drop,editLabel,grabSymbol});
  svg.oncontextmenu=e=>{e.preventDefault();if(!A.drag&&e.pointerType!=='touch'&&!(performance.now()-A.lastTouch<650))finish()};
  $('paperHandle').onpointerdown=svg.onpointerdown=e=>{
   if(e.button===2||A.drag)return;
@@ -6086,7 +6115,8 @@ const A={
     d.items=[A.detachNote(d.source,d.note)];d.note=null;
     A.toolbar();A.properties();
    }
-   d.items.forEach(s=>moveSelected(s,dx/k,dy/k));A.paintShapes();
+   const move=d.placement?CAD.move:moveSelected;
+   d.items.forEach(s=>move(s,dx/k,dy/k));A.paintShapes();
   }else if(d.kind==='rotate'){
    moveRotation(d,A.world(now),e.shiftKey);
   }else if(d.kind==='sizeSymbol'){
@@ -6102,10 +6132,13 @@ const A={
    return;
   }
   if(d.kind==='endpoint'||(d.kind==='move'&&d.s)){A.marker=null;A.cursor=A.raw;A.cache=null;A.guideRefs=null}
+  if(d.placement)A.raw=A.cursor=A.marker=null;
   if(abort){
    if(d.kind==='memoStart')A.memoStart=d.previous;
    if(d.before)A.doc=d.before;
-   if(d.kind==='move'&&d.source&&!A.sel.has(d.source.id))A.sel=new Set([d.source.id]);
+   if(d.placement){
+    if(A.lastSymbol)A.lastSymbol=A.doc.shapes.find(s=>s.id===A.lastSymbol.id);
+   }else if(d.kind==='move'&&d.source&&!A.sel.has(d.source.id))A.sel=new Set([d.source.id]);
    A.refresh();return;
   }
   if(d.changed&&(d.turn||d.kind==='endpoint')){

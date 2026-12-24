@@ -1482,7 +1482,7 @@ button>svg,button>span,button>i,button>b,button>svg *{pointer-events:none}
     ['manhole', 'マンホール', '設備', 600, 600],
     ['plainCircle', '丸', '設備', 600, 600],
     ['grate', 'グレーチング', '外構', 500, 400],
-    ['roundGrate', '丸グレーチング', '外構', 500, 500],
+    ['roundGrate', 'グレーチング', '外構', 500, 500],
     ['lditch', 'L型側溝', '外構', 400, 600],
     ['uditch', 'U字溝', '外構', 340, 600],
     ['cb', 'CB塀', '外構', 120, 600],
@@ -1887,12 +1887,16 @@ const A={
   if(t)requireValid(point(t)&&positive(t.w)&&positive(t.h)&&Number.isFinite(t.opacity)&&typeof t.url==='string'&&/^data:image\/(jpeg|png|webp);base64,[a-zA-Z0-9+/=]+$/.test(t.url));
   return d;
  }
- const libraryData=parts=>({version:1,builtinVersion:14,parts});
+ const libraryData=parts=>({version:1,builtinVersion:15,parts});
  function validateLib(data){
   const {parts,version,builtinVersion=1}=data;
   requireValid(version===1&&Array.isArray(parts)&&parts.length<3000);
   parts.forEach(validDef);requireValid(new Set(parts.map(d=>d.id)).size===parts.length);
   // Migrate only the former default in the palette. Drawings retain their own definitions.
+  if(builtinVersion<15){
+   const grate=parts.find(d=>d.id==='roundGrate'&&d.kind==='roundGrate');
+   if(grate?.name==='丸グレーチング')grate.name=CAD.builtinTitle(grate);
+  }
   if(builtinVersion<7){
    const round=parts.find(d=>d.id==='unknown'&&d.kind==='unknown');
    if(round?.name==='不明・丸')round.name=builtins.find(d=>d.id==='unknown').name;
@@ -2708,6 +2712,7 @@ const A={
   this.lib.forEach((d,i)=>{
    const aliases=['junctionH','junctionV'].includes(d.kind)?'合流桝 合流枡':
     d.kind==='rainwater'?'雨水桝 雨水枡 うすいます うすい升（丸）':
+    d.kind==='roundGrate'?'丸グレーチング':
     d.kind==='gas'?'がす ガスメーター':CAD.oldBoundaryNames(d).join(' ');
    const search=d.category+CAD.partTitle(d)+partMark(d)+' '+CAD.builtinTitle(d)+' '+aliases;
    if(!search.toLowerCase().includes(q))return;

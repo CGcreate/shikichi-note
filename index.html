@@ -85,6 +85,7 @@ details[data-cat="境界"] .tiles:has(> :nth-child(5):last-child)>button:first-c
 .tiles button[title="丸グレーチング"] span{font-size:11px;letter-spacing:-.025em}
 @media(max-width:1330px){.tiles button[title="金属標・斜め矢印"] span{font-size:10px}}
 .tiles svg{height:31px;width:100%;overflow:visible}
+.tiles button[title="散水栓"] svg{height:44px}
 .padded{padding:12px 14px;border-top:1px solid var(--border)}
 #stage{position:relative;overflow:hidden;background:#e9eeee;isolation:isolate}
 #drawing{display:block;width:100%;height:100%;touch-action:none;outline:none;user-select:none}
@@ -706,7 +707,7 @@ button>svg,button>span,button>i,button>b,button>svg *{pointer-events:none}
     if (shape.color || def.color) return shape.color || def.color;
     if (CAD.isBoundary(def)) return CAD.boundaryRed;
     if (def.kind === 'meter' || def.kind === 'waterValve') return CAD.meterBlue;
-    if (['gas','utilityPole','manhole','traverse'].includes(def.kind)) return '#000000';
+    if (['gas','sprinkler','utilityPole','manhole','traverse'].includes(def.kind)) return '#000000';
     if (def.kind === 'hydrant') return '#c44949';
     if (def.kind === 'water') return '#347ab0';
     if (def.kind === 'custom') return def.shapes?.find(s => s.color)?.color || CAD.defaultInk;
@@ -775,6 +776,7 @@ button>svg,button>span,button>i,button>b,button>svg *{pointer-events:none}
       }
       case 'water': result.push(rect(), textShape('水', m * 0.63, 0)); break;
       case 'gas': result.push(rect(), textShape('ガス', m * 0.40, 0)); break;
+      case 'sprinkler': result.push(rect(), textShape('散水栓', m * 0.29, 0)); break;
       case 'grate': result.push(rect('none', 'cross')); break;
       case 'roundGrate': result.push({...circleShape(m * 0.48), hatch:'cross'}); break;
       case 'junctionH': {
@@ -1478,6 +1480,7 @@ button>svg,button>span,button>i,button>b,button>svg *{pointer-events:none}
     ['waterValve', 'バルブ', '設備', 600, 600],
     ['water', '水', '設備', 600, 600],
     ['gas', 'ガス', '設備', 600, 600],
+    ['sprinkler', '散水栓', '設備', 600, 600],
     ['utilityPole', '電柱', '設備', 600, 600],
     ['manhole', 'マンホール', '設備', 600, 600],
     ['plainCircle', '丸', '設備', 600, 600],
@@ -1491,7 +1494,7 @@ button>svg,button>span,button>i,button>b,button>svg *{pointer-events:none}
     ['north', '方位記号', '外構', 1400, 2000]
   ];
   // Keep the type searchable even when there is no caption to place on paper.
-  const noCaption = new Set(['sewage','rainwater','hydrant','meter','gas','utilityPole','manhole','plainCircle','north']);
+  const noCaption = new Set(['sewage','rainwater','hydrant','meter','gas','sprinkler','utilityPole','manhole','plainCircle','north']);
   const titles = new Map(PARTS.map(([id, title]) => [id, title]));
   CAD.builtinTitle = def => def.kind === 'custom' ? '' : titles.get(def.id) || '';
   CAD.partTitle = def => def ? def.name || CAD.builtinTitle(def) || '名前なしの部品' : '';
@@ -1515,7 +1518,7 @@ button>svg,button>span,button>i,button>b,button>svg *{pointer-events:none}
     return PARTS.map(function (row) {
       const def = { id: row[0], kind: row[0], name: noCaption.has(row[0]) ? '' : row[1], category: row[2], width: row[3], height: row[4] };
       if (CAD.isBoundary(def)) def.color = CAD.boundaryRed;
-      if (['gas','utilityPole','manhole','traverse'].includes(def.kind)) def.color = '#000000';
+      if (['gas','sprinkler','utilityPole','manhole','traverse'].includes(def.kind)) def.color = '#000000';
       if (def.id === 'uditch') { def.kind = 'band'; def.joint = 600; def.color = '#2f70b7'; }
       if (def.id === 'lditch') { def.kind = 'band'; def.joint = 600; def.color = '#667a87'; }
       if (def.id === 'cb') { def.kind = 'band'; def.joint = 0; def.color = '#9e6262'; def.surveyType = 'cb'; }
@@ -1887,7 +1890,7 @@ const A={
   if(t)requireValid(point(t)&&positive(t.w)&&positive(t.h)&&Number.isFinite(t.opacity)&&typeof t.url==='string'&&/^data:image\/(jpeg|png|webp);base64,[a-zA-Z0-9+/=]+$/.test(t.url));
   return d;
  }
- const libraryData=parts=>({version:1,builtinVersion:15,parts});
+ const libraryData=parts=>({version:1,builtinVersion:16,parts});
  function validateLib(data){
   const {parts,version,builtinVersion=1}=data;
   requireValid(version===1&&Array.isArray(parts)&&parts.length<3000);
@@ -1926,7 +1929,7 @@ const A={
    ['utilityPole',3],['manhole',3],['traverse',4],['waterValve',5,'valve'],
    ['junctionH',6,'cb'],['junctionV',6,'junctionH'],['plainCircle',8,'manhole'],
    ['stakeT',13,'stake'],['rainwater',13,'sewage'],['roundGrate',13,'grate'],
-   ['gas',14,'water']
+   ['gas',14,'water'],['sprinkler',16,'gas']
   ]){
    if(builtinVersion>=addedIn||parts.length>=2999||parts.some(d=>d.id===id))continue;
    const def=builtins.find(d=>d.id===id);
@@ -2713,6 +2716,7 @@ const A={
    const aliases=['junctionH','junctionV'].includes(d.kind)?'合流桝 合流枡':
     d.kind==='rainwater'?'雨水桝 雨水枡 うすいます うすい升（丸）':
     d.kind==='roundGrate'?'丸グレーチング':
+    d.kind==='sprinkler'?'さんすいせん':
     d.kind==='gas'?'がす ガスメーター':CAD.oldBoundaryNames(d).join(' ');
    const search=d.category+CAD.partTitle(d)+partMark(d)+' '+CAD.builtinTitle(d)+' '+aliases;
    if(!search.toLowerCase().includes(q))return;
@@ -3813,7 +3817,7 @@ const A={
  }
  function lockRatio(s){
   const d=s.def||s;
-  return ['sewage','rainwater','hydrant','gas','road','pin','valve','waterValve','unknown','utilityPole','manhole','plainCircle','roundGrate','traverse'].includes(d.kind)||d.shapes?.some(item=>['circle','ellipse','band'].includes(item.type));
+  return ['sewage','rainwater','hydrant','gas','sprinkler','road','pin','valve','waterValve','unknown','utilityPole','manhole','plainCircle','roundGrate','traverse'].includes(d.kind)||d.shapes?.some(item=>['circle','ellipse','band'].includes(item.type));
  }
  A.properties=function(){
   const selected=this.selected(),single=selected.length===1?selected[0]:null;

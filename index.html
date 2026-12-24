@@ -1393,6 +1393,58 @@ button>svg,button>span,button>i,button>b,button>svg *{pointer-events:none}
     return {left, top, right, bottom, width:right - left, height:bottom - top};
   }
 
+  // A finger often rounds a right turn. Intersect the two straight runs away
+  // from the bend instead of keeping a short diagonal between them. Use ratios
+  // so the same check works on saved lines in mm at any zoom.
+  function elbow(points) {
+    if (points.length < 3) return null;
+    const a = points[0], b = points.at(-1);
+    const dx = b.x-a.x, dy = b.y-a.y;
+    let peak = 0, at = 0;
+    for (let i=1; i<points.length-1; i++) {
+      const p = points[i], area = Math.abs((p.x-a.x)*dy - (p.y-a.y)*dx);
+      if (area > peak) { peak = area; at = i; }
+    }
+    if (!peak) return null;
+    const bend = points[at], short = Math.min(distance(a,bend), distance(b,bend));
+    function direction(start, step) {
+      let i = at;
+      while (i > 0 && i < points.length-1 && distance(points[i],bend) < short*.20) i += step;
+      // A saved stroke can have just one sample on each side of the arc.
+      const p = distance(start,points[i]) < distance(start,bend)*.4 ? points[i-step] : points[i];
+      return {x:p.x-start.x, y:p.y-start.y};
+    }
+    const u = direction(a,-1), v = direction(b,1), cross = u.x*v.y-u.y*v.x;
+    // Within about 15 degrees of a right angle. Preserve the actual slopes.
+    if (!cross || Math.abs(u.x*v.x+u.y*v.y) > .27*Math.abs(cross)) return null;
+    if (points.length === 3) return points;
+    const t = (dx*v.y-dy*v.x)/cross;
+    const corner = {x:a.x+t*u.x, y:a.y+t*u.y};
+    if (distance(corner,bend) > short*.16) return null;
+    // Both legs must follow their own straight run, without backtracking.
+    function follows(start, i, step) {
+      const x = corner.x-start.x, y = corner.y-start.y, len = Math.hypot(x,y);
+      const tolerance = short*.085;
+      let progress = 0;
+      for (; i !== at; i += step) {
+        const px = points[i].x-start.x, py = points[i].y-start.y;
+        const along = (px*x+py*y)/len;
+        if (along < progress-tolerance || along > len+tolerance ||
+            Math.abs(px*y-py*x) > tolerance*len) return false;
+        progress = Math.max(progress,along);
+      }
+      return true;
+    }
+    return follows(a,1,1) && follows(b,points.length-2,-1) ? [a,corner,b] : null;
+  }
+
+  CAD.splitCorner = s => s?.type === 'line' && s.pts.length >= 3
+    ? (s.pts.length === 3 ? s.pts : elbow(s.pts)) : null;
+
+  // Raw mode never straightens a curve. Only split an already sharp, three-point L.
+  CAD.splitStroke = (s, mode) => s?.type === 'line' && s.pts.length > 2 &&
+    (mode === 'auto' || (mode === 'raw' && s.pts.length === 3 && !!elbow(s.pts)));
+
   function rectangle(box, angle) {
     const {left, top, right, bottom, width, height} = box;
     if (Math.min(width, height) < 5) return null;
@@ -1437,6 +1489,9 @@ button>svg,button>span,button>i,button>b,button>svg *{pointer-events:none}
     const fitted = fitLoop(outline, ortho, mode === 'rect');
     if (fitted) return fitted;
     if (mode === 'rect') return rectangle(box, 0);
+
+    const turn = elbow(points);
+    if (turn && Math.min(distance(a,turn[1]),distance(b,turn[1])) >= 6) return {pts:turn};
 
     // Bound the tolerance on long strokes so a shorter turn at either end
     // survives. Straight strokes still use the two original end points.
@@ -1734,6 +1789,7 @@ const icons={
  tape:'M3 18V9a5 5 0 0 1 7.4-4.4l9 5A4.5 4.5 0 0 1 17 18H3zm0 0-1 3h13M11 9a3 3 0 1 1-6 0 3 3 0 1 1 6 0M18.5 13.5a1.5 1.5 0 1 1-3 0 1.5 1.5 0 1 1 3 0',
  rotate:'M20 7V2m0 5h-5M20 7a9 9 0 1 0 1 7',
  trash:'M4 6h16M9 6V3h6v3M6 6l1 15h10l1-15M10 10v7m4-7v7',
+ scissors:'M9 6a3 3 0 1 1-6 0 3 3 0 1 1 6 0M9 18a3 3 0 1 1-6 0 3 3 0 1 1 6 0M8 8l13 12M8 16L21 4',
  copy:'M8 8h12v13H8zM4 16V3h12',
  pencil:'M3 21l1.2-5.8L16 3.4a2.1 2.1 0 0 1 3 0L20.6 5a2.1 2.1 0 0 1 0 3L8.8 19.8zM14 5.4l4.6 4.6M4.2 15.2l4.6 4.6',
  layers:'M2 7l10-5 10 5-10 5zM2 12l10 5 10-5M2 17l10 5 10-5',
@@ -2619,7 +2675,7 @@ const A={
    '<p>直線・道路・二重線・側溝・CB塀は、1点目に緑の丸が付き、2点目で線が確定します。続けてタップすると延長できます。「終了」でも選択に戻ります。</p>'+
    '<p>敷地境界、建物、隣地、多角形は3点以上をタップして「確定」を押します。杭や桝は部品を選んで置く位置をタップします。</p>'+
    '<p>2本指で拡大・縮小と画面移動ができます。文字はダブルタップで編集できます。右のパネルが隠れているときは「設定・編集」をタップします。</p><h3>共通操作とPCの使い方</h3>':'')+
-  '<h3>手書き（H）</h3><p>指・ペン・マウスでなぞると補正後の形が緑で見えます。「自動」で途中で向きを変えると、離したときに角ごとに直線を分けます。「選択」に戻ると1本ずつ長さや角度を調整できます。以前の折れ線は選択後に「区間ごとに分ける」を押します。</p>'+
+  '<h3>手書き（H）</h3><p>「自動」でL字を描いて離すと、角で2本の直線に分かれます。「選択」に戻って直したい側を押すと、その1本だけ長さや角度を変えたり削除したりできます。L字全体が選ばれるときは、角のそばのハサミを押してください。ほかの折れ線は「区間ごとに分ける」で分割できます。</p>'+
   '<p>斜めの線は傾きを保ちます。四角は一筆で始点の近くまで囲みます。右側の作図設定から「直線」「四角」「補正なし」も選べます。水平・垂直にそろえるには「直交」をオンにします。</p>'+
   '<p>部品名は任意です。「部品の管理」で名前を消すと、次から名前なしで置けます。名前がある場合は文字を単独で移動・編集・削除できます。「音声コメント」で寸法などを追記できます。</p>'+
   '<p>トラバーには、図面ごとに「1」「2」「3」…と測点番号が付きます。コピーして置くときも、続きの番号が付きます。</p>'+
@@ -3755,7 +3811,7 @@ const A={
    const buttons=Object.entries(strokeModes).map(([mode,[label,id]])=>
     '<button type="button" data-stroke="'+mode+'" aria-pressed="'+(s.strokeMode===mode)+'">'+icon(id)+label+'</button>');
    const tips={
-    auto:'曲がり角ごとに直線を分けます。「選択」で1本ずつ編集できます。四角は一筆で始点の近くまで囲みます。',
+    auto:'L字は角で2本の直線に分かれます。「選択」で1本ずつ編集できます。四角は一筆で始点の近くまで囲みます。',
     line:'どんな軌跡でも、描き始めと終わりを直線で結びます。',
     rect:'一筆で囲むと傾いた四角も描けます。対角にドラッグすると水平な四角になります。',
     raw:'線の曲がりを残します。スナップと直交は使いません。'
@@ -3853,6 +3909,9 @@ const A={
    if(single?.type==='line'&&single.pts.length>2){
     controls=btn('splitLine','区間ごとに分ける','layers')+
      '<p class="muted">折れ線を'+(single.pts.length-1)+'本の直線に分け、1本ずつ編集できます。</p>'+controls;
+    if(single.pts.length>3&&CAD.splitCorner(single)){
+     controls=btn('splitCorner','角で2本に分ける','scissors')+controls;
+    }
    }
    if(!single&&selected.every(s=>s.type==='line')){
     const arrows=new Set(selected.map(s=>s.arrow||'none'));
@@ -3996,6 +4055,7 @@ const A={
    case 'copyGroup':A.startGroupCopy();break;
    case 'copyPath':A.startCopy(s);break;
    case 'splitLine':A.splitLine(s);break;
+   case 'splitCorner':A.splitLine(s,CAD.splitCorner(s));break;
    case 'turnCopy':A.turnPathCopy();break;
    case 'rotate':A.rotate(90);break;
    case 'detach':{
@@ -4121,7 +4181,7 @@ const A={
    const mode=this.pen.strokeMode;
    if(this.drag?.shape){
     const shape=this.drag.shape;
-    if(mode==='auto'&&!shape.rectangle&&shape.pts.length>2)return '離して確定　直線 '+(shape.pts.length-1)+'本　1本ずつ編集できます';
+    if(CAD.splitStroke(shape,mode))return '離して確定　直線 '+(shape.pts.length-1)+'本　1本ずつ編集できます';
     return '離して確定　'+(shape.rectangle?'四角':mode==='raw'?'手書き線':'直線');
    }
    return mode==='raw'?'自由になぞって離す':mode==='rect'?'一筆で囲むか、対角にドラッグ':
@@ -4138,6 +4198,7 @@ const A={
     const selected=this.sel.size===1&&this.selected()[0],type=selected?.type;
     const buttons='青でコピー　緑の折れ線でメモ　赤で削除　';
     if(isDrawingText(selected))return '鉛筆で文字を編集　'+buttons+'右下で文字サイズ　上で回転';
+    if(CAD.splitCorner(selected))return 'ハサミで角から直線2本に分けて、片側だけ編集できます。';
     if(type==='line'||type==='band')return '両端の丸で伸縮　回転矢印で反対の端を固定して回転　'+buttons;
     if(type==='circle')return buttons+'右下で半径を調整';
     if(type==='ellipse'||(type==='polygon'&&this.selected()[0].rectangle))return buttons+'右下で幅と高さ　Shift で縦横比を固定';
@@ -4291,7 +4352,15 @@ const A={
   const base=copy||polar(anchor,radius,normal);
   const beside=[-90,90].map(offset=>polar(base,spacing*1.12/k,normal+offset));
   const trash=actionSpot(anchor,beside,blocked,clear,true);
-  return {anchor,copy,link,delete:trash};
+  const actions={anchor,copy,link,delete:trash};
+  const corner=CAD.splitCorner(s)?.[1];
+  if(corner){
+   blocked.push(trash);
+   const choices=[-45,45,135,-135,0,90,180,-90].map(a=>polar(corner,spacing/k,a));
+   actions.split=actionSpot(corner,choices,blocked,clear,true);
+   actions.corner=corner;
+  }
+  return actions;
  };
  // Reversing the two corners when drawing still puts the size grip at the lower right.
  A.rectAngle=s=>(rotationAngle(s)+270)%180-90;
@@ -4336,7 +4405,7 @@ const A={
  A.symbolHandleAt=function(p,handles=this.symbolHandles(),pointerType=this.pointerType){
   if(!handles||!p)return null;
   // On hybrid devices keep finger targets large, but let a mouse pick nearby strokes.
-  for(const kind of ['rotate','size','link','copy','delete','edit']){
+  for(const kind of ['rotate','size','link','copy','delete','edit','split']){
    const mouseRadius=kind==='rotate'||kind==='size'?14:17;
    const radius=!this.touchMode?11:pointerType==='mouse'?mouseRadius:20;
    if(handles[kind]&&distance(p,handles[kind])*this.view.k<=radius)return kind;
@@ -4503,8 +4572,7 @@ const A={
   }
   const adjusting=['rotate','endpoint','sizeSymbol'].includes(d?.kind);
   const z=(this.touchMode?1.4:1)/k;
-  function spoke(q,color='#078271'){
-   let start=actions.anchor;
+  function spoke(q,color='#078271',start=actions.anchor){
    if(!start){
     const {frame:b,angle,pivot}=handles,local=CAD.geometry.rotatePoint(q,-angle,pivot);
     const corner=pt(clamp(local.x,b.x-4/k,b.x+b.w+4/k),clamp(local.y,b.y-4/k,b.y+b.h+4/k));
@@ -4533,13 +4601,14 @@ const A={
    const button=(kind,title,bg,ink,icon)=>{
     const q=actions[kind];if(!q)return '';
     const fill=d?.kind==='delete'&&kind==='delete'&&!d.moved?'#a32320':ink;
-    return spoke(q,kind==='delete'?'#c4514b':'#078271')+
+    return (kind==='split'?spoke(q,'#b65b09',actions.corner):spoke(q,kind==='delete'?'#c4514b':'#078271'))+
      '<g data-handle="'+kind+'" transform="translate('+q.x+' '+q.y+') scale('+z+')"><title>'+title+'</title>'+
      '<circle r="12" fill="'+bg+'"/><circle r="10" fill="'+fill+'"/>'+icon+'</g>';
    };
    const glyph=path=>'<path d="'+path+'" transform="translate(-8 -8) scale(.67)" fill="none" stroke="white" stroke-width="2.2" stroke-linejoin="round" stroke-linecap="round"/>';
    out+=button('delete','削除','#ffe3df','#cd3935',glyph(icons.trash));
    out+=button('copy','コピー','#dceefd','#236caa',glyph(icons.copy));
+   if(actions.split)out+=button('split','角で2本に分ける','#ffebca','#b65b09',glyph(icons.scissors));
    if(actions.edit)out+=button('edit','文字を編集','#ffebca','#b65b09',glyph(icons.pencil));
    out+=button('link','メモとつなぐ','#d3f5e9','#007967',
     '<path d="M -5 4 L 1 -3 H 6" fill="none" stroke="white" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/><circle cx="-5" cy="4" r="2" fill="white"/>');
@@ -4971,6 +5040,7 @@ const A={
     if(this.sel.size>1)return 'ドラッグでまとめて移動　複数選択で追加・解除';
     if(this.sel.size===1&&isDrawingText(this.selected()[0]))return '鉛筆で編集　青でコピー　緑でメモ　赤で削除　斜め矢印でサイズ';
     if(this.sel.size===1&&CAD.isPath(this.selected()[0])){
+     if(CAD.splitCorner(this.selected()[0]))return 'ハサミで角から2本に分割　直したい線をタップ';
      if(this.pointerType==='mouse')return '丸で伸縮　Alt＋ドラッグで長さと角度を変更　回転矢印で回転';
      return this.ortho?'丸で水平・垂直に調整　斜めに動かすには「直交」をオフ':'両端の丸で長さと角度を同時に調整　回転矢印で角度だけ変更';
     }
@@ -5949,9 +6019,9 @@ const A={
  }
  // Older drawings store a corrected stroke as a single multi-point line.
  // Split only on request, retaining the drawing order and memo connections.
- A.splitLine=function(s){
-  if(s?.type!=='line'||s.pts.length<3)return;
-  const lines=lineSegments(s),scale=this.doc.paper.scale;
+ A.splitLine=function(s,pts=s?.pts){
+  if(s?.type!=='line'||!pts||pts.length<3)return;
+  const path={...s,pts},lines=lineSegments(path),scale=this.doc.paper.scale;
   if(this.doc.shapes.length+lines.length-1>30000){
    this.toast('分けると図形数の上限（30,000件）を超えます。');return;
   }
@@ -5962,9 +6032,15 @@ const A={
     if(!refs.some(r=>r.id===s.id))continue;
     CAD.setMemoRefs(note,refs.map(r=>{
      if(r.id!==s.id)return r;
-     if(r.anchor)return {id:lines[r.anchor.segment].id,anchor:{...r.anchor,segment:0}};
+     if(r.anchor){
+      // A rounded corner may have had many samples. Reattach at the nearest
+      // position on the two new legs, keeping exact anchors on ordinary splits.
+      const pin=pts!==s.pts&&CAD.memoPin(s,r.anchor,scale);
+      const anchor=pin?CAD.pickMemoAnchor(path,pin,scale).anchor:r.anchor;
+      return {id:lines[anchor.segment].id,anchor:{...anchor,segment:0}};
+     }
      const origin=CAD.memoLeader(s,note,scale)[0]?.pts[0]||note.p;
-     return {id:lines[CAD.pickMemoAnchor(s,origin,scale).anchor.segment].id};
+     return {id:lines[CAD.pickMemoAnchor(path,origin,scale).anchor.segment].id};
     }));
    }
    this.doc.shapes.splice(this.doc.shapes.indexOf(s),1,...lines);
@@ -5974,7 +6050,7 @@ const A={
   this.toast(lines.length+'本に分けました。直したい線を選んでください。');
  };
  function commit(s){
-  const split=A.tool==='freehand'&&A.pen.strokeMode==='auto'&&s.type==='line'&&s.pts.length>2;
+  const split=A.tool==='freehand'&&CAD.splitStroke(s,A.pen.strokeMode);
   if(split&&A.doc.shapes.length+s.pts.length-1>30000){
    A.toast('図形数の上限（30,000件）を超えるため、この一筆を追加できません。');A.overlay();return;
   }
@@ -6322,7 +6398,7 @@ const A={
   if(handle){
    const s=A.selected()[0];
    if(handle==='link')startDrag(handle,e,{s,pointerId:e.pointerId});
-   else if(['copy','delete','edit'].includes(handle))startDrag(handle,e,{s,pointerId:e.pointerId,tapStart:e.timeStamp});
+   else if(['copy','delete','edit','split'].includes(handle))startDrag(handle,e,{s,pointerId:e.pointerId,tapStart:e.timeStamp});
    else if(handle==='rotate')startRotation(e,s,turn);
    else startResize(e,s,p);
    A.overlay();return;
@@ -6413,6 +6489,7 @@ const A={
    A.sel=new Set([d.source.id]);A.refresh();return;
   }
   if(d.kind==='delete'&&!d.moved){A.remove();return}
+  if(d.kind==='split'&&!d.moved){A.splitLine(d.s,CAD.splitCorner(d.s));return}
   if(d.kind==='edit'&&!d.moved){editLabel(d.s);return}
   if(d.kind==='link'&&(!d.moved||d.pick)){A.startMemoLink(d.s,d.pick);return}
   if(d.kind==='copy'&&!d.moved){A.startCopy(d.s);return}
@@ -6449,7 +6526,7 @@ const A={
     d.moved=true;moveMemoPin(d,now);
    }
   }
-  if(d?.kind==='delete'||d?.kind==='edit'){
+  if(d?.kind==='delete'||d?.kind==='edit'||d?.kind==='split'){
    if(d.pointerId!==e.pointerId)return;
    const actions=CAD.isPath(d.s)?A.lineActionHandles():A.symbolHandles();
    const over=A.symbolHandleAt(A.world(A.screen(e)),actions);

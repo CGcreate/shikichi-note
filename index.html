@@ -81,6 +81,8 @@ summary small{font-weight:400;color:#889599;margin-left:auto}
 details[data-cat="境界"] .tiles:has(> :nth-child(5):last-child)>button:first-child{grid-column:1/-1}
 .tiles button span{width:100%;overflow:hidden;text-overflow:ellipsis}
 .tiles button[title="金属標・斜め矢印"] span{letter-spacing:-.035em}
+.tiles button[title="コンクリート杭（T）"] span{font-size:10px;letter-spacing:-.04em;line-height:1.25;white-space:normal}
+.tiles button[title="丸グレーチング"] span{font-size:11px;letter-spacing:-.025em}
 @media(max-width:1330px){.tiles button[title="金属標・斜め矢印"] span{font-size:10px}}
 .tiles svg{height:31px;width:100%;overflow:visible}
 .padded{padding:12px 14px;border-top:1px solid var(--border)}
@@ -746,7 +748,9 @@ button>svg,button>span,button>i,button>b,button>svg *{pointer-events:none}
       }
       case 'pin': result.push(rect(), circleShape(m * 0.13, c)); break;
       case 'stake': result.push(rect(), lineShape({ x: x + w * 0.2, y: 0 }, { x: x + w * 0.8, y: 0 }), lineShape({ x: 0, y: y + h * 0.2 }, { x: 0, y: y + h * 0.8 })); break;
+      case 'stakeT': result.push(rect(), lineShape({ x: -w * 0.28, y: -h * 0.23 }, { x: w * 0.28, y: -h * 0.23 }), lineShape({ x: 0, y: -h * 0.23 }, { x: 0, y: h * 0.29 })); break;
       case 'sewage': result.push(circleShape(m * 0.48), textShape('汚', m * 0.6, 0)); break;
+      case 'rainwater': result.push(circleShape(m * 0.48), textShape('雨', m * 0.6, 0)); break;
       case 'hydrant': result.push(circleShape(m * 0.48), textShape('消', m * 0.6, 0)); break;
       case 'utilityPole':
       case 'manhole': {
@@ -771,6 +775,7 @@ button>svg,button>span,button>i,button>b,button>svg *{pointer-events:none}
       }
       case 'water': result.push(rect(), textShape('水', m * 0.63, 0)); break;
       case 'grate': result.push(rect('none', 'cross')); break;
+      case 'roundGrate': result.push({...circleShape(m * 0.48), hatch:'cross'}); break;
       case 'junctionH': {
         const half = w * 0.365;
         result.push(rect(), polyShape([
@@ -883,13 +888,17 @@ button>svg,button>span,button>i,button>b,button>svg *{pointer-events:none}
     }
     return result;
   };
+  CAD.longestSegment = function (pts) {
+    let best=0;
+    for (let i=1; i<pts.length-1; i++) {
+      if (dist(pts[i],pts[i+1])>dist(pts[best],pts[best+1])) best=i;
+    }
+    return best;
+  };
   // Place a path comment beside its longest segment, upright in reading direction.
   CAD.pathComment = function (shape, scale) {
     if (!shape.comment || !['line', 'band'].includes(shape.type) || shape.pts.length < 2) return null;
-    let a = shape.pts[0], b = shape.pts[1];
-    for (let i = 2; i < shape.pts.length; i++) {
-      if (dist(shape.pts[i-1], shape.pts[i]) > dist(a, b)) [a, b] = [shape.pts[i-1], shape.pts[i]];
-    }
+    const i=CAD.longestSegment(shape.pts), a=shape.pts[i], b=shape.pts[i+1];
     let angle = Math.atan2(b.y - a.y, b.x - a.x) * 180 / Math.PI;
     if (Math.abs(angle) > 90) angle += 180;
     const size = CAD.commentSize(shape), span = CAD.textLayout(shape.comment, size * scale).span;
@@ -1426,8 +1435,9 @@ button>svg,button>span,button>i,button>b,button>svg *{pointer-events:none}
     if (fitted) return fitted;
     if (mode === 'rect') return rectangle(box, 0);
 
-    // The end points define the grade, even for a very slight slope.
-    const pts = simplify(outline, Math.max(6, span * .095));
+    // Bound the tolerance on long strokes so a shorter turn at either end
+    // survives. Straight strokes still use the two original end points.
+    const pts = simplify(points, Math.max(6, Math.min(12, span * .055)));
     if (pts.length === 2 && distance(a, b) < 4) return null;
     return {pts};
   };
@@ -1440,7 +1450,7 @@ button>svg,button>span,button>i,button>b,button>svg *{pointer-events:none}
   const CAD = window.CAD = window.CAD || {};
   CAD.boundaryRed = '#c04c45';
   CAD.meterBlue = '#236caa';
-  CAD.isBasin = def => ['sewage','box','unknown','manhole','junctionH','junctionV'].includes(def?.kind);
+  CAD.isBasin = def => ['sewage','rainwater','box','unknown','manhole','junctionH','junctionV'].includes(def?.kind);
   CAD.noteSide = symbol => symbol.noteSide || (CAD.isBasin(symbol.def || symbol) ? 'right' : 'bottom');
   // 80% of the previous 1.3× placement size, always measured from the definition.
   // Bands use their real construction widths.
@@ -1455,8 +1465,10 @@ button>svg,button>span,button>i,button>b,button>svg *{pointer-events:none}
     ['metal', '金属標・横矢印', '境界', 300, 300],
     ['pin', '金属標・点', '境界', 300, 300],
     ['stake', 'コンクリート杭', '境界', 300, 300],
+    ['stakeT', 'コンクリート杭（T）', '境界', 300, 300],
     ['traverse', 'トラバー', '境界', 600, 600],
     ['sewage', '汚水桝', '設備', 600, 600],
+    ['rainwater', '雨水升（丸）', '設備', 600, 600],
     ['hydrant', '消火栓', '設備', 600, 600],
     ['box', '不明桝', '設備', 600, 600],
     ['unknown', '不明升', '設備', 600, 600],
@@ -1468,6 +1480,7 @@ button>svg,button>span,button>i,button>b,button>svg *{pointer-events:none}
     ['manhole', 'マンホール', '設備', 600, 600],
     ['plainCircle', '丸', '設備', 600, 600],
     ['grate', 'グレーチング', '外構', 500, 400],
+    ['roundGrate', '丸グレーチング', '外構', 500, 500],
     ['lditch', 'L型側溝', '外構', 400, 600],
     ['uditch', 'U字溝', '外構', 340, 600],
     ['cb', 'CB塀', '外構', 120, 600],
@@ -1476,7 +1489,7 @@ button>svg,button>span,button>i,button>b,button>svg *{pointer-events:none}
     ['north', '方位記号', '外構', 1400, 2000]
   ];
   // Keep the type searchable even when there is no caption to place on paper.
-  const noCaption = new Set(['sewage','hydrant','meter','utilityPole','manhole','plainCircle','north']);
+  const noCaption = new Set(['sewage','rainwater','hydrant','meter','utilityPole','manhole','plainCircle','north']);
   const titles = new Map(PARTS.map(([id, title]) => [id, title]));
   CAD.builtinTitle = def => def.kind === 'custom' ? '' : titles.get(def.id) || '';
   CAD.partTitle = def => def ? def.name || CAD.builtinTitle(def) || '名前なしの部品' : '';
@@ -1872,7 +1885,7 @@ const A={
   if(t)requireValid(point(t)&&positive(t.w)&&positive(t.h)&&Number.isFinite(t.opacity)&&typeof t.url==='string'&&/^data:image\/(jpeg|png|webp);base64,[a-zA-Z0-9+/=]+$/.test(t.url));
   return d;
  }
- const libraryData=parts=>({version:1,builtinVersion:12,parts});
+ const libraryData=parts=>({version:1,builtinVersion:13,parts});
  function validateLib(data){
   const {parts,version,builtinVersion=1}=data;
   requireValid(version===1&&Array.isArray(parts)&&parts.length<3000);
@@ -1905,7 +1918,8 @@ const A={
   }
   for(const [id,addedIn,after] of [
    ['utilityPole',3],['manhole',3],['traverse',4],['waterValve',5,'valve'],
-   ['junctionH',6,'cb'],['junctionV',6,'junctionH'],['plainCircle',8,'manhole']
+   ['junctionH',6,'cb'],['junctionV',6,'junctionH'],['plainCircle',8,'manhole'],
+   ['stakeT',13,'stake'],['rainwater',13,'sewage'],['roundGrate',13,'grate']
   ]){
    if(builtinVersion>=addedIn||parts.length>=2999||parts.some(d=>d.id===id))continue;
    const def=builtins.find(d=>d.id===id);
@@ -2595,7 +2609,8 @@ const A={
    '<p>直線・道路・二重線・側溝・CB塀は、1点目に緑の丸が付き、2点目で線が確定します。続けてタップすると延長できます。「終了」でも選択に戻ります。</p>'+
    '<p>敷地境界、建物、隣地、多角形は3点以上をタップして「確定」を押します。杭や桝は部品を選んで置く位置をタップします。</p>'+
    '<p>2本指で拡大・縮小と画面移動ができます。文字はダブルタップで編集できます。右のパネルが隠れているときは「設定・編集」をタップします。</p><h3>共通操作とPCの使い方</h3>':'')+
-  '<h3>手書き（H）</h3><p>指・ペン・マウスでなぞると補正後の形が緑で見えます。離すと選んだ線の色で確定します。斜めの線は傾きを保ちます。四角は一筆で始点の近くまで囲みます。右側の作図設定から「直線」「四角」「補正なし」も選べます。水平・垂直にそろえるには「直交」をオンにします。</p>'+
+  '<h3>手書き（H）</h3><p>指・ペン・マウスでなぞると補正後の形が緑で見えます。「自動」で途中で向きを変えると、離したときに角ごとに直線を分けます。「選択」に戻ると1本ずつ長さや角度を調整できます。以前の折れ線は選択後に「区間ごとに分ける」を押します。</p>'+
+  '<p>斜めの線は傾きを保ちます。四角は一筆で始点の近くまで囲みます。右側の作図設定から「直線」「四角」「補正なし」も選べます。水平・垂直にそろえるには「直交」をオンにします。</p>'+
   '<p>部品名は任意です。「部品の管理」で名前を消すと、次から名前なしで置けます。名前がある場合は文字を単独で移動・編集・削除できます。「音声コメント」で寸法などを追記できます。</p>'+
   '<p>トラバーには、図面ごとに「1」「2」「3」…と測点番号が付きます。コピーして置くときも、続きの番号が付きます。</p>'+
   '<h3>図形を選んで編集</h3><p>「選択」に戻り、部品や線、図形の輪郭、寸法、文字を1つ押します。</p>'+
@@ -2609,7 +2624,7 @@ const A={
   '<p>文字だけをドラッグして移動できます。文字を選び、回転矢印で角度、斜めの両矢印でサイズを調整します。右側で数値を指定することもできます。以前の注記や口径もドラッグで切り離せます。</p>'+
   '<p>マイクで新しく入力する文字の標準サイズは、アイコンや線の注記で2.4mm、何も選ばずに入れる音声コメントで3mmです。個別に変更したサイズはそのまま使えます。</p>'+
   '<p>音声入力では「段」「幅員」「隣地」を優先します。「6弾」「道路 福音4メートル」「リンチ境界」は、図面では「6段」「道路 幅員4000」「隣地境界」になります。上の入力欄で原文を確認し、変換が不要なときは「図面用に自動整形」を外してください。</p>'+
-  '<p>汚水桝・消火栓・不明升（丸い「？」）・止水栓・バルブ・マンホールでは、数字だけで直径を入力できます。「600」は「600Φ」、「直径170、深さ680」は「170Φ 深680」になります。原文を使うときは「図面用に自動整形」を外します。</p>'+
+  '<p>汚水桝・雨水升（丸）・消火栓・不明升（丸い「？」）・止水栓・バルブ・マンホールでは、数字だけで直径を入力できます。「600」は「600Φ」、「直径170、深さ680」は「170Φ 深680」になります。原文を使うときは「図面用に自動整形」を外します。</p>'+
   '<p>「楕円」は中心を選び、斜めに離れた位置で外枠の角を指定します。中心を決めてから <kbd>4000,2000</kbd> と入力し、Enter で幅4,000 mm、高さ2,000 mm にできます。描いた後も輪郭を選ぶと回転やサイズ変更ができます。</p>'+
   '<p>左の「敷地境界」「建物」「隣地」は頂点を順にクリックし、ダブルクリックで閉じます。「道路」は線を引いて右クリックで終了します。道路やCB塀の注記には幅員や高さを、メーターの口径には直径を mm で入力できます。</p>'+
   '<p>左の部品を選び、図面をクリックして配置します。続けて配置でき、<kbd>R</kbd> で90°回転、<kbd>Esc</kbd> で終了します。</p>'+
@@ -2688,7 +2703,8 @@ const A={
  A.library=function(){
   const q=$('query').value.trim().toLowerCase(),groups=new Map();
   this.lib.forEach((d,i)=>{
-   const aliases=['junctionH','junctionV'].includes(d.kind)?'合流桝 合流枡':CAD.oldBoundaryNames(d).join(' ');
+   const aliases=['junctionH','junctionV'].includes(d.kind)?'合流桝 合流枡':
+    d.kind==='rainwater'?'雨水桝 雨水枡 うすいます うすい升（丸）':CAD.oldBoundaryNames(d).join(' ');
    const search=d.category+CAD.partTitle(d)+partMark(d)+' '+CAD.builtinTitle(d)+' '+aliases;
    if(!search.toLowerCase().includes(q))return;
    if(!groups.has(d.category))groups.set(d.category,[]);
@@ -2804,7 +2820,7 @@ const A={
  const trailing='(?=\\s*(?:$|[。、）\\n]|[，,](?![0-9０-９])|以上|以下|未満))';
  const pairEnd='(?![ァ-ヶーa-zA-Z尺])';
  const afterName='\\s*(?:は\\s*)?';
- const diameterParts=new Set(['sewage','hydrant','unknown','valve','waterValve','manhole']);
+ const diameterParts=new Set(['sewage','rainwater','hydrant','unknown','valve','waterValve','manhole']);
  // A bare value is a diameter only for these fittings. Match a whole measurement
  // so identifiers, free text and a depth by itself never acquire a diameter sign.
  const diameterMeasure=new RegExp('^(?:(?:直径|口径)'+afterName+')?('+number+')\\s*('+unit+'|'+diameterWord+')?'+
@@ -3726,7 +3742,7 @@ const A={
    const buttons=Object.entries(strokeModes).map(([mode,[label,id]])=>
     '<button type="button" data-stroke="'+mode+'" aria-pressed="'+(s.strokeMode===mode)+'">'+icon(id)+label+'</button>');
    const tips={
-    auto:'線は描いた傾きのまま整います。四角は一筆で始点の近くまで囲みます。',
+    auto:'曲がり角ごとに直線を分けます。「選択」で1本ずつ編集できます。四角は一筆で始点の近くまで囲みます。',
     line:'どんな軌跡でも、描き始めと終わりを直線で結びます。',
     rect:'一筆で囲むと傾いた四角も描けます。対角にドラッグすると水平な四角になります。',
     raw:'線の曲がりを残します。スナップと直交は使いません。'
@@ -3788,7 +3804,7 @@ const A={
  }
  function lockRatio(s){
   const d=s.def||s;
-  return ['sewage','hydrant','road','pin','valve','waterValve','unknown','utilityPole','manhole','plainCircle','traverse'].includes(d.kind)||d.shapes?.some(item=>['circle','ellipse','band'].includes(item.type));
+  return ['sewage','rainwater','hydrant','road','pin','valve','waterValve','unknown','utilityPole','manhole','plainCircle','roundGrate','traverse'].includes(d.kind)||d.shapes?.some(item=>['circle','ellipse','band'].includes(item.type));
  }
  A.properties=function(){
   const selected=this.selected(),single=selected.length===1?selected[0]:null;
@@ -3821,6 +3837,10 @@ const A={
   }else if(selected.length){
    const name=single?(CAD.partTitle(single.def)||single.partName||toolsList[kind]?.[0]):selected.length+' 件を選択';
    let controls=single?attributes(source,kind,true):number('relative','回転 (°)',0);
+   if(single?.type==='line'&&single.pts.length>2){
+    controls=btn('splitLine','区間ごとに分ける','layers')+
+     '<p class="muted">折れ線を'+(single.pts.length-1)+'本の直線に分け、1本ずつ編集できます。</p>'+controls;
+   }
    if(!single&&selected.every(s=>s.type==='line')){
     const arrows=new Set(selected.map(s=>s.arrow||'none'));
     controls=surveyOptions('line',selected)+lineOptions(arrows.size===1?[...arrows][0]:null)+controls;
@@ -3962,6 +3982,7 @@ const A={
    case 'duplicate':A.duplicate();break;
    case 'copyGroup':A.startGroupCopy();break;
    case 'copyPath':A.startCopy(s);break;
+   case 'splitLine':A.splitLine(s);break;
    case 'turnCopy':A.turnPathCopy();break;
    case 'rotate':A.rotate(90);break;
    case 'detach':{
@@ -4085,7 +4106,11 @@ const A={
   }
   if(this.tool==='freehand'){
    const mode=this.pen.strokeMode;
-   if(this.drag?.shape)return '離して確定　'+(this.drag.shape.rectangle?'四角':mode==='raw'?'手書き線':this.drag.shape.pts.length>2?'折れ線':'直線');
+   if(this.drag?.shape){
+    const shape=this.drag.shape;
+    if(mode==='auto'&&!shape.rectangle&&shape.pts.length>2)return '離して確定　直線 '+(shape.pts.length-1)+'本　1本ずつ編集できます';
+    return '離して確定　'+(shape.rectangle?'四角':mode==='raw'?'手書き線':'直線');
+   }
    return mode==='raw'?'自由になぞって離す':mode==='rect'?'一筆で囲むか、対角にドラッグ':
     mode==='line'?'始点から終点までドラッグして離す':'なぞって離すと直線に　一筆で囲むと四角に';
   }
@@ -5897,12 +5922,55 @@ const A={
  A.draftPreview=function(){
   if(this.tool==='band'||(this.tool==='polygon'&&this.draft.length>=3))return create(this.tool,this.draft);
  };
+ // Each leg owns both points. Even an in-place numeric edit of a shared
+ // corner must leave the neighbouring line untouched.
+ function lineSegments(s){
+  const longest=s.comment?CAD.longestSegment(s.pts):0;
+  return s.pts.slice(1).map((p,i)=>{
+   const line={...s,pts:[{...s.pts[i]},{...p}],arrow:'none'};
+   if(i!==longest)delete line.comment;
+   if(i===0&&CAD.hasArrow(s,'start'))line.arrow='start';
+   if(i===s.pts.length-2&&CAD.hasArrow(s,'end'))line.arrow='end';
+   return line;
+  });
+ }
+ // Older drawings store a corrected stroke as a single multi-point line.
+ // Split only on request, retaining the drawing order and memo connections.
+ A.splitLine=function(s){
+  if(s?.type!=='line'||s.pts.length<3)return;
+  const lines=lineSegments(s),scale=this.doc.paper.scale;
+  if(this.doc.shapes.length+lines.length-1>30000){
+   this.toast('分けると図形数の上限（30,000件）を超えます。');return;
+  }
+  lines.forEach((line,i)=>{if(i)line.id=uid()});
+  this.edit(()=>{
+   for(const note of this.doc.shapes){
+    const refs=CAD.memoRefs(note);
+    if(!refs.some(r=>r.id===s.id))continue;
+    CAD.setMemoRefs(note,refs.map(r=>{
+     if(r.id!==s.id)return r;
+     if(r.anchor)return {id:lines[r.anchor.segment].id,anchor:{...r.anchor,segment:0}};
+     const origin=CAD.memoLeader(s,note,scale)[0]?.pts[0]||note.p;
+     return {id:lines[CAD.pickMemoAnchor(s,origin,scale).anchor.segment].id};
+    }));
+   }
+   this.doc.shapes.splice(this.doc.shapes.indexOf(s),1,...lines);
+   this.sel.clear();
+  });
+  this.closeInspector();
+  this.toast(lines.length+'本に分けました。直したい線を選んでください。');
+ };
  function commit(s){
+  const split=A.tool==='freehand'&&A.pen.strokeMode==='auto'&&s.type==='line'&&s.pts.length>2;
+  if(split&&A.doc.shapes.length+s.pts.length-1>30000){
+   A.toast('図形数の上限（30,000件）を超えるため、この一筆を追加できません。');A.overlay();return;
+  }
   A.draft=[];A.number='';A.anchor=null;
   if(s.type==='leader')A.pen=null;
   if(A.pen)delete A.pen.comment;
   A.edit(()=>{
-   A.add(s);
+   if(split)lineSegments(s).forEach(line=>A.add(line));
+   else A.add(s);
    if(s.type==='symbol')A.addSymbolName(s);
   });
  }
@@ -6048,7 +6116,14 @@ const A={
    d.shape={...create('polygon',pts),rectangle:true};
    return;
   }
-  if(mode!=='raw'&&pts.length===2){
+  if(mode==='auto'&&pts.length>2){
+   // Match an existing start or end without collapsing the first or last leg.
+   if(distance(d.anchor,pts[1])*A.view.k>=3)pts[0]=d.anchor;
+   const end=A.snapPoint(pts.at(-1),false);
+   if(distance(end,pts.at(-2))*A.view.k>=3)pts[pts.length-1]=end;
+   else A.marker=null;
+   A.cursor=pts.at(-1);
+  }else if(mode!=='raw'&&pts.length===2){
    // A deliberate slope must survive the usual axis-alignment guides.
    const a=d.anchor,b=A.snapPoint(pts[1],false);
    pts[0]=a;pts[1]=b;

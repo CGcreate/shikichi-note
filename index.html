@@ -85,7 +85,6 @@ details[data-cat="境界"] .tiles:has(> :nth-child(5):last-child)>button:first-c
 .tiles button[title="丸グレーチング"] span{font-size:11px;letter-spacing:-.025em}
 @media(max-width:1330px){.tiles button[title="金属標・斜め矢印"] span{font-size:10px}}
 .tiles svg{height:31px;width:100%;overflow:visible}
-.tiles button[title="散水栓"] svg{height:44px}
 .padded{padding:12px 14px;border-top:1px solid var(--border)}
 #stage{position:relative;overflow:hidden;background:#e9eeee;isolation:isolate}
 #drawing{display:block;width:100%;height:100%;touch-action:none;outline:none;user-select:none}
@@ -776,7 +775,7 @@ button>svg,button>span,button>i,button>b,button>svg *{pointer-events:none}
       }
       case 'water': result.push(rect(), textShape('水', m * 0.63, 0)); break;
       case 'gas': result.push(rect(), textShape('ガス', m * 0.40, 0)); break;
-      case 'sprinkler': result.push(rect(), textShape('散水栓', m * 0.29, 0)); break;
+      case 'sprinkler': result.push(rect(), textShape('散', m * 0.63, 0)); break;
       case 'grate': result.push(rect('none', 'cross')); break;
       case 'roundGrate': result.push({...circleShape(m * 0.48), hatch:'cross'}); break;
       case 'junctionH': {
@@ -1441,9 +1440,13 @@ button>svg,button>span,button>i,button>b,button>svg *{pointer-events:none}
   CAD.splitCorner = s => s?.type === 'line' && s.pts.length >= 3
     ? (s.pts.length === 3 ? s.pts : elbow(s.pts)) : null;
 
-  // Raw mode never straightens a curve. Only split an already sharp, three-point L.
+  CAD.canSplitRect = s => s?.type === 'polygon' && s.rectangle && !s.tape;
+  CAD.closedQuad = s => s?.type === 'line' && s.pts.length === 5 &&
+    s.pts[0].x === s.pts[4].x && s.pts[0].y === s.pts[4].y;
+
+  // Raw strokes keep their coordinates, including exact four-sided outlines.
   CAD.splitStroke = (s, mode) => s?.type === 'line' && s.pts.length > 2 &&
-    (mode === 'auto' || (mode === 'raw' && s.pts.length === 3 && !!elbow(s.pts)));
+    (mode === 'auto' || CAD.closedQuad(s) || (mode === 'raw' && s.pts.length === 3 && !!elbow(s.pts)));
 
   function rectangle(box, angle) {
     const {left, top, right, bottom, width, height} = box;
@@ -1487,7 +1490,7 @@ button>svg,button>span,button>i,button>b,button>svg *{pointer-events:none}
     if (mode === 'line') return distance(a, b) < 4 ? null : {pts:[a, b]};
     const outline = simplify(points, Math.max(2, span * .021));
     const fitted = fitLoop(outline, ortho, mode === 'rect');
-    if (fitted) return fitted;
+    if (fitted) return {...fitted, closed:true};
     if (mode === 'rect') return rectangle(box, 0);
 
     const turn = elbow(points);
@@ -2675,8 +2678,8 @@ const A={
    '<p>直線・道路・二重線・側溝・CB塀は、1点目に緑の丸が付き、2点目で線が確定します。続けてタップすると延長できます。「終了」でも選択に戻ります。</p>'+
    '<p>敷地境界、建物、隣地、多角形は3点以上をタップして「確定」を押します。杭や桝は部品を選んで置く位置をタップします。</p>'+
    '<p>2本指で拡大・縮小と画面移動ができます。文字はダブルタップで編集できます。右のパネルが隠れているときは「設定・編集」をタップします。</p><h3>共通操作とPCの使い方</h3>':'')+
-  '<h3>手書き（H）</h3><p>「自動」でL字を描いて離すと、角で2本の直線に分かれます。「選択」に戻って直したい側を押すと、その1本だけ長さや角度を変えたり削除したりできます。L字全体が選ばれるときは、角のそばのハサミを押してください。ほかの折れ線は「区間ごとに分ける」で分割できます。</p>'+
-  '<p>斜めの線は傾きを保ちます。四角は一筆で始点の近くまで囲みます。右側の作図設定から「直線」「四角」「補正なし」も選べます。水平・垂直にそろえるには「直交」をオンにします。</p>'+
+  '<h3>手書き（H）</h3><p>「自動」でL字を描くと2本、四角を一筆で囲んで始点の近くまで戻ると4本の直線になります。「選択」に戻り、直したい辺を押すと、その1本だけ長さや角度を変えたり削除したりできます。すでに描いたL字や四角が丸ごと選ばれる場合は、オレンジ色のハサミで分けます。</p>'+
+  '<p>四角全体を一緒に動かしたり塗りを設定したりするときは、「四角」で対角にドラッグします。右側の作図設定から「直線」「補正なし」も選べます。水平・垂直にそろえるには「直交」をオンにします。</p>'+
   '<p>部品名は任意です。「部品の管理」で名前を消すと、次から名前なしで置けます。名前がある場合は文字を単独で移動・編集・削除できます。「音声コメント」で寸法などを追記できます。</p>'+
   '<p>トラバーには、図面ごとに「1」「2」「3」…と測点番号が付きます。コピーして置くときも、続きの番号が付きます。</p>'+
   '<h3>図形を選んで編集</h3><p>「選択」に戻り、部品や線、図形の輪郭、寸法、文字を1つ押します。</p>'+
@@ -3811,9 +3814,9 @@ const A={
    const buttons=Object.entries(strokeModes).map(([mode,[label,id]])=>
     '<button type="button" data-stroke="'+mode+'" aria-pressed="'+(s.strokeMode===mode)+'">'+icon(id)+label+'</button>');
    const tips={
-    auto:'L字は角で2本の直線に分かれます。「選択」で1本ずつ編集できます。四角は一筆で始点の近くまで囲みます。',
+    auto:'L字は2本、四角を一筆で囲むと4本の直線になります。「選択」で1本ずつ編集できます。',
     line:'どんな軌跡でも、描き始めと終わりを直線で結びます。',
-    rect:'一筆で囲むと傾いた四角も描けます。対角にドラッグすると水平な四角になります。',
+    rect:'一筆で囲むと4辺を別々に編集できます。対角にドラッグすると1つの四角になります。',
     raw:'線の曲がりを残します。スナップと直交は使いません。'
    };
    html='<div class="stroke-modes" role="group" aria-label="手書きの補正">'+buttons.join('')+'</div>'+
@@ -3906,6 +3909,7 @@ const A={
   }else if(selected.length){
    const name=single?(CAD.partTitle(single.def)||single.partName||toolsList[kind]?.[0]):selected.length+' 件を選択';
    let controls=single?attributes(source,kind,true):number('relative','回転 (°)',0);
+   if(CAD.canSplitRect(single))controls=btn('splitRect','4本の直線に分ける','scissors')+controls;
    if(single?.type==='line'&&single.pts.length>2){
     controls=btn('splitLine','区間ごとに分ける','layers')+
      '<p class="muted">折れ線を'+(single.pts.length-1)+'本の直線に分け、1本ずつ編集できます。</p>'+controls;
@@ -4055,6 +4059,7 @@ const A={
    case 'copyGroup':A.startGroupCopy();break;
    case 'copyPath':A.startCopy(s);break;
    case 'splitLine':A.splitLine(s);break;
+   case 'splitRect':A.splitRect(s);break;
    case 'splitCorner':A.splitLine(s,CAD.splitCorner(s));break;
    case 'turnCopy':A.turnPathCopy();break;
    case 'rotate':A.rotate(90);break;
@@ -4198,6 +4203,7 @@ const A={
     const selected=this.sel.size===1&&this.selected()[0],type=selected?.type;
     const buttons='青でコピー　緑の折れ線でメモ　赤で削除　';
     if(isDrawingText(selected))return '鉛筆で文字を編集　'+buttons+'右下で文字サイズ　上で回転';
+    if(CAD.canSplitRect(selected))return 'ハサミで4本の直線に分割　右下で四角全体のサイズ変更';
     if(CAD.splitCorner(selected))return 'ハサミで角から直線2本に分けて、片側だけ編集できます。';
     if(type==='line'||type==='band')return '両端の丸で伸縮　回転矢印で反対の端を固定して回転　'+buttons;
     if(type==='circle')return buttons+'右下で半径を調整';
@@ -4395,10 +4401,10 @@ const A={
    if(!handles[kind]&&grip)handles[kind]=preferred;
    blocked.push(handles[kind]);
   }
-  if(isDrawingText(s)){
-   // Use the gap between link and size. The frame protects the text itself.
+  if(isDrawingText(s)||CAD.canSplitRect(s)){
+   // Use the gap between link and size, keeping the figure itself draggable.
    const below=rotate(pt(c.x,c.y+dy)),above=rotate(pt(c.x,c.y-dy));
-   handles.edit=actionSpot(anchor,[below,above],blocked.slice(1),outside,true);
+   handles[isDrawingText(s)?'edit':'split']=actionSpot(anchor,[below,above],blocked.slice(1),outside,true);
   }
   return handles;
  };
@@ -4608,7 +4614,7 @@ const A={
    const glyph=path=>'<path d="'+path+'" transform="translate(-8 -8) scale(.67)" fill="none" stroke="white" stroke-width="2.2" stroke-linejoin="round" stroke-linecap="round"/>';
    out+=button('delete','削除','#ffe3df','#cd3935',glyph(icons.trash));
    out+=button('copy','コピー','#dceefd','#236caa',glyph(icons.copy));
-   if(actions.split)out+=button('split','角で2本に分ける','#ffebca','#b65b09',glyph(icons.scissors));
+   if(actions.split)out+=button('split',ends?'角で2本に分ける':'4本の直線に分ける','#ffebca','#b65b09',glyph(icons.scissors));
    if(actions.edit)out+=button('edit','文字を編集','#ffebca','#b65b09',glyph(icons.pencil));
    out+=button('link','メモとつなぐ','#d3f5e9','#007967',
     '<path d="M -5 4 L 1 -3 H 6" fill="none" stroke="white" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/><circle cx="-5" cy="4" r="2" fill="white"/>');
@@ -4645,7 +4651,8 @@ const A={
    if(shape&&!raw){
     const path=shape.rectangle?[...shape.pts,shape.pts[0]]:shape.pts;
     out+='<polyline data-correction="" points="'+points(path)+'" fill="none" stroke="#078271" stroke-width="'+1.8/k+'" stroke-linejoin="round"/>';
-    for(const p of shape.pts)out+='<circle cx="'+p.x+'" cy="'+p.y+'" r="'+3/k+'" stroke="white" stroke-width="'+1/k+'" fill="#078271"/>';
+    const vertices=CAD.closedQuad(shape)?shape.pts.slice(0,4):shape.pts;
+    for(const p of vertices)out+='<circle cx="'+p.x+'" cy="'+p.y+'" r="'+3/k+'" stroke="white" stroke-width="'+1/k+'" fill="#078271"/>';
    }
   }
   if(this.tool==='tape'&&(!d||d.kind==='tape')){
@@ -4713,7 +4720,7 @@ const A={
   if(ends&&d?.kind==='rotate')$('measure').textContent=round(degrees(rotationAngle(d.s)),2)+'°';
   if(d?.kind==='freehand'&&d.shape){
    const [a,b,,h]=d.shape.pts;
-   $('measure').textContent=d.shape.rectangle?'幅 '+round(distance(a,b))+' × 高さ '+round(distance(a,h))+' mm':
+   $('measure').textContent=d.shape.rectangle||CAD.closedQuad(d.shape)?'幅 '+round(distance(a,b))+' × 高さ '+round(distance(a,h))+' mm':
     d.shape.pts.length===2?round(distance(a,b))+' mm　'+round(angleOf(a,b),1)+'°':'';
   }
  };
@@ -5039,6 +5046,7 @@ const A={
     if(this.multiSelect)return 'タップで追加・解除　余白をドラッグして範囲を追加';
     if(this.sel.size>1)return 'ドラッグでまとめて移動　複数選択で追加・解除';
     if(this.sel.size===1&&isDrawingText(this.selected()[0]))return '鉛筆で編集　青でコピー　緑でメモ　赤で削除　斜め矢印でサイズ';
+    if(this.sel.size===1&&CAD.canSplitRect(this.selected()[0]))return 'ハサミで4本に分割　直したい辺をタップ';
     if(this.sel.size===1&&CAD.isPath(this.selected()[0])){
      if(CAD.splitCorner(this.selected()[0]))return 'ハサミで角から2本に分割　直したい線をタップ';
      if(this.pointerType==='mouse')return '丸で伸縮　Alt＋ドラッグで長さと角度を変更　回転矢印で回転';
@@ -6017,11 +6025,24 @@ const A={
    return line;
   });
  }
- // Older drawings store a corrected stroke as a single multi-point line.
- // Split only on request, retaining the drawing order and memo connections.
+ // An existing rectangle keeps its fill until the user explicitly converts it.
+ A.splitRect=function(s){
+  if(!CAD.canSplitRect(s))return;
+  const split=()=>this.splitLine(s);
+  if((s.fill&&s.fill!=='none')||(s.hatch&&s.hatch!=='none')){
+   this.modal('四角を4本の直線に分ける','<p>塗りつぶしとハッチングが消え、外周の4辺だけが残ります。「元に戻す」で取り消せます。</p>','4本に分ける',split);
+  }else split();
+ };
+ // Retain drawing order and memo connections, including the closing edge.
  A.splitLine=function(s,pts=s?.pts){
-  if(s?.type!=='line'||!pts||pts.length<3)return;
-  const path={...s,pts},lines=lineSegments(path),scale=this.doc.paper.scale;
+  if(!pts||pts.length<3||!this.doc.shapes.includes(s))return;
+  let path;
+  if(CAD.canSplitRect(s)){
+   const {rectangle,fill,hatch,...outline}=s;
+   path={...outline,type:'line',pts:[...pts,pts[0]]};
+  }else if(s.type==='line')path={...s,pts};
+  else return;
+  const lines=lineSegments(path),scale=this.doc.paper.scale;
   if(this.doc.shapes.length+lines.length-1>30000){
    this.toast('分けると図形数の上限（30,000件）を超えます。');return;
   }
@@ -6202,7 +6223,8 @@ const A={
   if(!fit)return;
   const pts=fit.pts.map(p=>A.world(p));
   if(fit.rectangle){
-   d.shape={...create('polygon',pts),rectangle:true};
+   // Tracing all four sides makes editable runs. A diagonal drag still makes a box.
+   d.shape=fit.closed?create('line',[...pts,pts[0]]):{...create('polygon',pts),rectangle:true};
    return;
   }
   if(mode==='auto'&&pts.length>2){
@@ -6489,7 +6511,11 @@ const A={
    A.sel=new Set([d.source.id]);A.refresh();return;
   }
   if(d.kind==='delete'&&!d.moved){A.remove();return}
-  if(d.kind==='split'&&!d.moved){A.splitLine(d.s,CAD.splitCorner(d.s));return}
+  if(d.kind==='split'&&!d.moved){
+   if(CAD.canSplitRect(d.s))A.splitRect(d.s);
+   else A.splitLine(d.s,CAD.splitCorner(d.s));
+   return;
+  }
   if(d.kind==='edit'&&!d.moved){editLabel(d.s);return}
   if(d.kind==='link'&&(!d.moved||d.pick)){A.startMemoLink(d.s,d.pick);return}
   if(d.kind==='copy'&&!d.moved){A.startCopy(d.s);return}

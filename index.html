@@ -706,7 +706,7 @@ button>svg,button>span,button>i,button>b,button>svg *{pointer-events:none}
     if (shape.color || def.color) return shape.color || def.color;
     if (CAD.isBoundary(def)) return CAD.boundaryRed;
     if (def.kind === 'meter' || def.kind === 'waterValve') return CAD.meterBlue;
-    if (['utilityPole','manhole','traverse'].includes(def.kind)) return '#000000';
+    if (['gas','utilityPole','manhole','traverse'].includes(def.kind)) return '#000000';
     if (def.kind === 'hydrant') return '#c44949';
     if (def.kind === 'water') return '#347ab0';
     if (def.kind === 'custom') return def.shapes?.find(s => s.color)?.color || CAD.defaultInk;
@@ -774,6 +774,7 @@ button>svg,button>span,button>i,button>b,button>svg *{pointer-events:none}
         break;
       }
       case 'water': result.push(rect(), textShape('水', m * 0.63, 0)); break;
+      case 'gas': result.push(rect(), textShape('ガス', m * 0.40, 0)); break;
       case 'grate': result.push(rect('none', 'cross')); break;
       case 'roundGrate': result.push({...circleShape(m * 0.48), hatch:'cross'}); break;
       case 'junctionH': {
@@ -1476,6 +1477,7 @@ button>svg,button>span,button>i,button>b,button>svg *{pointer-events:none}
     ['valve', '止水栓', '設備', 600, 600],
     ['waterValve', 'バルブ', '設備', 600, 600],
     ['water', '水', '設備', 600, 600],
+    ['gas', 'ガス', '設備', 600, 600],
     ['utilityPole', '電柱', '設備', 600, 600],
     ['manhole', 'マンホール', '設備', 600, 600],
     ['plainCircle', '丸', '設備', 600, 600],
@@ -1489,7 +1491,7 @@ button>svg,button>span,button>i,button>b,button>svg *{pointer-events:none}
     ['north', '方位記号', '外構', 1400, 2000]
   ];
   // Keep the type searchable even when there is no caption to place on paper.
-  const noCaption = new Set(['sewage','rainwater','hydrant','meter','utilityPole','manhole','plainCircle','north']);
+  const noCaption = new Set(['sewage','rainwater','hydrant','meter','gas','utilityPole','manhole','plainCircle','north']);
   const titles = new Map(PARTS.map(([id, title]) => [id, title]));
   CAD.builtinTitle = def => def.kind === 'custom' ? '' : titles.get(def.id) || '';
   CAD.partTitle = def => def ? def.name || CAD.builtinTitle(def) || '名前なしの部品' : '';
@@ -1513,7 +1515,7 @@ button>svg,button>span,button>i,button>b,button>svg *{pointer-events:none}
     return PARTS.map(function (row) {
       const def = { id: row[0], kind: row[0], name: noCaption.has(row[0]) ? '' : row[1], category: row[2], width: row[3], height: row[4] };
       if (CAD.isBoundary(def)) def.color = CAD.boundaryRed;
-      if (['utilityPole','manhole','traverse'].includes(def.kind)) def.color = '#000000';
+      if (['gas','utilityPole','manhole','traverse'].includes(def.kind)) def.color = '#000000';
       if (def.id === 'uditch') { def.kind = 'band'; def.joint = 600; def.color = '#2f70b7'; }
       if (def.id === 'lditch') { def.kind = 'band'; def.joint = 600; def.color = '#667a87'; }
       if (def.id === 'cb') { def.kind = 'band'; def.joint = 0; def.color = '#9e6262'; def.surveyType = 'cb'; }
@@ -1885,7 +1887,7 @@ const A={
   if(t)requireValid(point(t)&&positive(t.w)&&positive(t.h)&&Number.isFinite(t.opacity)&&typeof t.url==='string'&&/^data:image\/(jpeg|png|webp);base64,[a-zA-Z0-9+/=]+$/.test(t.url));
   return d;
  }
- const libraryData=parts=>({version:1,builtinVersion:13,parts});
+ const libraryData=parts=>({version:1,builtinVersion:14,parts});
  function validateLib(data){
   const {parts,version,builtinVersion=1}=data;
   requireValid(version===1&&Array.isArray(parts)&&parts.length<3000);
@@ -1919,7 +1921,8 @@ const A={
   for(const [id,addedIn,after] of [
    ['utilityPole',3],['manhole',3],['traverse',4],['waterValve',5,'valve'],
    ['junctionH',6,'cb'],['junctionV',6,'junctionH'],['plainCircle',8,'manhole'],
-   ['stakeT',13,'stake'],['rainwater',13,'sewage'],['roundGrate',13,'grate']
+   ['stakeT',13,'stake'],['rainwater',13,'sewage'],['roundGrate',13,'grate'],
+   ['gas',14,'water']
   ]){
    if(builtinVersion>=addedIn||parts.length>=2999||parts.some(d=>d.id===id))continue;
    const def=builtins.find(d=>d.id===id);
@@ -2704,7 +2707,8 @@ const A={
   const q=$('query').value.trim().toLowerCase(),groups=new Map();
   this.lib.forEach((d,i)=>{
    const aliases=['junctionH','junctionV'].includes(d.kind)?'合流桝 合流枡':
-    d.kind==='rainwater'?'雨水桝 雨水枡 うすいます うすい升（丸）':CAD.oldBoundaryNames(d).join(' ');
+    d.kind==='rainwater'?'雨水桝 雨水枡 うすいます うすい升（丸）':
+    d.kind==='gas'?'がす ガスメーター':CAD.oldBoundaryNames(d).join(' ');
    const search=d.category+CAD.partTitle(d)+partMark(d)+' '+CAD.builtinTitle(d)+' '+aliases;
    if(!search.toLowerCase().includes(q))return;
    if(!groups.has(d.category))groups.set(d.category,[]);
@@ -3804,7 +3808,7 @@ const A={
  }
  function lockRatio(s){
   const d=s.def||s;
-  return ['sewage','rainwater','hydrant','road','pin','valve','waterValve','unknown','utilityPole','manhole','plainCircle','roundGrate','traverse'].includes(d.kind)||d.shapes?.some(item=>['circle','ellipse','band'].includes(item.type));
+  return ['sewage','rainwater','hydrant','gas','road','pin','valve','waterValve','unknown','utilityPole','manhole','plainCircle','roundGrate','traverse'].includes(d.kind)||d.shapes?.some(item=>['circle','ellipse','band'].includes(item.type));
  }
  A.properties=function(){
   const selected=this.selected(),single=selected.length===1?selected[0]:null;
